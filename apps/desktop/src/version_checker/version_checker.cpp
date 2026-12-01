@@ -11,6 +11,7 @@
 
 #include "rd_log.h"
 #include "linux_update_download.h"
+#include "updater/update_origins.h"
 #ifndef __OHOS__
 #include "updater/update_core.h"
 #include "updater/update_platform.h"
@@ -107,74 +108,86 @@ void ConfigureLinuxCaCerts(httplib::Client* cli) {
 }  // namespace
 
 std::optional<VersionInfo> CheckUpdate() {
-  httplib::Client cli("https://version.crossdesk.cn");
+  // 清单源按配置顺序尝试，第一个成功即用；全部失败才返回空。
+  nlohmann::json manifest;
+  bool fetched = false;
+  for (const auto& manifest_url : crossdesk::updater::ManifestUrls()) {
+    const auto parsed = crossdesk::updater::ParseUrl(manifest_url);
+    httplib::Client cli(parsed.origin);
 
-  cli.set_connection_timeout(5);
-  cli.set_read_timeout(5);
-  cli.set_write_timeout(5);
-  cli.set_max_timeout(15000);
-  cli.set_follow_location(true);
+    cli.set_connection_timeout(5);
+    cli.set_read_timeout(5);
+    cli.set_write_timeout(5);
+    cli.set_max_timeout(15000);
+    cli.set_follow_location(true);
 
 #if defined(CPPHTTPLIB_OPENSSL_SUPPORT) && defined(__linux__)
-  ConfigureLinuxCaCerts(&cli);
+    ConfigureLinuxCaCerts(&cli);
 #endif
 
-  auto res = cli.Get("/version.json");
-  if (res) {
-    if (res->status == 200) {
-      try {
-        const auto manifest = nlohmann::json::parse(res->body);
-        auto info = ParseVersionInfo(manifest);
-        if (info) {
+    auto res = cli.Get(parsed.path.c_str());
+    if (!res) {
+      LogHttpError(res);
+      continue;
+    }
+    if (res->status != 200) {
+      LOG_WARN("Failed to fetch version.json: HTTP status={}", res->status);
+      continue;
+    }
+    try {
+      manifest = nlohmann::json::parse(res->body);
+      fetched = true;
+      break;
+    } catch (const std::exception& e) {
+      LOG_WARN("Failed to parse version.json: {}", e.what());
+    }
+  }
+  if (!fetched) return std::nullopt;
+
+  try {
+    auto info = ParseVersionInfo(manifest);
+    if (!info) {
+      LOG_WARN("version.json does not contain a valid version");
+      return info;
+    }
 #if defined(__OHOS__)
-          // A Linux package cannot be installed by Harmony's package manager.
-          // Until the manifest has a Harmony artifact, use the release website.
-          info->download_url = "https://crossdesk.cn";
+    // A Linux package cannot be installed by Harmony's package manager.
+    // Until the manifest has a Harmony artifact, use the release website.
+    info->download_url = "https://crossdesk.cn";
 #elif defined(__linux__)
-          std::string architecture;
+    std::string architecture;
 #if defined(__x86_64__)
-          architecture = "amd64";
+    architecture = "amd64";
 #elif defined(__aarch64__)
-          architecture = "arm64";
+    architecture = "arm64";
 #endif
-          std::error_code error;
-          const auto executable = std::filesystem::read_symlink("/proc/self/exe", error);
-          info->download_url = LinuxUpdateDownloadUrl(
-              manifest, *info, architecture,
-              error ? std::filesystem::path{} : executable.parent_path());
+    std::error_code error;
+    const auto executable = std::filesystem::read_symlink("/proc/self/exe", error);
+    info->download_url = LinuxUpdateDownloadUrl(
+        manifest, *info, architecture,
+        error ? std::filesystem::path{} : executable.parent_path());
 #endif
 #ifndef __OHOS__
-          const auto platform = updater::PlatformKey(updater::ExecutablePath(),
+    const auto platform = updater::PlatformKey(updater::ExecutablePath(),
 #if CROSSDESK_PORTABLE
-                                                     true
+                                               true
 #else
-                                                     false
+                                               false
 #endif
-          );
+    );
 #if !defined(__linux__)
-          info->download_url = updater::DownloadUrl(manifest.dump(), platform, info->version);
+    info->download_url = updater::DownloadUrl(manifest.dump(), platform, info->version);
 #endif
 #if !CROSSDESK_PORTABLE
-          if (updater::DownloadUrl(manifest.dump(), platform, info->version) != "https://crossdesk.cn")
-            info->update_envelope = updater::SignedDownload(manifest.dump(), platform);
+    if (updater::DownloadUrl(manifest.dump(), platform, info->version) != "https://crossdesk.cn")
+      info->update_envelope = updater::SignedDownload(manifest.dump(), platform);
 #endif
 #endif
-          LOG_INFO("Fetched version.json: latest_version={}, releaseDate={}, patch={}",
-                   info->version, info->release_date, info->patch);
-        } else {
-          LOG_WARN("version.json does not contain a valid version");
-        }
-        return info;
-      } catch (const std::exception& e) {
-        LOG_WARN("Failed to parse version.json: {}", e.what());
-        return std::nullopt;
-      }
-    } else {
-      LOG_WARN("Failed to fetch version.json: HTTP status={}", res->status);
-      return std::nullopt;
-    }
-  } else {
-    LogHttpError(res);
+    LOG_INFO("Fetched version.json: latest_version={}, releaseDate={}, patch={}",
+             info->version, info->release_date, info->patch);
+    return info;
+  } catch (const std::exception& e) {
+    LOG_WARN("Failed to parse version.json: {}", e.what());
     return std::nullopt;
   }
 }

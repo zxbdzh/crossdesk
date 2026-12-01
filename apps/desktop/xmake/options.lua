@@ -4,6 +4,22 @@ function setup_options_and_dependencies(enable_dependencies)
         set_description("Ed25519 public key (64 lowercase hex characters); empty disables automatic installation")
     option_end()
 
+    option("CROSSDESK_UPDATE_MANIFEST_URLS")
+        set_showmenu(true)
+        set_description("Comma-separated version.json URLs, tried in order (default: upstream official manifest)")
+    option_end()
+
+    option("CROSSDESK_UPDATE_DOWNLOAD_ORIGINS")
+        set_showmenu(true)
+        set_description("Comma-separated download mirrors, tried in order (default: upstream official origin)")
+    option_end()
+
+    option("CROSSDESK_UPDATE_FOLLOW_REDIRECTS")
+        set_default(false)
+        set_showmenu(true)
+        set_description("Allow HTTP redirects when downloading updates (needed for GitHub Releases mirrors)")
+    option_end()
+
     option("CROSSDESK_VERSION")
         set_default("1.7.8")
         set_showmenu(true)

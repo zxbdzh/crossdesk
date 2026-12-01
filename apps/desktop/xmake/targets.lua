@@ -1,6 +1,23 @@
 function setup_targets()
     local crossdesk_version = get_config("CROSSDESK_VERSION") or "0.0.0"
     local version_define = "CROSSDESK_VERSION=\"" .. crossdesk_version .. "\""
+    -- 更新源重定向：配置了才注入宏，未配置时源码内的上游默认值生效。
+    local update_origin_defines = {}
+    local manifest_urls = get_config("CROSSDESK_UPDATE_MANIFEST_URLS") or
+        os.getenv("CROSSDESK_UPDATE_MANIFEST_URLS")
+    if manifest_urls and manifest_urls ~= "" then
+        table.insert(update_origin_defines,
+            "CROSSDESK_UPDATE_MANIFEST_URLS=\"" .. manifest_urls .. "\"")
+    end
+    local download_origins = get_config("CROSSDESK_UPDATE_DOWNLOAD_ORIGINS") or
+        os.getenv("CROSSDESK_UPDATE_DOWNLOAD_ORIGINS")
+    if download_origins and download_origins ~= "" then
+        table.insert(update_origin_defines,
+            "CROSSDESK_UPDATE_DOWNLOAD_ORIGINS=\"" .. download_origins .. "\"")
+    end
+    if is_config("CROSSDESK_UPDATE_FOLLOW_REDIRECTS", true) then
+        table.insert(update_origin_defines, "CROSSDESK_UPDATE_FOLLOW_REDIRECTS=1")
+    end
     local windows_resource_defines = {
         "CROSSDESK_VERSION_STRING=\"" .. crossdesk_version .. "\""
     }
@@ -350,6 +367,11 @@ function setup_targets()
         add_packages("cpp-httplib", "nlohmann_json")
         add_deps("rd_log", "crossdesk_wire", "updater_core")
         add_includedirs("apps/desktop/src/version_checker")
+        -- 测试直接编译 version_checker 源码，必须和 updater_core 用同一组宏，
+        -- 否则 update_origins.h 的 inline 函数会在同一程序里出现两种定义。
+        for _, define in ipairs(update_origin_defines) do
+            add_defines(define)
+        end
         add_files("apps/desktop/tests/version_checker_test.cpp",
             "apps/desktop/src/version_checker/version_checker.cpp",
             "apps/desktop/src/version_checker/linux_update_download.cpp")
@@ -626,8 +648,13 @@ function setup_targets()
             assert(update_key == "" or (#update_key == 64 and update_key:match("^[0-9a-f]+$")),
                 "CROSSDESK_UPDATE_PUBLIC_KEY must be a 32-byte lowercase hex Ed25519 public key")
         end)
+        local update_core_defines = {version_define,
+            "CROSSDESK_UPDATE_PUBLIC_KEY=\"" .. update_key .. "\""}
+        for _, define in ipairs(update_origin_defines) do
+            table.insert(update_core_defines, define)
+        end
         add_files("apps/desktop/src/updater/update_core.cpp",
-            {defines = {version_define, "CROSSDESK_UPDATE_PUBLIC_KEY=\"" .. update_key .. "\""}})
+            {defines = update_core_defines})
         if is_os("windows") then
             add_files("apps/desktop/src/platform/windows/updater/*.cpp")
             add_syslinks("Advapi32", "Shell32", "Ole32", {public = true})
@@ -662,6 +689,9 @@ function setup_targets()
         add_deps("rd_log", "crossdesk_wire", "updater_core")
         if is_config("CROSSDESK_PORTABLE", true) then
             add_defines("CROSSDESK_PORTABLE=1")
+        end
+        for _, define in ipairs(update_origin_defines) do
+            add_defines(define)
         end
         add_files("apps/desktop/src/version_checker/*.cpp")
         add_includedirs("apps/desktop/src/version_checker", {public = true})

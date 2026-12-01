@@ -1,4 +1,5 @@
 #include "version_checker.h"
+#include "updater/update_origins.h"
 
 #include <nlohmann/json.hpp>
 #include <iostream>
@@ -156,6 +157,31 @@ int main() {
       crossdesk::CheckPlatformAppUpdate("1.6.0-2",
           R"({"downloads":{"android-arm64":{"version":"1.6.0","patch":3}}})",
           "android-arm64") == "1.6.0-3", true);
+
+  // 镜像列表与 URL 拼接：保证国内多源回退的顺序和路径处理不退化。
+  {
+    using namespace crossdesk::updater;
+    const auto origins = SplitList("https://a.example, https://b.example/releases/,,");
+    ok &= ExpectEqual("mirror list keeps order and drops blanks",
+                      origins.size() == 2 && origins[0] == "https://a.example" &&
+                          origins[1] == "https://b.example/releases/",
+                      true);
+    ok &= ExpectEqual("mirror list tolerates an empty config", SplitList("").empty(), true);
+    ok &= ExpectEqual("url join handles a trailing slash",
+                      JoinUrl("https://b.example/releases/", "x.exe") ==
+                          "https://b.example/releases/x.exe",
+                      true);
+    ok &= ExpectEqual("url join adds a missing slash",
+                      JoinUrl("https://a.example", "x.exe") == "https://a.example/x.exe", true);
+    const auto parsed = ParseUrl("https://b.example/releases/x.exe");
+    ok &= ExpectEqual("url parsing splits origin from path",
+                      parsed.origin == "https://b.example" && parsed.path == "/releases/x.exe",
+                      true);
+    ok &= ExpectEqual("url parsing without a path still yields a request path",
+                      ParseUrl("https://a.example").path == "/", true);
+    ok &= ExpectEqual("manifest list falls back to the official manifest",
+                      !ManifestUrls().empty(), true);
+  }
 
   return ok ? 0 : 1;
 }

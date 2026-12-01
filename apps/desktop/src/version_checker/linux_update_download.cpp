@@ -3,6 +3,8 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 
+#include "updater/update_origins.h"
+
 namespace crossdesk {
 
 std::string LinuxUpdateDownloadUrl(const nlohmann::json& manifest,
@@ -42,10 +44,12 @@ std::string LinuxUpdateDownloadUrl(const nlohmann::json& manifest,
     }
     const std::string filename = package_name + "-linux-" + architecture +
                                  "-v" + latest.version + ".deb";
-    const std::string url = "https://downloads.crossdesk.cn/" + filename;
-    // Verify the variant in the asset name too, not just the manifest key.
-    if (download.at("filename") == filename && download.at("url") == url) {
-      return url;
+    // 清单里的 url 可能指向任一镜像；只要文件名匹配就认可，返回首个镜像地址。
+    if (download.at("filename") != filename) return fallback;
+    for (const auto& origin : updater::SplitList(updater::kDownloadOrigins)) {
+      if (download.at("url") == updater::JoinUrl(origin, filename)) {
+        return updater::JoinUrl(updater::FirstDownloadOrigin(), filename);
+      }
     }
   } catch (const nlohmann::json::exception&) {
   }

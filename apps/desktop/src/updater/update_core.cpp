@@ -12,6 +12,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "updater/update_origins.h"
+
 #ifndef CROSSDESK_UPDATE_PUBLIC_KEY
 #define CROSSDESK_UPDATE_PUBLIC_KEY ""
 #endif
@@ -22,7 +24,6 @@
 namespace crossdesk::updater {
 namespace {
 constexpr std::uint64_t kMaxPackageSize = 2ULL * 1024 * 1024 * 1024;
-constexpr const char* kDownloadOrigin = "https://downloads.crossdesk.cn";
 
 std::string Hex(const unsigned char* data, std::size_t length) {
   constexpr char digits[] = "0123456789abcdef";
@@ -98,9 +99,17 @@ Artifact VerifyEnvelope(const std::string& envelope, const std::string& public_k
       !IsValidAppVersion(current_version) || !IsValidAppVersion(artifact.version) ||
       !IsNewerVersion(current_version, artifact.version))
     throw std::runtime_error("Update platform/version does not match this installation");
+  // 清单里的 url 必须指向某个已知镜像，防止被改成任意下载地址。
+  bool allowed_origin = false;
+  for (const auto& origin : SplitList(kDownloadOrigins)) {
+    if (artifact.url == JoinUrl(origin, artifact.filename)) {
+      allowed_origin = true;
+      break;
+    }
+  }
   if (!artifact.size || artifact.size > kMaxPackageSize ||
       artifact.filename != ExpectedFilename(platform, artifact.version) ||
-      artifact.url != std::string(kDownloadOrigin) + "/" + artifact.filename)
+      !allowed_origin)
     throw std::runtime_error("Invalid update package metadata");
   Unhex(artifact.sha256, 32);
   return artifact;
@@ -143,9 +152,9 @@ std::string DownloadUrl(const std::string& manifest, const std::string& platform
   try {
     const auto download = nlohmann::json::parse(manifest).at("downloads").at(platform);
     const auto filename = ExpectedFilename(platform, version);
-    const auto url = std::string(kDownloadOrigin) + "/" + filename;
-    if (download.at("version") == version && download.at("filename") == filename &&
-        download.at("url") == url) return url;
+    // 清单记录的 url 可能指向任一镜像；只要文件名匹配就认可，返回首个镜像的地址。
+    const auto url = JoinUrl(FirstDownloadOrigin(), filename);
+    if (download.at("version") == version && download.at("filename") == filename) return url;
   } catch (const std::exception&) {}
   return "https://crossdesk.cn";
 }
@@ -186,35 +195,54 @@ void VerifyPackage(const fs::path& file, const Artifact& artifact) {
 
 void DownloadPackage(const Artifact& artifact, const fs::path& destination,
                      std::atomic<int>& progress, const std::atomic<bool>& cancel) {
-  httplib::Client client(kDownloadOrigin);
-  client.set_connection_timeout(10);
-  client.set_read_timeout(30);
-  client.set_write_timeout(10);
-  client.set_max_timeout(30 * 60 * 1000);
-  client.set_follow_location(false);
+  // 镜像按配置顺序逐个尝试；下载或校验失败就换下一个，全部失败才报错。
+  // 每次重试都重新写同一个文件，进度归零后重新计算。
+  std::string last_error = "Update download failed";
+  for (const auto& origin : SplitList(kDownloadOrigins)) {
+    if (cancel.load()) throw std::runtime_error("Update cancelled");
+    // 镜像可以带路径（例如 GitHub Releases），httplib 只接受 origin 部分。
+    const auto parsed = ParseUrl(JoinUrl(origin, artifact.filename));
+    httplib::Client client(parsed.origin);
+    client.set_connection_timeout(10);
+    client.set_read_timeout(30);
+    client.set_write_timeout(10);
+    client.set_max_timeout(30 * 60 * 1000);
+    // 上游源直出文件，不允许跳转；GitHub Releases 等镜像会 302 到 CDN。
+    client.set_follow_location(CROSSDESK_UPDATE_FOLLOW_REDIRECTS != 0);
 #if defined(__linux__)
-  for (const char* bundle : {"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt"}) {
-    if (fs::exists(bundle)) { client.set_ca_cert_path(bundle); break; }
-  }
+    for (const char* bundle : {"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt"}) {
+      if (fs::exists(bundle)) { client.set_ca_cert_path(bundle); break; }
+    }
 #endif
-  std::ofstream file(destination, std::ios::binary | std::ios::trunc);
-  if (!file) throw std::runtime_error("Cannot create update download");
-  std::uint64_t received = 0;
-  const auto response = client.Get(("/" + artifact.filename).c_str(),
-      [&](const httplib::Response& headers) {
-        return headers.status == 200 && !cancel.load();
-      },
-      [&](const char* data, std::size_t length) {
-        if (cancel.load() || length > artifact.size - received) return false;
-        file.write(data, static_cast<std::streamsize>(length));
-        received += length;
-        progress.store(static_cast<int>(received * 100 / artifact.size));
-        return static_cast<bool>(file);
-      });
-  file.close();
-  if (!response || response->status != 200 || !file || received != artifact.size || cancel.load())
-    throw std::runtime_error(cancel.load() ? "Update cancelled" : "Update download failed");
-  VerifyPackage(destination, artifact);
+    progress.store(0);
+    std::ofstream file(destination, std::ios::binary | std::ios::trunc);
+    if (!file) throw std::runtime_error("Cannot create update download");
+    std::uint64_t received = 0;
+    const auto response = client.Get(parsed.path.c_str(),
+        [&](const httplib::Response& headers) {
+          return headers.status == 200 && !cancel.load();
+        },
+        [&](const char* data, std::size_t length) {
+          if (cancel.load() || length > artifact.size - received) return false;
+          file.write(data, static_cast<std::streamsize>(length));
+          received += length;
+          progress.store(static_cast<int>(received * 100 / artifact.size));
+          return static_cast<bool>(file);
+        });
+    file.close();
+    if (!response || response->status != 200 || !file || received != artifact.size) {
+      last_error = "Update download failed";
+      continue;
+    }
+    try {
+      VerifyPackage(destination, artifact);
+      return;
+    } catch (const std::exception& error) {
+      // 哈希不符说明镜像内容有问题，换下一个源再试。
+      last_error = error.what();
+    }
+  }
+  throw std::runtime_error(cancel.load() ? "Update cancelled" : last_error);
 }
 
 void CopyPackage(const fs::path& source, const fs::path& destination, const Artifact& artifact) {
