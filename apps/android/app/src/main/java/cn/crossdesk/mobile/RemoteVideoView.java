@@ -40,7 +40,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private final RemoteViewport pictureInPictureViewport = new RemoteViewport();
     private boolean pictureInPicture;
     private int frameWidth = 16, frameHeight = 9;
-    private float x = .5f, y = .5f, scrollY;
+    private float x = .5f, y = .5f;
+    private final TwoFingerScroll scroll;
     private boolean dragging, twoFinger, relative, pinching, viewportPanActive;
     private float lastX,lastY,twoFingerX,twoFingerY;
     private float pinchSpan;
@@ -150,6 +151,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     }
     RemoteVideoView(Context context, NativeSession session) {
         super(context); this.session = session;
+        // 32dp 一格滚轮，比旧的 16dp 更接近桌面滚动的手感。
+        scroll = new TwoFingerScroll(32 * getResources().getDisplayMetrics().density);
         mouseInput = new RemoteMouseInput(this::sendMouse);
         mouseInput.relativeMotion = this::moveRelative;
         setBackgroundColor(Color.BLACK);
@@ -399,6 +402,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         int action = e.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             twoFinger = pinching = viewportPanActive = false;
+            scroll.reset();
             touchRevision = mouseInput.revision();
             suppressPointerGesture = mouseInput.hasVirtualButton();
         }
@@ -448,7 +452,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             pinchSpan = span;
             pinching = pinching && count >= 2 && canMoveViewport;
             viewportPanActive = viewport.isZoomed() && viewport.contains(focusX, focusY);
-            scrollY = focusY;
+            // 触点数变化后重新判断滚动方向，避免沿用上一段的轴。
+            scroll.reset();
         }
         twoFingerX = focusX;
         twoFingerY = focusY;
@@ -472,11 +477,12 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
                 applyViewport();
             }
         } else if (viewport.contains(focusX, focusY)) {
-            float delta = focusY - scrollY;
-            if (Math.abs(delta) > 16 * getResources().getDisplayMetrics().density) {
-                session.pointer(x, y, 7, delta > 0 ? 1 : -1);
-                scrollY = focusY;
-            }
+            // 1x 下双指平移转换为鼠标滚轮：按 32dp 一格连续累积，停手即停。
+            scroll.add(twoFingerX - focusX, focusY - twoFingerY);
+            int dx = scroll.takeHorizontal();
+            int dy = scroll.takeVertical();
+            if (dx != 0) session.pointer(x, y, 8, dx);
+            if (dy != 0) session.pointer(x, y, 7, dy);
         }
     }
     @Override public boolean performClick() { super.performClick(); return true; }
