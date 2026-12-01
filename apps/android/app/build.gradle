@@ -12,7 +12,16 @@ android {
         versionName = providers.gradleProperty('crossdeskVersionName').get()
         ndk { abiFilters 'arm64-v8a' }
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+        // 仅自用发布传入公钥和更新源，上游构建继续使用原有检查逻辑。
+        [FORK_UPDATE_PUBLIC_KEY: 'CROSSDESK_UPDATE_PUBLIC_KEY',
+         FORK_UPDATE_MANIFEST_URLS: 'CROSSDESK_ANDROID_MANIFEST_URLS',
+         FORK_UPDATE_DOWNLOAD_ORIGINS: 'CROSSDESK_ANDROID_DOWNLOAD_ORIGINS',
+         FORK_RELEASES_URL: 'CROSSDESK_ANDROID_RELEASES_URL'].each { field, variable ->
+            def value = providers.environmentVariable(variable).getOrElse('')
+            buildConfigField 'String', field, groovy.json.JsonOutput.toJson(value)
+        }
     }
+    buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -21,11 +30,18 @@ android {
     sourceSets.main.assets.srcDirs += [layout.buildDirectory.dir('generated/notices')]
     sourceSets.androidTest.java.srcDirs = ['../test/android/java']
     sourceSets.androidTest.assets.srcDirs = ['../test/android/assets']
+    flavorDimensions += 'distribution'
+    productFlavors {
+        official { dimension 'distribution' }
+        forkUpdate { dimension 'distribution' }
+    }
+    sourceSets.forkUpdate.manifest.srcFile 'src/forkUpdate/AndroidManifest.xml'
     buildTypes.release { minifyEnabled = false }
     packaging.jniLibs.useLegacyPackaging = false
 }
 
 dependencies {
+    implementation 'androidx.core:core:1.15.0'
     androidTestImplementation 'androidx.test:runner:1.7.0'
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'
 }

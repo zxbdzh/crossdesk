@@ -8,6 +8,16 @@ on:
         required: false
         type: string
         default: "0"
+      fork_version:
+        description: "Optional exact Android version (x.y.z[-patch]); the release tag adds the build date."
+        required: false
+        type: string
+        default: ""
+      fork_version_code:
+        description: "Android versionCode for the fork release."
+        required: false
+        type: string
+        default: ""
   workflow_call:
     inputs:
       source_tag:
@@ -20,6 +30,14 @@ on:
         required: false
         type: string
         default: "0"
+      fork_version:
+        description: "Optional exact Android version (x.y.z[-patch]); the release tag adds the build date."
+        type: string
+        default: ""
+      fork_version_code:
+        description: "Android versionCode for the fork release."
+        type: string
+        default: ""
     outputs:
       version:
         description: "Android artifact version; combined releases match the desktop tag."
@@ -54,6 +72,8 @@ jobs:
       XMAKE_MIN_VERSION: "3.1.1"
       CROSSDESK_SOURCE_TAG: ${{ inputs.source_tag || '' }}
       CROSSDESK_RELEASE_BUILD: ${{ inputs.source_tag && 'YES' || 'NO' }}
+      ANDROID_FLAVOR: ${{ inputs.fork_version && 'ForkUpdate' || 'Official' }}
+      ANDROID_FLAVOR_DIR: ${{ inputs.fork_version && 'forkUpdate' || 'official' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -186,6 +206,8 @@ jobs:
         shell: python
         env:
           PATCH_NUMBER: ${{ inputs.patch || '0' }}
+          FORK_VERSION: ${{ inputs.fork_version || '' }}
+          FORK_VERSION_CODE: ${{ inputs.fork_version_code || '' }}
         run: |
           import datetime
           import os
@@ -194,7 +216,21 @@ jobs:
           import runpy
 
           resolver = Path("apps/android/scripts/release_version.py")
-          if resolver.exists():
+          fork_version = os.environ["FORK_VERSION"]
+          if fork_version:
+              if not os.environ["FORK_VERSION_CODE"]:
+                  raise ValueError("FORK_VERSION_CODE is required for fork Android builds")
+              resolve_version = runpy.run_path(str(resolver))["resolve_version"]
+              short_version = fork_version.removeprefix("v")
+              match = re.fullmatch(r"(?P<base>[0-9]+\.[0-9]+\.[0-9]+)(?:-(?P<patch>[0-9]+))?", short_version)
+              if not match:
+                  raise ValueError(f"Invalid fork Android version: {short_version!r}")
+              values = resolve_version(match["base"], os.environ["FORK_VERSION_CODE"],
+                                       patch=match["patch"] or "0")
+              values["ANDROID_VERSION_NAME"] = short_version
+              with open(os.environ["GITHUB_ENV"], "a") as stream:
+                  stream.writelines(f"{key}={value}\n" for key, value in values.items())
+          elif resolver.exists():
               runpy.run_path(str(resolver), run_name="__main__")
           else:
               # Older standalone releases predate the resolver and Gradle properties.
@@ -213,11 +249,21 @@ jobs:
 
       - name: Build APKs
         working-directory: apps/android
+        env:
+          # 自用更新配置仅进入 fork APK；普通构建保持空配置。
+          CROSSDESK_UPDATE_PUBLIC_KEY: ${{ inputs.fork_version && vars.CROSSDESK_UPDATE_PUBLIC_KEY || '' }}
+          CROSSDESK_ANDROID_RELEASES_URL: ${{ inputs.fork_version && format('https://github.com/{0}/releases', github.repository) || '' }}
+          CROSSDESK_ANDROID_MANIFEST_URLS: ${{ inputs.fork_version && format('https://ghfast.top/https://github.com/{0}/releases/latest/download/version.json,https://gh-proxy.com/https://github.com/{0}/releases/latest/download/version.json,https://github.com/{0}/releases/latest/download/version.json', github.repository) || '' }}
+          CROSSDESK_ANDROID_DOWNLOAD_ORIGINS: ${{ inputs.fork_version && format('https://ghfast.top/https://github.com/{0}/releases/download,https://gh-proxy.com/https://github.com/{0}/releases/download,https://github.com/{0}/releases/download', github.repository) || '' }}
         run: |
+          if [[ -n "${{ inputs.fork_version }}" && ( -z "${{ inputs.fork_version_code }}" || ! "$CROSSDESK_UPDATE_PUBLIC_KEY" =~ ^[0-9a-f]{64}$ ) ]]; then
+            echo '::error::Fork Android builds require a versionCode and a 64-character Ed25519 public key'
+            exit 1
+          fi
           ./gradlew --no-daemon --stacktrace \
             -PcrossdeskVersionName="${ANDROID_VERSION_NAME}" \
             -PcrossdeskVersionCode="${ANDROID_VERSION_CODE}" \
-            :app:assembleDebug :app:assembleRelease
+            :app:assemble${ANDROID_FLAVOR}Debug :app:assemble${ANDROID_FLAVOR}Release
 
       - name: Save legacy native dependencies
         if: steps.native-cache-key.outputs.incremental != 'true' && steps.native-cache.outputs.cache-hit != 'true'
@@ -229,12 +275,12 @@ jobs:
       - name: Verify APKs
         working-directory: apps/android
         run: |
-          for APK in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
+          for APK in "app/build/outputs/apk/${ANDROID_FLAVOR_DIR}/debug/app-${ANDROID_FLAVOR}-debug.apk" "app/build/outputs/apk/${ANDROID_FLAVOR_DIR}/release/app-${ANDROID_FLAVOR}-release-unsigned.apk"; do
             python3 -B test/verify_apk.py "${APK}" \
               --aapt2 "${ANDROID_HOME}/build-tools/36.0.0/aapt2" \
               --version-name "${ANDROID_VERSION_NAME}" --version-code "${ANDROID_VERSION_CODE}"
           done
-          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify "app/build/outputs/apk/${ANDROID_FLAVOR_DIR}/debug/app-${ANDROID_FLAVOR}-debug.apk"
 
       - name: Package APKs with the resolved Android version
         id: package
@@ -245,23 +291,26 @@ jobs:
           from pathlib import Path
           import shutil
 
-          apk_dir = Path("apps/android/app/build/outputs/apk")
           version = os.environ["ANDROID_ARTIFACT_VERSION"]
+          flavor = os.environ["ANDROID_FLAVOR"]
+          flavor_dir = os.environ["ANDROID_FLAVOR_DIR"]
           for variant in ("debug", "release"):
-              metadata = json.loads((apk_dir / variant / "output-metadata.json").read_text())
+              apk_dir = Path("apps/android/app/build/outputs/apk") / flavor_dir / variant
+              metadata = json.loads((apk_dir / "output-metadata.json").read_text())
               for element in metadata["elements"]:
                   if (element["versionName"] != os.environ["ANDROID_VERSION_NAME"] or
                       element["versionCode"] != int(os.environ["ANDROID_VERSION_CODE"])):
                       raise ValueError(f"Unexpected Android {variant} version: {element}")
           output = Path(os.environ["RUNNER_TEMP"]) / "crossdesk-android"
           for variant, source in (
-              ("unsigned", "release/app-release-unsigned.apk"),
-              ("debug", "debug/app-debug.apk"),
+              ("unsigned", f"release/app-{flavor}-release-unsigned.apk"),
+              ("debug", f"debug/app-{flavor}-debug.apk"),
           ):
+              apk_dir = Path("apps/android/app/build/outputs/apk") / flavor_dir / variant
               destination = output / variant
               destination.mkdir(parents=True, exist_ok=True)
-              shutil.copyfile(apk_dir / source, destination / f"crossdesk-android-arm64-{variant}-{version}.apk")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+              shutil.copyfile(apk_dir / source.split("/", 1)[1], destination / f"crossdesk-android-arm64-{variant}-{version}.apk")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
               stream.write(f"version={version}\n")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
               stream.write(f"Android {version}: arm64, API 26+, 16 KB aligned.\n\n"
