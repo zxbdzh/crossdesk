@@ -8,6 +8,7 @@
 #include <stream_names.h>
 #include <display_stream_id.h>
 #include <nlohmann/json.hpp>
+#include <openssl/evp.h>
 #include <array>
 #include <atomic>
 #include <algorithm>
@@ -347,6 +348,27 @@ extern "C" JNIEXPORT jstring JNICALL JNI_METHOD(nTrustInfo)(
                            {"fingerprint", trust.Fingerprint()}}.dump();
     return env->NewStringUTF(info.c_str());
   } catch (const std::exception&) { return nullptr; }
+}
+extern "C" JNIEXPORT jboolean JNICALL JNI_METHOD(nVerifyUpdateSignature)(
+    JNIEnv* env, jclass, jbyteArray public_key, jbyteArray payload, jbyteArray signature) {
+  if (!public_key || !payload || !signature || env->GetArrayLength(public_key) != 32 ||
+      env->GetArrayLength(signature) != 64) return false;
+  const auto payload_size = env->GetArrayLength(payload);
+  if (payload_size <= 0 || payload_size > 256 * 1024) return false;
+  std::array<unsigned char, 32> key_bytes{};
+  std::array<unsigned char, 64> signature_bytes{};
+  env->GetByteArrayRegion(public_key, 0, key_bytes.size(), reinterpret_cast<jbyte*>(key_bytes.data()));
+  env->GetByteArrayRegion(signature, 0, signature_bytes.size(), reinterpret_cast<jbyte*>(signature_bytes.data()));
+  if (env->ExceptionCheck()) return false;
+  std::vector<unsigned char> payload_bytes(static_cast<std::size_t>(payload_size));
+  env->GetByteArrayRegion(payload, 0, payload_size, reinterpret_cast<jbyte*>(payload_bytes.data()));
+  if (env->ExceptionCheck()) return false;
+  std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key(
+      EVP_PKEY_new_raw_public_key(EVP_PKEY_ED25519, nullptr, key_bytes.data(), key_bytes.size()), EVP_PKEY_free);
+  std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> context(EVP_MD_CTX_new(), EVP_MD_CTX_free);
+  return key && context && EVP_DigestVerifyInit(context.get(), nullptr, nullptr, nullptr, key.get()) == 1 &&
+      EVP_DigestVerify(context.get(), signature_bytes.data(), signature_bytes.size(),
+          payload_bytes.data(), payload_bytes.size()) == 1;
 }
 extern "C" JNIEXPORT jboolean JNICALL JNI_METHOD(nValidAppVersion)(
     JNIEnv* env, jclass, jstring version) {

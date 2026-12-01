@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 只授予已校验 APK 所在的目录，临时下载文件不会暴露给安装器。 -->
+    <cache-path name="verified_apk" path="app-updates/" />
+</paths>

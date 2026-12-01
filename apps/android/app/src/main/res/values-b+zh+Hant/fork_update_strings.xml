@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fork_update_releases">查看發行頁</string>
+    <string name="fork_update_wait_for_disconnect">請中斷遠端連線後再更新。</string>
+    <string name="fork_update_downloading">正在下載更新… %1$d%%</string>
+    <string name="fork_update_download_failed">更新下載或驗證失敗。</string>
+    <string name="fork_update_ready">更新已通過驗證，可以安裝。</string>
+    <string name="fork_update_download">下載更新</string>
+    <string name="fork_update_cancel">取消下載</string>
+    <string name="fork_update_retry">重試下載</string>
+    <string name="fork_update_install">安裝更新</string>
+    <string name="fork_update_install_permission">請在系統設定中允許 CrossDesk 安裝應用程式，返回後再次點擊「安裝更新」。</string>
+    <string name="fork_update_install_failed">無法開啟系統安裝程式，請再次點擊「安裝更新」重試。</string>
+    <string name="fork_update_configuration_error">更新簽署公鑰或更新來源設定有誤。</string>
+</resources>

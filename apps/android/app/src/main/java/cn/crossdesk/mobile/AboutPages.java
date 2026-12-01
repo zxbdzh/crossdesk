@@ -18,20 +18,34 @@ final class AboutPages {
     private final Runnable settings;
     private final LicenseCatalog catalog;
     private final AppUpdateChecker updates;
-    private TextView updateStatus, updateLink, checkButton;
+    private final ForkUpdateClient forkUpdates;
+    private TextView updateStatus, updateLink, checkButton, forkAction, releasesLink;
     private LinearLayout updateRow;
 
-    AboutPages(MainActivity activity,MobileUi ui,Runnable settings,AppUpdateChecker updates){
-        this.activity=activity;this.ui=ui;this.settings=settings;this.updates=updates;
+    AboutPages(MainActivity activity,MobileUi ui,Runnable settings,AppUpdateChecker updates,ForkUpdateClient forkUpdates){
+        this.activity=activity;this.ui=ui;this.settings=settings;this.updates=updates;this.forkUpdates=forkUpdates;
         LicenseCatalog loaded;try{loaded=new LicenseCatalog(activity);}catch(Exception error){loaded=null;}catalog=loaded;
     }
     void show(){
         LinearLayout content=activity.formPage("about",L10n.tr("关于 CrossDesk"),settings);
         LinearLayout version=activity.section(content,"");value(version,L10n.tr("版本"),applicationVersion());
         updateRow=ui.row();updateRow.setPadding(ui.dp(16),0,ui.dp(16),0);updateRow.addView(activity.updateDot(),ui.size(8,8));
-        updateLink=ui.action("",BLUE,()->open("https://crossdesk.cn"));updateLink.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);updateLink.setPadding(ui.dp(8),ui.dp(12),0,ui.dp(12));updateRow.addView(updateLink,new LinearLayout.LayoutParams(0,-2,1));version.addView(updateRow);
+        if(forkUpdates==null){
+            updateLink=ui.action("",BLUE,()->open("https://crossdesk.cn"));
+        }else{
+            updateLink=ui.text("",14,false);
+            if(!forkUpdates.releasesUrl.isEmpty())releasesLink=actionLink(version,activity.getString(R.string.fork_update_releases),()->{
+                if(activity.canUseForkUpdateActions())open(forkUpdates.releasesUrl);
+            });
+        }
+        updateLink.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);updateLink.setPadding(ui.dp(8),ui.dp(12),0,ui.dp(12));updateRow.addView(updateLink,new LinearLayout.LayoutParams(0,-2,1));version.addView(updateRow);
         updateStatus=ui.text("",13,false);updateStatus.setPadding(ui.dp(16),ui.dp(8),ui.dp(16),ui.dp(8));version.addView(updateStatus);
-        checkButton=ui.action(L10n.tr("检查更新"),BLUE,activity::checkAppUpdates);version.addView(checkButton);renderUpdates();ui.gap(content,28);
+        checkButton=ui.action(L10n.tr("检查更新"),BLUE,activity::checkAppUpdates);version.addView(checkButton);
+        if(forkUpdates!=null){
+            forkAction=ui.action("",BLUE,this::runForkAction);
+            version.addView(forkAction);
+        }
+        renderUpdates();ui.gap(content,28);
         if(catalog==null){unavailable(content);return;}
         LinearLayout links=activity.section(content,"");
         activity.link(links,L10n.tr("软件许可"),"",()->component(catalog.find("crossdesk"),this::show));ui.divider(links);
@@ -44,6 +58,7 @@ final class AboutPages {
     }
     void renderUpdates(){
         if(updateStatus==null)return;
+        if(forkUpdates!=null){renderForkUpdates();return;}
         updateRow.setVisibility(updates.updateAvailable()?View.VISIBLE:View.GONE);
         updateLink.setText(L10n.format("新版本可用：v{0}",updates.availableVersion));
         String status=!activity.hasNetworkConsent()?L10n.tr("完成隐私授权后可检查更新"):switch(updates.status){
@@ -56,6 +71,55 @@ final class AboutPages {
         updateStatus.setTextColor(updates.status==AppUpdateChecker.Status.FAILED?RED:SECONDARY);
         checkButton.setEnabled(updates.status!=AppUpdateChecker.Status.CHECKING);
         checkButton.setAlpha(checkButton.isEnabled()?1f:.5f);
+    }
+    private void renderForkUpdates(){
+        ForkUpdateClient.Status state=forkUpdates.status;
+        boolean allowed=activity.canUseForkUpdateActions();
+        String version=forkUpdates.availableVersion();
+        updateRow.setVisibility(activity.hasNetworkConsent()&&!version.isEmpty()?View.VISIBLE:View.GONE);
+        updateLink.setText(L10n.format("新版本可用：v{0}",version));
+        String message;
+        if(!activity.hasNetworkConsent())message=L10n.tr("完成隐私授权后可检查更新");
+        else if(!allowed)message=activity.getString(R.string.fork_update_wait_for_disconnect);
+        else message=switch(state){
+            case CHECKING -> L10n.tr("正在检查更新…");
+            case UP_TO_DATE -> L10n.tr("当前已是最新版本");
+            case CHECK_FAILED -> forkUpdates.configured?L10n.tr("检查失败，请稍后重试")
+                    :activity.getString(R.string.fork_update_configuration_error);
+            case DOWNLOADING -> activity.getString(R.string.fork_update_downloading,forkUpdates.progress);
+            case DOWNLOAD_FAILED -> activity.getString(R.string.fork_update_download_failed);
+            case READY -> activity.getString(R.string.fork_update_ready);
+            default -> "";
+        };
+        updateStatus.setText(message);
+        updateStatus.setVisibility(message.isEmpty()?View.GONE:View.VISIBLE);
+        updateStatus.setTextColor(allowed&&(state==ForkUpdateClient.Status.CHECK_FAILED
+                ||state==ForkUpdateClient.Status.DOWNLOAD_FAILED)?RED:SECONDARY);
+        checkButton.setEnabled((allowed||!activity.hasNetworkConsent())&&state!=ForkUpdateClient.Status.CHECKING
+                &&state!=ForkUpdateClient.Status.DOWNLOADING);
+        checkButton.setAlpha(checkButton.isEnabled()?1f:.5f);
+        if(releasesLink!=null){
+            releasesLink.setEnabled(allowed);
+            releasesLink.setAlpha(allowed?1f:.5f);
+        }
+        int action=switch(state){
+            case AVAILABLE -> R.string.fork_update_download;
+            case DOWNLOADING -> R.string.fork_update_cancel;
+            case DOWNLOAD_FAILED -> R.string.fork_update_retry;
+            case READY -> R.string.fork_update_install;
+            default -> 0;
+        };
+        forkAction.setVisibility(allowed&&action!=0?View.VISIBLE:View.GONE);
+        if(action!=0)forkAction.setText(action);
+    }
+    private void runForkAction(){
+        if(!activity.canUseForkUpdateActions())return;
+        switch(forkUpdates.status){
+            case AVAILABLE, DOWNLOAD_FAILED -> activity.downloadForkUpdate();
+            case DOWNLOADING -> forkUpdates.cancelDownload();
+            case READY -> activity.installForkUpdate();
+            default -> { }
+        }
     }
     private void components(){
         LinearLayout content=activity.formPage("open-source",L10n.tr("开源组件"),this::show);
@@ -126,7 +190,7 @@ final class AboutPages {
     private void external(LinearLayout parent,String title,String url){
         actionLink(parent,title,()->open(url));
     }
-    private void actionLink(LinearLayout parent,String title,Runnable action){TextView link=ui.action(title,BLUE,action);link.setTypeface(android.graphics.Typeface.DEFAULT);link.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);link.setPadding(ui.dp(16),ui.dp(12),ui.dp(16),ui.dp(12));parent.addView(link);}
+    private TextView actionLink(LinearLayout parent,String title,Runnable action){TextView link=ui.action(title,BLUE,action);link.setTypeface(android.graphics.Typeface.DEFAULT);link.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);link.setPadding(ui.dp(16),ui.dp(12),ui.dp(16),ui.dp(12));parent.addView(link);return link;}
     private void open(String url){
         Uri uri=Uri.parse(url);if(!"https".equals(uri.getScheme())&&!"http".equals(uri.getScheme()))return;
         try{activity.startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}catch(ActivityNotFoundException error){Toast.makeText(activity,L10n.tr("未找到可打开链接的浏览器"),Toast.LENGTH_SHORT).show();}
