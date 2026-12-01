@@ -171,24 +171,23 @@ jobs:
       - name: Download installer
         uses: actions/download-artifact@v8
         with:
-          path: artifacts
-
-      - name: Collect release files
-        run: |
-          mkdir -p release
-          cp "artifacts/crossdesk-win-x64-${VERSION_NUM}/crossdesk-win-x64-${VERSION_NUM}.exe" release/
-          ls -lh release/
+          # 指定单个产物后直接解包到发布目录，不依赖默认的解包目录结构。
+          name: crossdesk-win-x64-${{ env.VERSION_NUM }}
+          path: release
 
       - name: Fetch current version.json
         run: |
-          # 没有历史清单时用空清单起步，脚本会补上本次产物。
-          if ! curl --fail --silent --show-error --retry 3 --max-time 30 \
+          # Releases 会跳转到 CDN；仅确认文件不存在时才从空清单起步。
+          status=$(curl --location --silent --show-error --retry 3 --max-time 30 \
               -H 'Cache-Control: no-cache' \
               "https://github.com/${{ github.repository }}/releases/latest/download/version.json" \
-              -o current-version.json; then
-            echo '{"downloads":{}}' > current-version.json
-          fi
-          cat current-version.json
+              -o current-version.json --write-out '%{http_code}')
+          case "$status" in
+            200) ;;
+            404) printf '{"downloads":{}}\n' > current-version.json ;;
+            *) printf '::error::Current version.json returned HTTP %s\n' "$status"; exit 1 ;;
+          esac
+          test -s "release/crossdesk-win-x64-${VERSION_NUM}.exe"
 
       - name: Generate signed version.json
         env:
