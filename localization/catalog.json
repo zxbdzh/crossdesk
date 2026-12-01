@@ -14657,6 +14657,62 @@
       "pt-BR": "FPS alvo",
       "tr": "Hedef FPS",
       "he": "קצב יעד"
+    },
+    "剪贴板同步": {
+      "zh-Hans": "剪贴板同步",
+      "en": "Clipboard sync",
+      "ru": "Синхронизация буфера обмена",
+      "zh-Hant": "剪貼簿同步",
+      "ja": "クリップボードの同期",
+      "ko": "클립보드 동기화",
+      "de": "Zwischenablage-Synchronisierung",
+      "fr": "Synchronisation du presse-papiers",
+      "es": "Sincronización del portapapeles",
+      "pt-BR": "Sincronização da área de transferência",
+      "tr": "Pano eşitleme",
+      "he": "סנכרון לוח העריכה"
+    },
+    "与已连接设备双向同步复制的文本和文件；关闭后不再发送或接收剪贴板内容。": {
+      "zh-Hans": "与已连接设备双向同步复制的文本和文件；关闭后不再发送或接收剪贴板内容。",
+      "en": "Share copied text and files with the connected device in both directions. When off, nothing is sent or received.",
+      "ru": "Двусторонняя синхронизация скопированного текста и файлов с подключённым устройством. При выключении ничего не отправляется и не принимается.",
+      "zh-Hant": "與已連線裝置雙向同步複製的文字和檔案；關閉後不再傳送或接收剪貼簿內容。",
+      "ja": "接続中のデバイスとコピーしたテキストやファイルを双方向に同期します。オフにすると送受信を行いません。",
+      "ko": "연결된 기기와 복사한 텍스트와 파일을 양방향으로 동기화합니다. 끄면 아무것도 주고받지 않습니다.",
+      "de": "Synchronisiert kopierten Text und Dateien in beide Richtungen mit dem verbundenen Gerät. Wenn aus, wird nichts gesendet oder empfangen.",
+      "fr": "Synchronise dans les deux sens le texte et les fichiers copiés avec l’appareil connecté. Désactivé, rien n’est envoyé ni reçu.",
+      "es": "Sincroniza en ambos sentidos el texto y los archivos copiados con el dispositivo conectado. Si se desactiva, no se envía ni se recibe nada.",
+      "pt-BR": "Sincroniza nos dois sentidos o texto e os arquivos copiados com o dispositivo conectado. Quando desativado, nada é enviado ou recebido.",
+      "tr": "Kopyalanan metin ve dosyaları bağlı cihazla iki yönlü eşitler. Kapalıyken hiçbir şey gönderilmez veya alınmaz.",
+      "he": "סנכרון דו-כיווני של טקסט וקבצים מועתקים עם המכשיר המחובר. כשכבוי, לא נשלח ולא מתקבל דבר."
+    },
+    "开启剪贴板同步": {
+      "zh-Hans": "开启剪贴板同步",
+      "en": "Turn on clipboard sync",
+      "ru": "Включить синхронизацию буфера обмена",
+      "zh-Hant": "開啟剪貼簿同步",
+      "ja": "クリップボードの同期をオンにする",
+      "ko": "클립보드 동기화 켜기",
+      "de": "Zwischenablage-Synchronisierung einschalten",
+      "fr": "Activer la synchronisation du presse-papiers",
+      "es": "Activar la sincronización del portapapeles",
+      "pt-BR": "Ativar a sincronização da área de transferência",
+      "tr": "Pano eşitlemeyi aç",
+      "he": "הפעלת סנכרון לוח העריכה"
+    },
+    "关闭剪贴板同步": {
+      "zh-Hans": "关闭剪贴板同步",
+      "en": "Turn off clipboard sync",
+      "ru": "Выключить синхронизацию буфера обмена",
+      "zh-Hant": "關閉剪貼簿同步",
+      "ja": "クリップボードの同期をオフにする",
+      "ko": "클립보드 동기화 끄기",
+      "de": "Zwischenablage-Synchronisierung ausschalten",
+      "fr": "Désactiver la synchronisation du presse-papiers",
+      "es": "Desactivar la sincronización del portapapeles",
+      "pt-BR": "Desativar a sincronização da área de transferência",
+      "tr": "Pano eşitlemeyi kapat",
+      "he": "כיבוי סנכרון לוח העריכה"
     }
   },
   "desktop": {
@@ -14971,7 +15027,11 @@
     "host_online": "后台主机在线",
     "host_offline": "后台主机离线",
     "host_checking": "正在获取后台主机状态",
-    "host_other_session": "后台主机位于其他 Windows 会话"
+    "host_other_session": "后台主机位于其他 Windows 会话",
+    "clipboard_sync": "剪贴板同步",
+    "clipboard_sync_hint": "与已连接设备双向同步复制的文本和文件；关闭后不再发送或接收剪贴板内容。",
+    "clipboard_enable": "开启剪贴板同步",
+    "clipboard_disable": "关闭剪贴板同步"
   },
   "slint": [
     "此端口已被占用，",
@@ -15819,7 +15879,11 @@
       "通过 IP 添加",
       "显示帧率",
       "解码帧率",
-      "目标帧率"
+      "目标帧率",
+      "剪贴板同步",
+      "与已连接设备双向同步复制的文本和文件；关闭后不再发送或接收剪贴板内容。",
+      "开启剪贴板同步",
+      "关闭剪贴板同步"
     ],
     "android": [
       " · 已完成",

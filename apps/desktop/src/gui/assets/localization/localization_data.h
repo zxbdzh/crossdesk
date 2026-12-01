@@ -614,6 +614,10 @@ inline constexpr TranslationRow kTranslationRows[] = {
   {"显示帧率", {"显示帧率", "Display FPS", "FPS показа", "顯示幀率", "表示 FPS", "표시 FPS", "Anzeige-FPS", "FPS affichés", "FPS mostrados", "FPS exibidos", "Görüntü FPS", "קצב תצוגה"}},
   {"解码帧率", {"解码帧率", "Decode FPS", "FPS декодирования", "解碼幀率", "デコード FPS", "디코딩 FPS", "Dekodier-FPS", "FPS décodés", "FPS decodificados", "FPS decodificados", "Çözme FPS", "קצב פענוח"}},
   {"目标帧率", {"目标帧率", "Target FPS", "Целевой FPS", "目標幀率", "目標 FPS", "목표 FPS", "Ziel-FPS", "FPS cibles", "FPS objetivo", "FPS alvo", "Hedef FPS", "קצב יעד"}},
+  {"剪贴板同步", {"剪贴板同步", "Clipboard sync", "Синхронизация буфера обмена", "剪貼簿同步", "クリップボードの同期", "클립보드 동기화", "Zwischenablage-Synchronisierung", "Synchronisation du presse-papiers", "Sincronización del portapapeles", "Sincronização da área de transferência", "Pano eşitleme", "סנכרון לוח העריכה"}},
+  {"与已连接设备双向同步复制的文本和文件；关闭后不再发送或接收剪贴板内容。", {"与已连接设备双向同步复制的文本和文件；关闭后不再发送或接收剪贴板内容。", "Share copied text and files with the connected device in both directions. When off, nothing is sent or received.", "Двусторонняя синхронизация скопированного текста и файлов с подключённым устройством. При выключении ничего не отправляется и не принимается.", "與已連線裝置雙向同步複製的文字和檔案；關閉後不再傳送或接收剪貼簿內容。", "接続中のデバイスとコピーしたテキストやファイルを双方向に同期します。オフにすると送受信を行いません。", "연결된 기기와 복사한 텍스트와 파일을 양방향으로 동기화합니다. 끄면 아무것도 주고받지 않습니다.", "Synchronisiert kopierten Text und Dateien in beide Richtungen mit dem verbundenen Gerät. Wenn aus, wird nichts gesendet oder empfangen.", "Synchronise dans les deux sens le texte et les fichiers copiés avec l’appareil connecté. Désactivé, rien n’est envoyé ni reçu.", "Sincroniza en ambos sentidos el texto y los archivos copiados con el dispositivo conectado. Si se desactiva, no se envía ni se recibe nada.", "Sincroniza nos dois sentidos o texto e os arquivos copiados com o dispositivo conectado. Quando desativado, nada é enviado ou recebido.", "Kopyalanan metin ve dosyaları bağlı cihazla iki yönlü eşitler. Kapalıyken hiçbir şey gönderilmez veya alınmaz.", "סנכרון דו-כיווני של טקסט וקבצים מועתקים עם המכשיר המחובר. כשכבוי, לא נשלח ולא מתקבל דבר."}},
+  {"开启剪贴板同步", {"开启剪贴板同步", "Turn on clipboard sync", "Включить синхронизацию буфера обмена", "開啟剪貼簿同步", "クリップボードの同期をオンにする", "클립보드 동기화 켜기", "Zwischenablage-Synchronisierung einschalten", "Activer la synchronisation du presse-papiers", "Activar la sincronización del portapapeles", "Ativar a sincronização da área de transferência", "Pano eşitlemeyi aç", "הפעלת סנכרון לוח העריכה"}},
+  {"关闭剪贴板同步", {"关闭剪贴板同步", "Turn off clipboard sync", "Выключить синхронизацию буфера обмена", "關閉剪貼簿同步", "クリップボードの同期をオフにする", "클립보드 동기화 끄기", "Zwischenablage-Synchronisierung ausschalten", "Désactiver la synchronisation du presse-papiers", "Desactivar la sincronización del portapapeles", "Desativar a sincronização da área de transferência", "Pano eşitlemeyi kapat", "כיבוי סנכרון לוח העריכה"}},
 };
 
 struct NamedTranslation { const char* name; const char* literal; };
@@ -930,6 +934,10 @@ inline constexpr NamedTranslation kNamedTranslations[] = {
   {"host_offline", "后台主机离线"},
   {"host_checking", "正在获取后台主机状态"},
   {"host_other_session", "后台主机位于其他 Windows 会话"},
+  {"clipboard_sync", "剪贴板同步"},
+  {"clipboard_sync_hint", "与已连接设备双向同步复制的文本和文件；关闭后不再发送或接收剪贴板内容。"},
+  {"clipboard_enable", "开启剪贴板同步"},
+  {"clipboard_disable", "关闭剪贴板同步"},
 };
 inline constexpr const char* kSlintLiterals[] = {
   "此端口已被占用，",
@@ -1489,7 +1497,11 @@ inline constexpr const char* kSlintLiterals[] = {
   X(host_online) \
   X(host_offline) \
   X(host_checking) \
-  X(host_other_session)
+  X(host_other_session) \
+  X(clipboard_sync) \
+  X(clipboard_sync_hint) \
+  X(clipboard_enable) \
+  X(clipboard_disable)
 
 }  // namespace localization
 }  // namespace crossdesk

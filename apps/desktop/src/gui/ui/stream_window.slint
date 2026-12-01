@@ -56,6 +56,8 @@ export global StreamStrings {
     in-out property <string> release-mouse: "Release Mouse";
     in-out property <string> audio: "Play audio";
     in-out property <string> mute: "Mute";
+    in-out property <string> clipboard-enable: "Turn on clipboard sync";
+    in-out property <string> clipboard-disable: "Turn off clipboard sync";
     in-out property <string> select-file: "Select File to Send";
     in-out property <string> show-stats: "Show network status";
     in-out property <string> hide-stats: "Hide network status";
@@ -424,6 +426,8 @@ export component StreamWindow inherits Window {
     in property <bool> remote-cursor-active: false;
     in property <int> remote-cursor-shape: 0;
     in property <bool> audio-enabled: true;
+    // 快捷开关：控制端与被控端之间的剪贴板同步是否启用。
+    in property <bool> clipboard-enabled: true;
     in property <bool> video-settings-enabled: false;
     in property <string> video-settings-feedback: "";
     in-out property <int> video-quality-index: 2;
@@ -494,6 +498,7 @@ export component StreamWindow inherits Window {
     callback toggle-mouse-control;
     callback toggle-privacy;
     callback toggle-audio;
+    callback toggle-clipboard;
     callback select-file;
     callback close-file-transfer;
     pure callback can-drop-file(data-transfer) -> bool;
@@ -1289,7 +1294,7 @@ export component StreamWindow inherits Window {
                     : root.control-docked-left ? -root.control-edge-offset : parent.width - self.width + root.control-edge-offset;
                 y: min(max(0px, root.control-pos-y), parent.height - self.height);
                 width: root.control-visual-expanded
-                    ? min(80px + 7 * root.control-button-step + root.control-shortcut-width
+                    ? min(80px + 8 * root.control-button-step + root.control-shortcut-width
                         + root.control-privacy-width + root.control-minimize-width + root.control-disconnect-gap, parent.width)
                     : root.control-toolbar-height;
                 height: root.control-toolbar-height;
@@ -1375,16 +1380,26 @@ export component StreamWindow inherits Window {
                     reveal-progress: root.control-content-progress;
                     visible: root.control-content-visible;
                     action-enabled: root.control-expanded;
-                    x: root.control-buttons-x + 3 * root.control-button-step + root.control-shortcut-width + root.control-privacy-width;
+                    x: root.control-buttons-x + 4 * root.control-button-step + root.control-shortcut-width + root.control-privacy-width;
                     y: (parent.height - self.height) / 2;
                     icon: FontAwesomeIcons.folder-open; tooltip: StreamStrings.select-file;
                     clicked => { root.close-control-menus(); root.select-file(); }
+                }
+                clipboard-button := ControlBarButton {
+                    reveal-progress: root.control-content-progress;
+                    visible: root.control-content-visible;
+                    action-enabled: root.control-expanded;
+                    x: root.control-buttons-x + 3 * root.control-button-step + root.control-shortcut-width + root.control-privacy-width;
+                    y: (parent.height - self.height) / 2;
+                    icon: FontAwesomeIcons.clipboard; slashed: !root.clipboard-enabled;
+                    tooltip: root.clipboard-enabled ? StreamStrings.clipboard-disable : StreamStrings.clipboard-enable;
+                    clicked => { root.close-control-menus(); root.toggle-clipboard(); }
                 }
                 video-button := ControlBarButton {
                     reveal-progress: root.control-content-progress;
                     visible: root.control-content-visible;
                     action-enabled: root.control-expanded;
-                    x: root.control-buttons-x + 4 * root.control-button-step + root.control-shortcut-width + root.control-privacy-width;
+                    x: root.control-buttons-x + 5 * root.control-button-step + root.control-shortcut-width + root.control-privacy-width;
                     y: (parent.height - self.height) / 2;
                     icon: "\u{f1de}"; selected: root.video-menu-open;
                     tooltip: StreamStrings.settings;
@@ -1399,7 +1414,7 @@ export component StreamWindow inherits Window {
                     reveal-progress: root.control-content-progress;
                     visible: root.control-content-visible;
                     action-enabled: root.control-expanded;
-                    x: root.control-buttons-x + 5 * root.control-button-step + root.control-shortcut-width + root.control-privacy-width;
+                    x: root.control-buttons-x + 6 * root.control-button-step + root.control-shortcut-width + root.control-privacy-width;
                     y: (parent.height - self.height) / 2;
                     icon: FontAwesomeIcons.signal; selected: root.stats-visible;
                     tooltip: root.stats-visible ? StreamStrings.hide-stats : StreamStrings.show-stats;

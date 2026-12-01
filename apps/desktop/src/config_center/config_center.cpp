@@ -243,6 +243,8 @@ int ConfigCenter::Load() {
       ini_->GetBoolValue(section_, "save_remote_previews", true));
   pause_video_when_minimized_.store(
       ini_->GetBoolValue(section_, "pause_video_when_minimized", true));
+  clipboard_sync_enabled_.store(
+      ini_->GetBoolValue(section_, "clipboard_sync_enabled", true));
   auto read_sensitivity = [&](const char* key) {
     const long percent = ini_->GetLongValue(section_, key, 100);
     return IsValidInputSensitivity(percent) ? static_cast<int>(percent) : 100;
@@ -375,6 +377,8 @@ int ConfigCenter::Save() {
                     save_remote_previews_.load());
   ini_->SetBoolValue(section_, "pause_video_when_minimized",
                     pause_video_when_minimized_.load());
+  ini_->SetBoolValue(section_, "clipboard_sync_enabled",
+                    clipboard_sync_enabled_.load());
   ini_->SetLongValue(section_, "mouse_sensitivity_percent", GetMouseSensitivityPercent());
   ini_->SetBoolValue(section_, "portable_service_prompt_suppressed",
                     portable_service_prompt_suppressed_);
@@ -763,6 +767,15 @@ int ConfigCenter::SetPauseVideoWhenMinimized(bool enabled) {
 
 bool ConfigCenter::IsPauseVideoWhenMinimized() const {
   return pause_video_when_minimized_.load();
+}
+
+int ConfigCenter::SetClipboardSyncEnabled(bool enabled) {
+  // 先落盘再改内存值，写入失败时保持原状态，避免界面与实际行为不一致。
+  if (StoreValues({{"clipboard_sync_enabled", enabled ? "true" : "false"}}) != 0) {
+    return -1;
+  }
+  clipboard_sync_enabled_.store(enabled);
+  return 0;
 }
 
 int ConfigCenter::GetWheelSensitivityPercent(const std::string& device) const {
