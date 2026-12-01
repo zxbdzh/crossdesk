@@ -1,0 +1,215 @@
+name: Release Fork
+
+# 自用 fork 的 Windows 发布流程：产物发到本仓库 Releases，
+# 清单 version.json 随发布一起上传，客户端从 latest 下载清单与安装包。
+# 上游 build.yml 已在本仓库禁用，两者互不干扰。
+#
+# 约定：每次发布（含以后的 Android 发布）都要带上合并后的 version.json，
+# 这样 releases/latest/download/version.json 永远指向最新一次发布的清单。
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Desktop base version, e.g. 1.7.9. Empty uses the source version."
+        required: false
+        type: string
+      patch:
+        description: "Hotfix patch number; 0 for a normal build."
+        required: false
+        default: "0"
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  XMAKE_MIN_VERSION: "3.1.1"
+  XMAKE_GLOBALDIR: D:\xmake_global
+  # 公钥编进客户端，用来校验清单签名；私钥只在 release 任务里使用。
+  CROSSDESK_UPDATE_PUBLIC_KEY: ${{ vars.CROSSDESK_UPDATE_PUBLIC_KEY }}
+  # 清单源按顺序尝试：两个国内加速镜像在前，GitHub 直连兜底。
+  # 下载镜像列表的第一项决定界面里“手动下载”链接，所以镜像同样排在前面。
+  # 必须写成不含空格的单行：这些值会原样编进 -D 宏，空格会破坏编译器命令行。
+  CROSSDESK_UPDATE_MANIFEST_URLS: "https://ghfast.top/https://github.com/zxbdzh/crossdesk/releases/latest/download/version.json,https://gh-proxy.com/https://github.com/zxbdzh/crossdesk/releases/latest/download/version.json,https://github.com/zxbdzh/crossdesk/releases/latest/download/version.json"
+  CROSSDESK_UPDATE_DOWNLOAD_ORIGINS: "https://ghfast.top/https://github.com/zxbdzh/crossdesk/releases/latest/download,https://gh-proxy.com/https://github.com/zxbdzh/crossdesk/releases/latest/download,https://github.com/zxbdzh/crossdesk/releases/latest/download"
+  # 清单里的 url 指向 GitHub Releases，会 302 到 CDN，必须允许跳转。
+  CROSSDESK_UPDATE_FOLLOW_REDIRECTS: "1"
+
+jobs:
+  prepare-version:
+    name: Resolve fork version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Resolve version
+        id: version
+        shell: bash
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+          PATCH_NUMBER: ${{ inputs.patch || '0' }}
+        run: |
+          VERSION_BASE="${REQUESTED_VERSION:-$(python3 scripts/version.py show desktop --field version)}"
+          VERSION_BASE="${VERSION_BASE#v}"
+          if [[ ! "${VERSION_BASE}" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]]; then
+            echo "::error::version must be numeric such as 1.7.9"
+            exit 1
+          fi
+          if [[ ! "${PATCH_NUMBER}" =~ ^[0-9]+$ ]]; then
+            PATCH_NUMBER=0
+          fi
+          BUILD_DATE=$(TZ=Asia/Shanghai date +%Y%m%d)
+          if [[ "${PATCH_NUMBER}" != "0" ]]; then
+            VERSION_NUM="v${VERSION_BASE}-${PATCH_NUMBER}-${BUILD_DATE}"
+          else
+            VERSION_NUM="v${VERSION_BASE}-${BUILD_DATE}"
+          fi
+          echo "version=${VERSION_NUM}" >> "$GITHUB_OUTPUT"
+          echo "Fork version: ${VERSION_NUM}"
+
+  build-windows-x64:
+    name: Build Windows x64 installer
+    needs: prepare-version
+    runs-on: windows-2022
+    env:
+      VERSION_NUM: ${{ needs.prepare-version.outputs.version }}
+    steps:
+      - name: Cache xmake dependencies
+        uses: actions/cache@v5
+        with:
+          path: D:\xmake_global\.xmake\packages
+          key: "${{ runner.os }}-xmake-deps-intel-${{ github.run_id }}"
+          restore-keys: |
+            ${{ runner.os }}-xmake-deps-intel-
+
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Initialize submodules
+        run: git submodule update --init --recursive
+
+      - name: Require update public key
+        shell: bash
+        # 公钥为空时客户端会静默关闭应用内更新，等于发了个只能手动升级的包。
+        run: |
+          if [[ ! "${CROSSDESK_UPDATE_PUBLIC_KEY}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Repository variable CROSSDESK_UPDATE_PUBLIC_KEY must be 64 lowercase hex characters"
+            exit 1
+          fi
+
+      - name: Ensure minimum Xmake version
+        uses: ./.github/actions/ensure-xmake
+        with:
+          minimum-version: ${{ env.XMAKE_MIN_VERSION }}
+
+      - name: Prepare CUDA dependencies
+        working-directory: ${{ runner.temp }}
+        run: |
+          xmake repo -u
+          xmake create cuda
+          Push-Location cuda
+          xmake g --theme=plain
+          $cudaPath = ""
+          $packagesPath = "D:\xmake_global\.xmake\packages"
+
+          if (Test-Path $packagesPath) {
+              Write-Host "Packages directory exists: $packagesPath"
+              try {
+                  $info = xmake require --info "cuda 12.6.3" 2>$null
+                  if ($null -ne $info -and $info -ne "") {
+                      $cudaPath = (($info | Select-String installdir).ToString() -replace '.*installdir:\s*','').Trim()
+                  }
+              } catch {}
+          } else {
+              Write-Host "Packages directory not found: $packagesPath"
+              Write-Host "Installing CUDA package..."
+              xmake require -vy "cuda 12.6.3"
+              $info = xmake require --info "cuda 12.6.3"
+              $cudaPath = (($info | Select-String installdir).ToString() -replace '.*installdir:\s*','').Trim()
+          }
+
+          echo "CUDA_PATH=$cudaPath" >> $env:GITHUB_ENV
+          Write-Host "Resolved CUDA_PATH = $cudaPath"
+          Pop-Location
+
+      - name: Copy nsProcess plugin to NSIS folder
+        run: |
+          $nsisPluginDir = "C:\Program Files (x86)\NSIS\Plugins\x86-unicode"
+          copy "${{ github.workspace }}\apps\desktop\scripts\windows\nsProcess.dll" $nsisPluginDir
+
+      - name: Build CrossDesk
+        run: |
+          xmake f --CROSSDESK_VERSION=${{ env.VERSION_NUM }} --USE_CUDA=true --CROSSDESK_UPDATE_FOLLOW_REDIRECTS=y -y
+          xmake b -vy crossdesk
+
+      - name: Package
+        shell: pwsh
+        run: |
+          & "${{ github.workspace }}\apps\desktop\scripts\windows\pkg_x64.ps1" $env:VERSION_NUM
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v6
+        with:
+          name: crossdesk-win-x64-${{ env.VERSION_NUM }}
+          path: ${{ github.workspace }}/apps/desktop/scripts/windows/crossdesk-win-x64-${{ env.VERSION_NUM }}.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish fork release
+    needs: [prepare-version, build-windows-x64]
+    runs-on: ubuntu-24.04
+    # 只有这里需要写权限：创建 tag 与发布 release。
+    permissions:
+      contents: write
+    env:
+      VERSION_NUM: ${{ needs.prepare-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download installer
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Collect release files
+        run: |
+          mkdir -p release
+          cp "artifacts/crossdesk-win-x64-${VERSION_NUM}/crossdesk-win-x64-${VERSION_NUM}.exe" release/
+          ls -lh release/
+
+      - name: Fetch current version.json
+        run: |
+          # 没有历史清单时用空清单起步，脚本会补上本次产物。
+          if ! curl --fail --silent --show-error --retry 3 --max-time 30 \
+              -H 'Cache-Control: no-cache' \
+              "https://github.com/${{ github.repository }}/releases/latest/download/version.json" \
+              -o current-version.json; then
+            echo '{"downloads":{}}' > current-version.json
+          fi
+          cat current-version.json
+
+      - name: Generate signed version.json
+        env:
+          CROSSDESK_UPDATE_PRIVATE_KEY: ${{ secrets.CROSSDESK_UPDATE_PRIVATE_KEY }}
+          # 清单里的下载地址必须与客户端配置的某个镜像前缀完全一致，否则客户端会拒绝。
+          CROSSDESK_DOWNLOAD_BASE: https://github.com/${{ github.repository }}/releases/latest/download/
+        run: |
+          printf '自用 fork 构建 %s。\n' "${VERSION_NUM}" > "$RUNNER_TEMP/release-notes.md"
+          python3 .github/scripts/update_version_manifest.py \
+            --current current-version.json --output release/version.json --artifacts release \
+            --tag "${VERSION_NUM}" --name "Fork ${VERSION_NUM}" \
+            --notes "$RUNNER_TEMP/release-notes.md"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.VERSION_NUM }}
+          name: Fork ${{ env.VERSION_NUM }}
+          draft: false
+          # 必须是正式发布，客户端的 releases/latest/download 才能解析到它。
+          prerelease: false
+          files: release/*
+          generate_release_notes: false
+          body_path: ${{ runner.temp }}/release-notes.md

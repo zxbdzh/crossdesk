@@ -12,7 +12,8 @@ import subprocess
 import tempfile
 
 
-DOWNLOAD_BASE = "https://downloads.crossdesk.cn/"
+# 下载地址基址可被环境变量覆盖，自用 fork 据此指向自己的 GitHub Releases。
+DOWNLOAD_BASE = os.environ.get("CROSSDESK_DOWNLOAD_BASE") or "https://downloads.crossdesk.cn/"
 ARTIFACTS = {
     "windows-x64": ("win-x64", "exe"),
     "windows-x64-portable": ("win-x64-portable", "zip"),
