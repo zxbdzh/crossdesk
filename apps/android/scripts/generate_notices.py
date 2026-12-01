@@ -22,7 +22,9 @@ def git(*args, cwd=ROOT):
 
 def write_pages(output, catalog, additional, revision, minirtc):
     """Small navigation catalog and separate, offline-selectable license documents."""
-    source = f'https://github.com/kunkundi/crossdesk/tree/{revision}'
+    # 自用 APK 内的源码链接必须指向实际包含该构建提交的仓库。
+    source_repository = os.environ.get('CROSSDESK_ANDROID_SOURCE_URL') or 'https://github.com/kunkundi/crossdesk'
+    source = f'{source_repository}/tree/{revision}'
     mini_source = f'https://github.com/kunkundi/minirtc/tree/{minirtc}'
     components = []
     for entry in catalog['components']:
@@ -87,7 +89,7 @@ def write_pages(output, catalog, additional, revision, minirtc):
         'schemaVersion': 1, 'revision': revision, 'tag': tag,
         'isModified': dirty,
         'sourceURL': source,
-        'buildInstructionsURL': f'https://github.com/kunkundi/crossdesk/blob/{quote(revision, safe="")}/apps/android/README.md',
+        'buildInstructionsURL': f'{source_repository}/blob/{quote(revision, safe="")}/apps/android/README.md',
         'buildDocuments': build_documents, 'miniRTCRevision': minirtc,
     }
     (output / 'SourceMetadata.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')

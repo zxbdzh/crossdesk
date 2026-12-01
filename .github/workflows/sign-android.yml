@@ -7,6 +7,10 @@ on:
         description: "Android artifact version, for example v1.7.3-20261026 or v1.7.3-1-20261026."
         required: true
         type: string
+      certificate_sha256:
+        description: "Optional expected SHA-256 of the APK signer certificate."
+        type: string
+        default: ""
     secrets:
       ANDROID_KEYSTORE_BASE64:
         required: true
@@ -110,6 +114,7 @@ jobs:
       - name: Align, sign and verify Release APK
         env:
           APK_VERSION: ${{ steps.version.outputs.version }}
+          CERTIFICATE_SHA256: ${{ inputs.certificate_sha256 }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -131,8 +136,17 @@ jobs:
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
             --out "${crossdesk_output}/crossdesk-android-arm64-${APK_VERSION}.apk" \
             "${crossdesk_signing_dir}/aligned.apk"
-          "${crossdesk_tools}/apksigner" verify --verbose --print-certs \
-            "${crossdesk_output}/crossdesk-android-arm64-${APK_VERSION}.apk"
+          certificate_report=$("${crossdesk_tools}/apksigner" verify --verbose --print-certs \
+            "${crossdesk_output}/crossdesk-android-arm64-${APK_VERSION}.apk")
+          printf '%s\n' "$certificate_report"
+          if [[ -n "$CERTIFICATE_SHA256" ]]; then
+            actual_fingerprint=$(printf '%s\n' "$certificate_report" | awk -F ': ' '/^Signer #1 certificate SHA-256 digest: / {print $2}')
+            # 同一个包名后续必须沿用同一签名，否则 Android 系统会拒绝覆盖升级。
+            if [[ "$actual_fingerprint" != "$CERTIFICATE_SHA256" ]]; then
+              echo '::error::APK signer does not match the pinned fork certificate'
+              exit 1
+            fi
+          fi
           "${crossdesk_tools}/zipalign" -c -P 16 -v 4 \
             "${crossdesk_output}/crossdesk-android-arm64-${APK_VERSION}.apk"
 

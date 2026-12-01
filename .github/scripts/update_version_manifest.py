@@ -124,7 +124,28 @@ def artifact_downloads(directory):
                     hasher.update(chunk)
                 digest = hasher.hexdigest()
             downloads[key].update(size=path.stat().st_size, sha256=digest)
-            if private_key and key.startswith(("windows-", "macos-", "linux-")) and "portable" not in key:
+            if key == "android-arm64" and "-unsigned-" not in path.name and (
+                    fork_version_code := os.environ.get("CROSSDESK_ANDROID_VERSION_CODE")):
+                if not private_key:
+                    raise ValueError("CROSSDESK_UPDATE_PRIVATE_KEY is required to sign the Android update payload")
+                if not re.fullmatch(r"[0-9]+", fork_version_code) or not 0 < int(fork_version_code) <= 2_100_000_000:
+                    raise ValueError("CROSSDESK_ANDROID_VERSION_CODE must be a valid APK versionCode")
+                android_download_base = os.environ.get("CROSSDESK_ANDROID_DOWNLOAD_BASE", "")
+                if not android_download_base.startswith("https://") or not android_download_base.endswith("/releases/download/"):
+                    raise ValueError("CROSSDESK_ANDROID_DOWNLOAD_BASE must be an HTTPS /releases/download/ base")
+                # Android 独立发版，不会成为 latest；手动下载和应用内更新都指向实际 tag。
+                match = re.fullmatch(r"crossdesk-android-arm64-v([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9]+)?)-[0-9]{8}\.apk", path.name)
+                if not match or not 0 < path.stat().st_size <= 512 * 1024 * 1024:
+                    raise ValueError("Invalid fork Android APK filename or size")
+                tag = f"android-v{metadata['version']}"
+                url = f"{android_download_base}{tag}/{path.name}"
+                payload = json.dumps({
+                    "schema": 1, "platform": key, "version": match[1],
+                    "versionCode": int(fork_version_code), "packageName": "cn.crossdesk.mobile",
+                    "url": url, "filename": path.name, "size": path.stat().st_size, "sha256": digest,
+                }, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                downloads[key].update(url=url, update=sign_update(payload, private_key, public_key))
+            elif private_key and key.startswith(("windows-", "macos-", "linux-")) and "portable" not in key:
                 payload = json.dumps({
                     "schema": 1, "platform": key, "version": metadata["version"],
                     "url": DOWNLOAD_BASE + path.name, "filename": path.name,
@@ -170,7 +191,18 @@ def merge_release(current, tag, name, notes, downloads, published_date=None):
 
     accepted_downloads = {}
     for platform, download in downloads.items():
-        previous_order = release_order(current["downloads"].get(platform, {}))
+        previous = current["downloads"].get(platform, {})
+        if platform == "android-arm64" and "update" in download:
+            # Android 以系统版本码判断升级；同一个版本码只允许重试完全相同的发布。
+            previous_update = previous.get("update")
+            if previous_update is not None:
+                previous_code = json.loads(previous_update["payload"])["versionCode"]
+                next_code = json.loads(download["update"]["payload"])["versionCode"]
+                if next_code < previous_code or (next_code == previous_code and download != previous):
+                    raise ValueError("Fork Android versionCode must exceed the published versionCode")
+            accepted_downloads[platform] = download
+            continue
+        previous_order = release_order(previous)
         if previous_order is not None and release_order(download) < previous_order:
             print(f"Skipping {tag} download for {platform}: a newer version is already published")
             continue

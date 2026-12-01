@@ -2,11 +2,13 @@
 
 import copy
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import update_version_manifest as manifest
 
@@ -131,6 +133,66 @@ class ManifestTest(unittest.TestCase):
             info = manifest.version_info(value)
             self.assertEqual(info["patch"], 2)
             self.assertEqual(info["releaseDate"], "2026-10-02")
+
+    def test_android_update_payload_is_signed_when_version_code_is_provided(self):
+        old_private = os.environ.get("CROSSDESK_UPDATE_PRIVATE_KEY")
+        old_public = os.environ.get("CROSSDESK_UPDATE_PUBLIC_KEY")
+        old_code = os.environ.get("CROSSDESK_ANDROID_VERSION_CODE")
+        old_android_base = os.environ.get("CROSSDESK_ANDROID_DOWNLOAD_BASE")
+        self.addCleanup(self._restore_update_environment, old_private, old_public, old_code, old_android_base)
+        os.environ["CROSSDESK_UPDATE_PRIVATE_KEY"] = "test-private-key"
+        os.environ["CROSSDESK_UPDATE_PUBLIC_KEY"] = "ab" * 32
+        os.environ["CROSSDESK_ANDROID_VERSION_CODE"] = "108"
+        os.environ["CROSSDESK_ANDROID_DOWNLOAD_BASE"] = "https://github.com/owner/project/releases/download/"
+        with mock.patch.object(manifest, "sign_update", return_value={"payload": "signed", "signature": "cd" * 64}) as sign:
+            downloads = self.files("crossdesk-android-arm64-v1.7.9-2-20261201.apk",
+                                   "crossdesk-android-arm64-unsigned-v1.7.9-2-20261201.apk")
+            sign.assert_called_once()
+        payload = json.loads(sign.call_args.args[0])
+        self.assertEqual(payload["platform"], "android-arm64")
+        self.assertEqual(payload["version"], "1.7.9-2")
+        self.assertEqual(payload["versionCode"], 108)
+        self.assertEqual(payload["packageName"], "cn.crossdesk.mobile")
+        filename = "crossdesk-android-arm64-v1.7.9-2-20261201.apk"
+        self.assertEqual(payload["filename"], filename)
+        self.assertEqual(payload["url"], "https://github.com/owner/project/releases/download/"
+                         f"android-v1.7.9-2-20261201/{filename}")
+        self.assertEqual(downloads["android-arm64"]["url"], payload["url"])
+        self.assertEqual(downloads["android-arm64"]["update"]["payload"], "signed")
+
+    def test_fork_android_merge_requires_a_new_version_code_for_a_different_apk(self):
+        old_tag = "android-v1.7.9-20261201"
+        new_tag = "android-v1.7.9-2-20261202"
+        with mock.patch.dict(os.environ, {
+            "CROSSDESK_UPDATE_PRIVATE_KEY": "test-private-key",
+            "CROSSDESK_UPDATE_PUBLIC_KEY": "ab" * 32,
+            "CROSSDESK_ANDROID_VERSION_CODE": "7",
+            "CROSSDESK_ANDROID_DOWNLOAD_BASE": "https://github.com/owner/project/releases/download/",
+        }), mock.patch.object(manifest, "sign_update", side_effect=lambda payload, *_: {
+            "payload": payload, "signature": "cd" * 64,
+        }):
+            old_download = self.files(f"crossdesk-android-arm64-{old_tag.removeprefix('android-')}.apk")
+            current = self.merge(old_tag, old_download)
+            self.assertEqual(self.merge(old_tag, old_download, current), current)
+            filename = f"crossdesk-android-arm64-{new_tag.removeprefix('android-')}.apk"
+            with self.assertRaisesRegex(ValueError, "exceed the published versionCode"):
+                self.merge(new_tag, self.files(filename), current)
+            os.environ["CROSSDESK_ANDROID_VERSION_CODE"] = "8"
+            updated = self.merge(new_tag, self.files(filename), current)
+            self.assertEqual(updated["version"], self.current["version"])
+            self.assertEqual(updated["downloads"]["windows-x64"], self.current["downloads"]["windows-x64"])
+            self.assertEqual(updated["downloads"]["android-arm64"]["filename"], filename)
+
+    @staticmethod
+    def _restore_update_environment(private, public, version_code, android_base):
+        for name, value in (("CROSSDESK_UPDATE_PRIVATE_KEY", private),
+                            ("CROSSDESK_UPDATE_PUBLIC_KEY", public),
+                            ("CROSSDESK_ANDROID_VERSION_CODE", version_code),
+                            ("CROSSDESK_ANDROID_DOWNLOAD_BASE", android_base)):
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
     def test_cli_preserves_literal_notes_and_release_metadata(self):
         self.files("crossdesk-win-x64-v1.6.1-20261002.exe")

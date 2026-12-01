@@ -42,6 +42,9 @@ on:
       version:
         description: "Android artifact version; combined releases match the desktop tag."
         value: ${{ jobs.build.outputs.version }}
+      version_code:
+        description: "Version code verified against the built APK."
+        value: ${{ jobs.build.outputs.version_code }}
   pull_request:
     paths:
       - ".github/workflows/build-android.yml"
@@ -67,6 +70,7 @@ jobs:
     timeout-minutes: 120
     outputs:
       version: ${{ steps.package.outputs.version }}
+      version_code: ${{ steps.package.outputs.version_code }}
     env:
       # Exercise the minimum supported version; local builds may use newer Xmake.
       XMAKE_MIN_VERSION: "3.1.1"
@@ -225,9 +229,16 @@ jobs:
               match = re.fullmatch(r"(?P<base>[0-9]+\.[0-9]+\.[0-9]+)(?:-(?P<patch>[0-9]+))?", short_version)
               if not match:
                   raise ValueError(f"Invalid fork Android version: {short_version!r}")
-              values = resolve_version(match["base"], os.environ["FORK_VERSION_CODE"],
-                                       patch=match["patch"] or "0")
-              values["ANDROID_VERSION_NAME"] = short_version
+              # APK 包名沿用官方版，版本码必须高于当前官方版本。
+              patch = str(int(match["patch"] or "0"))
+              values = resolve_version(match["base"], os.environ["FORK_VERSION_CODE"], patch=patch)
+              official_properties = dict(line.split("=", 1) for line in
+                                        Path("apps/android/gradle.properties").read_text(encoding="utf-8").splitlines()
+                                        if "=" in line and not line.lstrip().startswith("#"))
+              official_code = int(official_properties["crossdeskVersionCode"])
+              if int(values["ANDROID_VERSION_CODE"]) <= official_code:
+                  raise ValueError("Fork versionCode must exceed the official Android versionCode")
+              values["ANDROID_VERSION_NAME"] = match["base"] + (f"-{patch}" if patch != "0" else "")
               with open(os.environ["GITHUB_ENV"], "a") as stream:
                   stream.writelines(f"{key}={value}\n" for key, value in values.items())
           elif resolver.exists():
@@ -250,20 +261,26 @@ jobs:
       - name: Build APKs
         working-directory: apps/android
         env:
-          # 自用更新配置仅进入 fork APK；普通构建保持空配置。
+          # 发布配置只供自用 flavor 使用，官方 APK 保留原有更新入口。
           CROSSDESK_UPDATE_PUBLIC_KEY: ${{ inputs.fork_version && vars.CROSSDESK_UPDATE_PUBLIC_KEY || '' }}
           CROSSDESK_ANDROID_RELEASES_URL: ${{ inputs.fork_version && format('https://github.com/{0}/releases', github.repository) || '' }}
+          CROSSDESK_ANDROID_SOURCE_URL: ${{ inputs.fork_version && format('https://github.com/{0}', github.repository) || '' }}
           CROSSDESK_ANDROID_MANIFEST_URLS: ${{ inputs.fork_version && format('https://ghfast.top/https://github.com/{0}/releases/latest/download/version.json,https://gh-proxy.com/https://github.com/{0}/releases/latest/download/version.json,https://github.com/{0}/releases/latest/download/version.json', github.repository) || '' }}
           CROSSDESK_ANDROID_DOWNLOAD_ORIGINS: ${{ inputs.fork_version && format('https://ghfast.top/https://github.com/{0}/releases/download,https://gh-proxy.com/https://github.com/{0}/releases/download,https://github.com/{0}/releases/download', github.repository) || '' }}
         run: |
-          if [[ -n "${{ inputs.fork_version }}" && ( -z "${{ inputs.fork_version_code }}" || ! "$CROSSDESK_UPDATE_PUBLIC_KEY" =~ ^[0-9a-f]{64}$ ) ]]; then
-            echo '::error::Fork Android builds require a versionCode and a 64-character Ed25519 public key'
+          if [[ "$ANDROID_FLAVOR_DIR" == forkUpdate && ! "$CROSSDESK_UPDATE_PUBLIC_KEY" =~ ^[0-9a-f]{64}$ ]]; then
+            echo '::error::Fork Android builds require a 64-character Ed25519 public key'
             exit 1
+          fi
+          gradle_flavor="$ANDROID_FLAVOR"
+          # 重试旧源码 tag 时，旧版 Gradle 还没有 distribution flavor。
+          if [[ "$ANDROID_FLAVOR_DIR" == official ]] && ! grep -q 'productFlavors' app/build.gradle; then
+            gradle_flavor=''
           fi
           ./gradlew --no-daemon --stacktrace \
             -PcrossdeskVersionName="${ANDROID_VERSION_NAME}" \
             -PcrossdeskVersionCode="${ANDROID_VERSION_CODE}" \
-            :app:assemble${ANDROID_FLAVOR}Debug :app:assemble${ANDROID_FLAVOR}Release
+            :app:assemble${gradle_flavor}Debug :app:assemble${gradle_flavor}Release
 
       - name: Save legacy native dependencies
         if: steps.native-cache-key.outputs.incremental != 'true' && steps.native-cache.outputs.cache-hit != 'true'
@@ -271,16 +288,6 @@ jobs:
         with:
           path: apps/android/.native/packages
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
-
-      - name: Verify APKs
-        working-directory: apps/android
-        run: |
-          for APK in "app/build/outputs/apk/${ANDROID_FLAVOR_DIR}/debug/app-${ANDROID_FLAVOR}-debug.apk" "app/build/outputs/apk/${ANDROID_FLAVOR_DIR}/release/app-${ANDROID_FLAVOR}-release-unsigned.apk"; do
-            python3 -B test/verify_apk.py "${APK}" \
-              --aapt2 "${ANDROID_HOME}/build-tools/36.0.0/aapt2" \
-              --version-name "${ANDROID_VERSION_NAME}" --version-code "${ANDROID_VERSION_CODE}"
-          done
-          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify "app/build/outputs/apk/${ANDROID_FLAVOR_DIR}/debug/app-${ANDROID_FLAVOR}-debug.apk"
 
       - name: Package APKs with the resolved Android version
         id: package
@@ -290,28 +297,36 @@ jobs:
           import os
           from pathlib import Path
           import shutil
+          import subprocess
+          import sys
 
           version = os.environ["ANDROID_ARTIFACT_VERSION"]
-          flavor = os.environ["ANDROID_FLAVOR"]
-          flavor_dir = os.environ["ANDROID_FLAVOR_DIR"]
-          for variant in ("debug", "release"):
-              apk_dir = Path("apps/android/app/build/outputs/apk") / flavor_dir / variant
-              metadata = json.loads((apk_dir / "output-metadata.json").read_text())
-              for element in metadata["elements"]:
-                  if (element["versionName"] != os.environ["ANDROID_VERSION_NAME"] or
-                      element["versionCode"] != int(os.environ["ANDROID_VERSION_CODE"])):
-                      raise ValueError(f"Unexpected Android {variant} version: {element}")
+          version_name = os.environ["ANDROID_VERSION_NAME"]
+          version_code = os.environ["ANDROID_VERSION_CODE"]
+          android = Path("apps/android")
+          apk_root = android / "app/build/outputs/apk"
           output = Path(os.environ["RUNNER_TEMP"]) / "crossdesk-android"
-          for variant, source in (
-              ("unsigned", f"release/app-{flavor}-release-unsigned.apk"),
-              ("debug", f"debug/app-{flavor}-debug.apk"),
-          ):
-              apk_dir = Path("apps/android/app/build/outputs/apk") / flavor_dir / variant
-              destination = output / variant
+          tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0"
+          for build_type, artifact in (("debug", "debug"), ("release", "unsigned")):
+              apk_dir = apk_root / os.environ["ANDROID_FLAVOR_DIR"] / build_type
+              if not apk_dir.is_dir() and os.environ["ANDROID_FLAVOR_DIR"] == "official":
+                  apk_dir = apk_root / build_type
+              # AGP 自己记录产物文件名，避免猜测 flavor 大小写。
+              metadata = json.loads((apk_dir / "output-metadata.json").read_text())
+              element, = metadata["elements"]
+              if element["versionName"] != version_name or element["versionCode"] != int(version_code):
+                  raise ValueError(f"Unexpected Android {build_type} version: {element}")
+              apk = apk_dir / element["outputFile"]
+              subprocess.run([sys.executable, "-B", android / "test/verify_apk.py", apk,
+                              "--aapt2", tools / "aapt2", "--version-name", version_name,
+                              "--version-code", version_code], check=True)
+              if build_type == "debug":
+                  subprocess.run([tools / "apksigner", "verify", apk], check=True)
+              destination = output / artifact
               destination.mkdir(parents=True, exist_ok=True)
-              shutil.copyfile(apk_dir / source.split("/", 1)[1], destination / f"crossdesk-android-arm64-{variant}-{version}.apk")
+              shutil.copyfile(apk, destination / f"crossdesk-android-arm64-{artifact}-{version}.apk")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
-              stream.write(f"version={version}\n")
+              stream.write(f"version={version}\nversion_code={version_code}\n")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
               stream.write(f"Android {version}: arm64, API 26+, 16 KB aligned.\n\n"
                            "Debug APK uses an ephemeral CI debug key; it is for testing and may require uninstalling an existing build. "

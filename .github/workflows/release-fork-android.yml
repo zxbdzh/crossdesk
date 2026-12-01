@@ -1,0 +1,105 @@
+name: Release Fork Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Android versionName, e.g. 1.7.9 or 1.7.9-1.'
+        required: true
+        type: string
+      version_code:
+        description: 'Android versionCode, higher than any previous fork APK.'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # 只在自用仓库的 mcp 分支发布，防止工作流被同步到上游后误用。
+    if: github.repository == 'zxbdzh/crossdesk' && github.ref == 'refs/heads/mcp'
+    uses: ./.github/workflows/build-android.yml
+    with:
+      fork_version: ${{ inputs.version }}
+      fork_version_code: ${{ inputs.version_code }}
+
+  sign:
+    needs: build
+    uses: ./.github/workflows/sign-android.yml
+    with:
+      version: ${{ needs.build.outputs.version }}
+      certificate_sha256: ${{ vars.CROSSDESK_ANDROID_CERTIFICATE_SHA256 }}
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+  release:
+    needs: [build, sign]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-fork-release-metadata
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: crossdesk-android-arm64-${{ env.VERSION }}
+          path: release
+
+      - name: Merge signed Android entry into the desktop manifest
+        id: manifest
+        env:
+          CROSSDESK_UPDATE_PRIVATE_KEY: ${{ secrets.CROSSDESK_UPDATE_PRIVATE_KEY }}
+          CROSSDESK_UPDATE_PUBLIC_KEY: ${{ vars.CROSSDESK_UPDATE_PUBLIC_KEY }}
+          CROSSDESK_ANDROID_VERSION_CODE: ${{ needs.build.outputs.version_code }}
+          CROSSDESK_ANDROID_DOWNLOAD_BASE: https://github.com/${{ github.repository }}/releases/download/
+          CERTIFICATE_SHA256: ${{ vars.CROSSDESK_ANDROID_CERTIFICATE_SHA256 }}
+        run: |
+          test -n "$CROSSDESK_ANDROID_VERSION_CODE"
+          [[ "$CERTIFICATE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          test -s "release/crossdesk-android-arm64-${VERSION}.apk"
+          desktop_tag=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)
+          [[ "$desktop_tag" == v* ]]
+          gh release download "$desktop_tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern version.json --output current-version.json
+          cat > "$RUNNER_TEMP/android-release-notes.md" <<'EOF'
+          Android 自用版（ARM64）。支持在「关于」页检查和下载更新，下载后由系统确认安装。
+
+          首次从官方版切换需先卸载官方版。卸载会清除本地连接凭据和配对记录，安装后需要重新配对。后续自用版可以覆盖更新。
+          EOF
+          python3 .github/scripts/update_version_manifest.py \
+            --current current-version.json --output version.json --artifacts release \
+            --tag "android-${VERSION}" --name "CrossDesk Android 自用版 ${VERSION}" \
+            --notes "$RUNNER_TEMP/android-release-notes.md"
+          printf 'desktop_tag=%s\n' "$desktop_tag" >> "$GITHUB_OUTPUT"
+
+      - name: Publish APK and update desktop release manifest
+        env:
+          DESKTOP_TAG: ${{ steps.manifest.outputs.desktop_tag }}
+        run: |
+          tag="android-${VERSION}"
+          filename="crossdesk-android-arm64-${VERSION}.apk"
+          # 发布步骤重试时校验已上传的 APK，避免用不同文件覆盖已签名的版本。
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+              --pattern "$filename" --output "$RUNNER_TEMP/published.apk"
+            cmp "release/$filename" "$RUNNER_TEMP/published.apk"
+          else
+            gh release create "$tag" "release/$filename" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --latest=false --title "CrossDesk Android 自用版 ${VERSION}" \
+              --notes-file "$RUNNER_TEMP/android-release-notes.md"
+          fi
+          if ! cmp -s current-version.json version.json; then
+            gh release upload "$DESKTOP_TAG" version.json --repo "$GITHUB_REPOSITORY" --clobber
+          fi

@@ -4,8 +4,7 @@ name: Release Fork
 # 清单 version.json 随发布一起上传，客户端从 latest 下载清单与安装包。
 # 上游 build.yml 已在本仓库禁用，两者互不干扰。
 #
-# 约定：每次发布（含以后的 Android 发布）都要带上合并后的 version.json，
-# 这样 releases/latest/download/version.json 永远指向最新一次发布的清单。
+# Windows 发行保持 latest；Android 独立发版后会把自己的条目合入这份共享清单。
 
 on:
   workflow_dispatch:
@@ -160,6 +159,10 @@ jobs:
     name: Publish fork release
     needs: [prepare-version, build-windows-x64]
     runs-on: ubuntu-24.04
+    # 两端共享 version.json，串行发布避免彼此覆盖刚写入的更新条目。
+    concurrency:
+      group: publish-fork-release-metadata
+      cancel-in-progress: false
     # 只有这里需要写权限：创建 tag 与发布 release。
     permissions:
       contents: write
@@ -176,17 +179,18 @@ jobs:
           path: release
 
       - name: Fetch current version.json
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # Releases 会跳转到 CDN；仅确认文件不存在时才从空清单起步。
-          status=$(curl --location --silent --show-error --retry 3 --max-time 30 \
-              -H 'Cache-Control: no-cache' \
-              "https://github.com/${{ github.repository }}/releases/latest/download/version.json" \
-              -o current-version.json --write-out '%{http_code}')
-          case "$status" in
-            200) ;;
-            404) printf '{"downloads":{}}\n' > current-version.json ;;
-            *) printf '::error::Current version.json returned HTTP %s\n' "$status"; exit 1 ;;
-          esac
+          # 直接读取当前发行资产，避免 CDN 缓存把刚发布的 Android 条目覆盖掉。
+          if latest=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name); then
+            [[ "$latest" == v* ]]
+            gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern version.json --output current-version.json
+          elif [[ "$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq length)" == 0 ]]; then
+            printf '{"downloads":{}}\n' > current-version.json
+          else
+            exit 1
+          fi
           test -s "release/crossdesk-win-x64-${VERSION_NUM}.exe"
 
       - name: Generate signed version.json
@@ -195,20 +199,25 @@ jobs:
           # 清单里的下载地址必须与客户端配置的某个镜像前缀完全一致，否则客户端会拒绝。
           CROSSDESK_DOWNLOAD_BASE: https://github.com/${{ github.repository }}/releases/latest/download/
         run: |
-          printf '自用 fork 构建 %s。\n' "${VERSION_NUM}" > "$RUNNER_TEMP/release-notes.md"
+          printf 'Windows 自用版 %s。\n\n可在设置或远程控制栏关闭 PC 间的剪贴板同步。\n' "${VERSION_NUM}" > "$RUNNER_TEMP/release-notes.md"
           python3 .github/scripts/update_version_manifest.py \
             --current current-version.json --output release/version.json --artifacts release \
             --tag "${VERSION_NUM}" --name "Fork ${VERSION_NUM}" \
             --notes "$RUNNER_TEMP/release-notes.md"
+          # 旧构建可能比新构建更晚完成，发布前确认清单确实接受了本次版本。
+          python3 -c 'import json, sys; data = json.load(open("release/version.json", encoding="utf-8")); sys.exit(0 if data.get("tagName") == sys.argv[1] else "Manifest rejected the desktop version")' "$VERSION_NUM"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.VERSION_NUM }}
-          name: Fork ${{ env.VERSION_NUM }}
+          target_commitish: ${{ github.sha }}
+          name: CrossDesk 自用版 ${{ env.VERSION_NUM }}
           draft: false
           # 必须是正式发布，客户端的 releases/latest/download 才能解析到它。
           prerelease: false
+          make_latest: "true"
           files: release/*
+          fail_on_unmatched_files: true
           generate_release_notes: false
           body_path: ${{ runner.temp }}/release-notes.md
