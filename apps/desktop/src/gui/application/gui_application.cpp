@@ -2725,7 +2725,7 @@ void GuiApplication::BindStreamCallbacks(StreamView& view) {
       return;
     }
     clipboard_.SetSyncEnabled(enabled);
-    if (ui_ && ui_->main) ui_->main->set_clipboard_sync_enabled(enabled);
+    if (ui_) ui_->main->set_clipboard_sync_enabled(enabled);
   });
   stream->on_select_file([this, &view] {
     OpenFileManager(view.session->remote_id_);
