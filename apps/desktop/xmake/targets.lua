@@ -15,7 +15,9 @@ function setup_targets()
         table.insert(update_origin_defines,
             "CROSSDESK_UPDATE_DOWNLOAD_ORIGINS=\"" .. download_origins .. "\"")
     end
-    if is_config("CROSSDESK_UPDATE_FOLLOW_REDIRECTS", true) then
+    -- 与两个 URL 宏一样，环境变量也能打开跳转，方便 CI 只配 env 不传命令行参数。
+    if is_config("CROSSDESK_UPDATE_FOLLOW_REDIRECTS", true) or
+        os.getenv("CROSSDESK_UPDATE_FOLLOW_REDIRECTS") == "1" then
         table.insert(update_origin_defines, "CROSSDESK_UPDATE_FOLLOW_REDIRECTS=1")
     end
     local windows_resource_defines = {
