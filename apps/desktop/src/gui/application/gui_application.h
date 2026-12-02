@@ -174,6 +174,8 @@ private:
   std::unique_ptr<UpdateChecker> update_checker_;
 #if CROSSDESK_HAS_UPDATER
   std::unique_ptr<updater::Controller> updater_;
+  // 确认更新后先刷新清单，避免旧清单里的版本文件名在 latest 上已失效而 404。
+  bool pending_update_download_ = false;
 #endif
   CursorStateProvider cursor_state_provider_;
   std::unordered_map<std::string, CursorDeliveryState>

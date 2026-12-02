@@ -2354,6 +2354,13 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     const auto& latest = update_checker_->latest();
     if (!updater_ || updater_->busy() || !latest ||
         !updater_->Available(latest->update_envelope)) return;
+    // 下载地址基于 releases/latest 别名，发布新版本后旧清单里的版本文件名会失效。
+    // 开始下载前先异步刷新清单，由 PollUpdateCheck 消费结果后再启动。
+    update_checker_->RequestCheck();
+    if (update_checker_->status() == UpdateChecker::Status::Checking) {
+      pending_update_download_ = true;
+      return;
+    }
     updater_->Start(latest->update_envelope);
     // Disable both windows immediately, before the next polling tick.
     for (const auto& window : {ui_->main, ui_->wall}) {
@@ -3247,7 +3254,25 @@ void GuiApplication::PollUpdateCheck() {
 #endif
   // The first tick runs after show()/event-loop startup. Poll never waits for
   // networking and all application/model changes remain on this UI thread.
-  if (!update_checker_->Poll() ||
+  const bool checked = update_checker_->Poll();
+#if CROSSDESK_HAS_UPDATER
+  // 待启动的下载要等清单刷新完成，否则可能继续用旧清单里的文件名去下载新 release。
+  if (pending_update_download_ &&
+      update_checker_->status() != UpdateChecker::Status::Checking) {
+    pending_update_download_ = false;
+    const auto& fresh = update_checker_->latest();
+    if (updater_ && !updater_->busy() && fresh &&
+        updater_->Available(fresh->update_envelope)) {
+      updater_->Start(fresh->update_envelope);
+      for (const auto& main : {ui_->main, ui_->wall}) {
+        main->set_update_install_busy(updater_->busy());
+        main->set_update_install_failed(false);
+        main->set_update_install_status("");
+      }
+    }
+  }
+#endif
+  if (!checked ||
       update_checker_->status() == UpdateChecker::Status::Failed) {
     return;
   }
