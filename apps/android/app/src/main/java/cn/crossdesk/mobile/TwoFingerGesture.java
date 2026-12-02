@@ -1,8 +1,8 @@
 package cn.crossdesk.mobile;
 
-/** 两指移动先区分滚动与捏合，避免轻微指距变化抢走滚动手势。 */
+/** 双指区分滚轮与捏合，三指及以上留给本地画面平移。 */
 final class TwoFingerGesture {
-    enum Mode { UNDECIDED, SCROLL, PINCH }
+    enum Mode { UNDECIDED, SCROLL, PINCH, PAN }
 
     private final float scrollSlop;
     private final float pinchSlop;
@@ -14,11 +14,12 @@ final class TwoFingerGesture {
         this.pinchSlop = pinchSlop;
     }
 
-    void begin(float focalX, float focalY, float span) {
+    void begin(int contacts, float focalX, float focalY, float span) {
         startFocalX = focalX;
         startFocalY = focalY;
         startSpan = span;
-        mode = Mode.UNDECIDED;
+        // 三指平移与双指滚轮使用独立的触点组合，缩放比例不参与分类。
+        mode = contacts >= 3 ? Mode.PAN : Mode.UNDECIDED;
     }
 
     Mode update(float focalX, float focalY, float span) {

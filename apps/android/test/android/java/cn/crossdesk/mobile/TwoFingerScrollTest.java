@@ -10,7 +10,7 @@ import static org.junit.Assert.*;
 public class TwoFingerScrollTest {
     @Test public void twoFingerTranslationLocksScrollDespiteLaterSpacingChanges() {
         TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(0, 0, 100);
+        gesture.begin(2,0, 0, 100);
         assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(0, 8, 100));
         assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 15, 100));
         assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 30, 130));
@@ -19,7 +19,7 @@ public class TwoFingerScrollTest {
 
     @Test public void clearSpacingChangeLocksPinchAndNeverScrolls() {
         TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(0, 0, 100);
+        gesture.begin(2,0, 0, 100);
         assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(0, 0, 110));
         assertEquals(TwoFingerGesture.Mode.PINCH, gesture.update(0, 0, 120));
         assertEquals(TwoFingerGesture.Mode.PINCH, gesture.update(0, 100, 140));
@@ -27,28 +27,39 @@ public class TwoFingerScrollTest {
 
     @Test public void movementBelowBothThresholdsStaysUndecided() {
         TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(0, 0, 100);
+        gesture.begin(2,0, 0, 100);
         assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(0, 8, 112));
     }
 
     @Test public void newContactsResetThePreviousGestureBaseline() {
         TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(0, 0, 100);
+        gesture.begin(2,0, 0, 100);
         assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 20, 100));
-        gesture.begin(200, 300, 80);
+        gesture.begin(2,200, 300, 80);
         assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(200, 308, 92));
     }
 
     @Test public void translationWinsWhenItExceedsItsThresholdByMore() {
         TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(0, 0, 100);
+        gesture.begin(2,0, 0, 100);
         assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 17, 120));
     }
 
     @Test public void pinchWinsWhenItExceedsItsThresholdByMore() {
         TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(0, 0, 100);
+        gesture.begin(2,0, 0, 100);
         assertEquals(TwoFingerGesture.Mode.PINCH, gesture.update(0, 20, 160));
+    }
+
+    @Test public void addingAndRemovingThirdFingerKeepsPanningSeparateFromWheelAndPinch() {
+        TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
+        gesture.begin(2, 0, 0, 100);
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 40, 100));
+        gesture.begin(3, 80, 50, 1);
+        assertEquals(TwoFingerGesture.Mode.PAN, gesture.update(80, 82, 1));
+        gesture.begin(2, 20, 80, 100);
+        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(20, 85, 106));
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(20, 112, 106));
     }
 
     @Test public void wholeNotchesAreEmittedAndTheRemainderIsKept() {
