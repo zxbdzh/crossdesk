@@ -120,6 +120,10 @@ final class MobileUi {
                     c.drawArc(4,4,21,21,215,315,false,paint);path(c,3,4,3,10,9,10);path(c,12,7,12,13,16,15);break;
                 case "back":path(c,15,4,7,12,15,20);break;
                 case "refresh":c.drawArc(4,4,20,20,35,310,false,paint);path(c,20,3,20,9,14,9);break;
+                case "rotate":
+                    // 两段对向圆弧 + 端点箭头，表示旋转屏幕方向。
+                    c.drawArc(4,4,20,20,20,130,false,paint);path(c,5.07f,16.0f,5.33f,18.99f,7.53f,17.72f);
+                    c.drawArc(4,4,20,20,200,130,false,paint);path(c,18.93f,8.0f,18.67f,5.01f,16.47f,6.28f);break;
                 case "close":path(c,6,6,18,18);path(c,18,6,6,18);break;
                 case "arrow":path(c,4,12,20,12);path(c,14,6,20,12,14,18);break;
                 case "keyboard_hide":
