@@ -158,6 +158,8 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(payload["url"], "https://github.com/owner/project/releases/download/"
                          f"android-v1.7.9-2-20261201/{filename}")
         self.assertEqual(downloads["android-arm64"]["url"], payload["url"])
+        self.assertEqual(downloads["android-arm64"]["filename"], filename)
+        self.assertEqual(downloads["android-arm64"]["version"], "1.7.9-2-20261201")
         self.assertEqual(downloads["android-arm64"]["update"]["payload"], "signed")
 
     def test_fork_android_merge_requires_a_new_version_code_for_a_different_apk(self):

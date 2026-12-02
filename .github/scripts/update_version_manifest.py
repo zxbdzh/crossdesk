@@ -3,6 +3,7 @@
 
 import argparse
 import datetime
+import http.client
 import json
 from pathlib import Path
 import re
@@ -10,6 +11,9 @@ import hashlib
 import os
 import subprocess
 import tempfile
+import time
+import urllib.error
+import urllib.request
 
 
 # 下载地址基址可被环境变量覆盖，自用 fork 据此指向自己的 GitHub Releases。
@@ -137,10 +141,12 @@ def artifact_downloads(directory):
                 match = re.fullmatch(r"crossdesk-android-arm64-v([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9]+)?)-[0-9]{8}\.apk", path.name)
                 if not match or not 0 < path.stat().st_size <= 512 * 1024 * 1024:
                     raise ValueError("Invalid fork Android APK filename or size")
+                # APK 与 Android 清单都包含同一份 hotfix 版本名。
+                app_version = match[1]
                 tag = f"android-v{metadata['version']}"
                 url = f"{android_download_base}{tag}/{path.name}"
                 payload = json.dumps({
-                    "schema": 1, "platform": key, "version": match[1],
+                    "schema": 1, "platform": key, "version": app_version,
                     "versionCode": int(fork_version_code), "packageName": "cn.crossdesk.mobile",
                     "url": url, "filename": path.name, "size": path.stat().st_size, "sha256": digest,
                 }, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -156,6 +162,26 @@ def artifact_downloads(directory):
     if not downloads:
         raise ValueError("No supported release artifacts found")
     return downloads
+
+
+def verify_downloads(downloads):
+    """Check that the public download URLs serve the staged files' full sizes."""
+    for download in downloads.values():
+        request = urllib.request.Request(download["url"], method="HEAD")
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(request, timeout=20) as response:
+                    length = response.headers.get("Content-Length")
+                    if response.status != 200 or length != str(download["size"]):
+                        raise ValueError(f"HTTP {response.status}, Content-Length {length!r}, "
+                                         f"expected HTTP 200 and {download['size']} bytes")
+                break
+            except (OSError, http.client.HTTPException, ValueError) as error:
+                if isinstance(error, urllib.error.HTTPError):
+                    error.close()
+                if attempt == 2:
+                    raise RuntimeError(f"Download not ready: {request.full_url}: {error}") from error
+                time.sleep(2 ** (attempt + 1))
 
 
 def merge_release(current, tag, name, notes, downloads, published_date=None):
@@ -223,6 +249,8 @@ def main():
     parser.add_argument("--current", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--artifacts", required=True, type=Path)
+    parser.add_argument("--verify-downloads", action="store_true",
+                        help="Check public download availability and file sizes before writing the manifest")
     parser.add_argument("--tag")
     parser.add_argument("--name")
     parser.add_argument("--notes", type=Path)
@@ -243,6 +271,8 @@ def main():
     current = json.loads(current_text)
     downloads = artifact_downloads(args.artifacts)
     result = merge_release(current, tag, name, notes, downloads, published_date)
+    if args.verify_downloads:
+        verify_downloads(downloads)
     if result == current:
         args.output.write_text(current_text)
         print(f"No changes to version.json for {tag}")

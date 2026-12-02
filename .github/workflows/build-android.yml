@@ -213,6 +213,7 @@ jobs:
           FORK_VERSION: ${{ inputs.fork_version || '' }}
           FORK_VERSION_CODE: ${{ inputs.fork_version_code || '' }}
         run: |
+          """Resolve one coherent Android versionName, versionCode, and dated artifact tag."""
           import datetime
           import os
           from pathlib import Path
@@ -229,16 +230,18 @@ jobs:
               match = re.fullmatch(r"(?P<base>[0-9]+\.[0-9]+\.[0-9]+)(?:-(?P<patch>[0-9]+))?", short_version)
               if not match:
                   raise ValueError(f"Invalid fork Android version: {short_version!r}")
+              values = resolve_version(match["base"], os.environ["FORK_VERSION_CODE"],
+                                       patch=match["patch"] or "0")
+              # 拒绝 -0 等非规范输入，APK 短版本必须与带日期的产物名一致。
+              if values["ANDROID_VERSION_NAME"] != short_version:
+                  raise ValueError(f"Use Android version {values['ANDROID_VERSION_NAME']!r}")
               # APK 包名沿用官方版，版本码必须高于当前官方版本。
-              patch = str(int(match["patch"] or "0"))
-              values = resolve_version(match["base"], os.environ["FORK_VERSION_CODE"], patch=patch)
               official_properties = dict(line.split("=", 1) for line in
                                         Path("apps/android/gradle.properties").read_text(encoding="utf-8").splitlines()
                                         if "=" in line and not line.lstrip().startswith("#"))
               official_code = int(official_properties["crossdeskVersionCode"])
               if int(values["ANDROID_VERSION_CODE"]) <= official_code:
                   raise ValueError("Fork versionCode must exceed the official Android versionCode")
-              values["ANDROID_VERSION_NAME"] = match["base"] + (f"-{patch}" if patch != "0" else "")
               with open(os.environ["GITHUB_ENV"], "a") as stream:
                   stream.writelines(f"{key}={value}\n" for key, value in values.items())
           elif resolver.exists():
