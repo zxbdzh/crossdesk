@@ -5,9 +5,52 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
 
-/** 双指滚动累积、方向与主方向锁定的回归检查。 */
+/** 双指手势分类、滚动累积与方向锁定的回归检查。 */
 @RunWith(AndroidJUnit4.class)
 public class TwoFingerScrollTest {
+    @Test public void twoFingerTranslationLocksScrollDespiteLaterSpacingChanges() {
+        TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
+        gesture.begin(0, 0, 100);
+        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(0, 8, 100));
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 15, 100));
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 30, 130));
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 45, 70));
+    }
+
+    @Test public void clearSpacingChangeLocksPinchAndNeverScrolls() {
+        TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
+        gesture.begin(0, 0, 100);
+        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(0, 0, 110));
+        assertEquals(TwoFingerGesture.Mode.PINCH, gesture.update(0, 0, 120));
+        assertEquals(TwoFingerGesture.Mode.PINCH, gesture.update(0, 100, 140));
+    }
+
+    @Test public void movementBelowBothThresholdsStaysUndecided() {
+        TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
+        gesture.begin(0, 0, 100);
+        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(0, 8, 112));
+    }
+
+    @Test public void newContactsResetThePreviousGestureBaseline() {
+        TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
+        gesture.begin(0, 0, 100);
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 20, 100));
+        gesture.begin(200, 300, 80);
+        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(200, 308, 92));
+    }
+
+    @Test public void translationWinsWhenItExceedsItsThresholdByMore() {
+        TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
+        gesture.begin(0, 0, 100);
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 17, 120));
+    }
+
+    @Test public void pinchWinsWhenItExceedsItsThresholdByMore() {
+        TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
+        gesture.begin(0, 0, 100);
+        assertEquals(TwoFingerGesture.Mode.PINCH, gesture.update(0, 20, 160));
+    }
+
     @Test public void wholeNotchesAreEmittedAndTheRemainderIsKept() {
         TwoFingerScroll scroll = new TwoFingerScroll(32);
         scroll.add(0, 20);
