@@ -42,9 +42,13 @@ final class RemoteOrientation {
      */
     void toggleLandscape() {
         if (!fullScreenPhone) return;
-        override = lockedLandscape()
-            ? (autoLandscape ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : null)
-            : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        if (lockedLandscape()) {
+            // 默认策略已是横屏时先临时锁竖屏；否则回到默认策略（跟随系统）。
+            if (autoLandscape) override = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
+            else override = null;
+        } else {
+            override = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        }
         apply();
     }
 
