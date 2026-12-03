@@ -7,6 +7,10 @@ import java.util.Map;
 final class LocalizationKeys {
     static final Map<String, Integer> IDS = new HashMap<>();
     static {
+        IDS.put("实体按键替代", R.string.text_6d6d42a095b85441);
+        IDS.put("右 Ctrl → 远端 Win", R.string.text_176b1211c8266faa);
+        IDS.put("Alt+Caps Lock → 远端 Alt+Tab", R.string.text_24e36f654faffb9c);
+        IDS.put("仅在前台远控时替代应用收到的实体按键，不拦截系统保留键。本机 Caps Lock 状态仍可能改变。", R.string.text_b0fe210aea1da5ec);
         IDS.put(" · 已完成", R.string.text_58b6df1059088699);
         IDS.put(" 传输失败", R.string.text_53af552fb3af7f6e);
         IDS.put(" 台设备", R.string.text_23ebae95d26dfe5e);
@@ -209,7 +213,7 @@ final class LocalizationKeys {
         IDS.put("光标贴边时画面行为", R.string.text_d26bd226c837db87);
         IDS.put("自动平移", R.string.text_61d075175f34115b);
         IDS.put("保持原位", R.string.text_6edf0161f35eb8b9);
-        IDS.put("放大后可用三指拖动画面。", R.string.text_318d2d2f701557c7);
+        IDS.put("两种模式都可以用双指拖动画面。", R.string.text_a560058e4729153f);
         IDS.put("相对位置", R.string.text_66062971234f422d);
         IDS.put("相对鼠标", R.string.text_c421dc051bea3f11);
         IDS.put("知道了", R.string.text_de32e20193ad1042);
@@ -262,7 +266,7 @@ final class LocalizationKeys {
         IDS.put("远程任务已关闭", R.string.text_e357aa9a0fb28c16);
         IDS.put("远程桌面", R.string.text_c255841f68096d3b);
         IDS.put("远程桌面触控区域", R.string.text_133f4c7dabd88b97);
-        IDS.put("远程桌面：轻触点击，拖动移动，长按或双指轻点右键，双指捏合缩放，双指滑动滚动，放大后三指拖动画面", R.string.text_f6911c8b654def21);
+        IDS.put("远程桌面：轻触点击，拖动移动，长按右键，双指捏合缩放，放大后双指拖动画面，原始比例下双指上下滑动滚动", R.string.text_5931aeb3778f28f1);
         IDS.put("远程电脑", R.string.text_3535087994d050de);
         IDS.put("远程窗口已关闭，或后台保活未能启动，会话已结束", R.string.text_ed2e03072ce131de);
         IDS.put("远程连接", R.string.text_678b783fb578172b);
@@ -436,27 +440,13 @@ final class LocalizationKeys {
         IDS.put("轻点选中，双指缩放，再点编辑", R.string.text_ad676972388dd903);
         IDS.put("调整大小", R.string.text_ca7c055606bf477e);
         IDS.put("原生触控", R.string.text_755651185711f539);
-        IDS.put("侧栏位置", R.string.text_08b54448fc64e0b5);
-        IDS.put("左侧", R.string.text_6a24b14f33c72be4);
-        IDS.put("右侧", R.string.text_1cf1d4d0b24b0b16);
-        IDS.put("操作面板", R.string.text_d3c7a38bd8d5efaa);
-        IDS.put("操作", R.string.text_ed31fbb483ee1b0a);
         IDS.put("显示", R.string.text_4e1449e7d5e50593);
-        IDS.put("声音与传输", R.string.text_c03dc0662f27b5da);
-        IDS.put("鼠标", R.string.text_f93ba1b7e9289659);
-        IDS.put("本机缩放", R.string.text_568deb35ed9126c1);
-        IDS.put("本机批注", R.string.text_a73d3c1316d549ab);
-        IDS.put("观看模式", R.string.text_e4d66087a959211e);
-        IDS.put("后续支持", R.string.text_3a6789e54df20bd4);
-        IDS.put("游戏模式中不可用", R.string.text_da0204a3adefc9e8);
-        IDS.put("原生触控开启时不可用", R.string.text_1bb7cb491ac9fb8c);
-        IDS.put("仅 Windows 被控端支持", R.string.text_c5c9d2034b8c6a0a);
-        IDS.put("仅手机全屏时可用", R.string.text_bb2a6663cbcdd460);
-        IDS.put("放大", R.string.text_80f8fbcfa0117633);
-        IDS.put("缩小", R.string.text_290f68030501cd9c);
-        IDS.put("适应屏幕", R.string.text_faae893f13f5675b);
-        IDS.put("横屏", R.string.text_055a6b3a3de7a788);
-        IDS.put("竖屏", R.string.text_c35bd83b94b433f4);
+        IDS.put("隐藏", R.string.text_145219e726b87790);
+        IDS.put("控制模式", R.string.text_f803a49c79d910de);
+        IDS.put("偏好模式", R.string.text_fef27b8b80f7e489);
+        IDS.put("会话设置", R.string.text_67fd1a79584af52f);
+        IDS.put("全局默认设置", R.string.text_d0b0efe140f0cc9b);
+        IDS.put("使用设备专属设置", R.string.text_4feba0a7897ea788);
     }
     private LocalizationKeys() {}
 }
