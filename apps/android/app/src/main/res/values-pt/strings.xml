@@ -430,4 +430,25 @@
     <string name="text_ad676972388dd903" formatted="false">"Toque para selecionar, ajuste o tamanho com dois dedos e toque de novo para editar"</string>
     <string name="text_ca7c055606bf477e" formatted="false">"Alterar tamanho"</string>
     <string name="text_755651185711f539" formatted="false">"Toque nativo"</string>
+    <string name="text_08b54448fc64e0b5" formatted="false">"Posição da barra lateral"</string>
+    <string name="text_6a24b14f33c72be4" formatted="false">"Esquerda"</string>
+    <string name="text_1cf1d4d0b24b0b16" formatted="false">"Direita"</string>
+    <string name="text_d3c7a38bd8d5efaa" formatted="false">"Painel de controle"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"Controles"</string>
+    <string name="text_4e1449e7d5e50593" formatted="false">"Exibição"</string>
+    <string name="text_c03dc0662f27b5da" formatted="false">"Áudio e transferência"</string>
+    <string name="text_f93ba1b7e9289659" formatted="false">"Mouse"</string>
+    <string name="text_568deb35ed9126c1" formatted="false">"Zoom local"</string>
+    <string name="text_a73d3c1316d549ab" formatted="false">"Anotações locais"</string>
+    <string name="text_e4d66087a959211e" formatted="false">"Modo de visualização"</string>
+    <string name="text_3a6789e54df20bd4" formatted="false">"Disponível futuramente"</string>
+    <string name="text_da0204a3adefc9e8" formatted="false">"Indisponível no modo de jogo"</string>
+    <string name="text_1bb7cb491ac9fb8c" formatted="false">"Indisponível com toque nativo ativado"</string>
+    <string name="text_c5c9d2034b8c6a0a" formatted="false">"Compatível apenas com hosts Windows"</string>
+    <string name="text_bb2a6663cbcdd460" formatted="false">"Disponível apenas em tela cheia no celular"</string>
+    <string name="text_80f8fbcfa0117633" formatted="false">"Ampliar"</string>
+    <string name="text_290f68030501cd9c" formatted="false">"Reduzir"</string>
+    <string name="text_faae893f13f5675b" formatted="false">"Ajustar à tela"</string>
+    <string name="text_055a6b3a3de7a788" formatted="false">"Paisagem"</string>
+    <string name="text_c35bd83b94b433f4" formatted="false">"Retrato"</string>
 </resources>

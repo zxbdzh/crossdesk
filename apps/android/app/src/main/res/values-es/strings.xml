@@ -430,4 +430,25 @@
     <string name="text_ad676972388dd903" formatted="false">"Toca para seleccionar, pellizca para cambiar el tamaño y vuelve a tocar para editar"</string>
     <string name="text_ca7c055606bf477e" formatted="false">"Cambiar tamaño"</string>
     <string name="text_755651185711f539" formatted="false">"Toque nativo"</string>
+    <string name="text_08b54448fc64e0b5" formatted="false">"Posición de la barra lateral"</string>
+    <string name="text_6a24b14f33c72be4" formatted="false">"Izquierda"</string>
+    <string name="text_1cf1d4d0b24b0b16" formatted="false">"Derecha"</string>
+    <string name="text_d3c7a38bd8d5efaa" formatted="false">"Panel de control"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"Controles"</string>
+    <string name="text_4e1449e7d5e50593" formatted="false">"Pantalla"</string>
+    <string name="text_c03dc0662f27b5da" formatted="false">"Sonido y transferencia"</string>
+    <string name="text_f93ba1b7e9289659" formatted="false">"Ratón"</string>
+    <string name="text_568deb35ed9126c1" formatted="false">"Zoom local"</string>
+    <string name="text_a73d3c1316d549ab" formatted="false">"Anotaciones locales"</string>
+    <string name="text_e4d66087a959211e" formatted="false">"Modo de solo visualización"</string>
+    <string name="text_3a6789e54df20bd4" formatted="false">"Disponible más adelante"</string>
+    <string name="text_da0204a3adefc9e8" formatted="false">"No disponible en modo de juego"</string>
+    <string name="text_1bb7cb491ac9fb8c" formatted="false">"No disponible con el control táctil nativo activado"</string>
+    <string name="text_c5c9d2034b8c6a0a" formatted="false">"Solo compatible con equipos remotos Windows"</string>
+    <string name="text_bb2a6663cbcdd460" formatted="false">"Solo disponible en pantalla completa en teléfonos"</string>
+    <string name="text_80f8fbcfa0117633" formatted="false">"Acercar"</string>
+    <string name="text_290f68030501cd9c" formatted="false">"Alejar"</string>
+    <string name="text_faae893f13f5675b" formatted="false">"Ajustar a la pantalla"</string>
+    <string name="text_055a6b3a3de7a788" formatted="false">"Horizontal"</string>
+    <string name="text_c35bd83b94b433f4" formatted="false">"Vertical"</string>
 </resources>

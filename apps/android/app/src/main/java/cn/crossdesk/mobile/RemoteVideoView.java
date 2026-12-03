@@ -63,6 +63,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         if (bar == null && virtualMouse == null) return;
         twoFingerTap.cancel();
         virtualMouse = bar;
+        viewport.setMouseBarVisible(bar != null);
         barMaxX = Math.max(0, maxX);
         barMaxY = Math.max(0, maxY);
         if (bar == null) viewport.constrainOffset();
@@ -218,6 +219,34 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         frameWidth = width; frameHeight = height; fit();
     }
     void resetViewport() { releaseMouse(); viewport.reset(); applyViewport(); }
+    void zoomLocally(float factor) {
+        // 面板缩放只改变视口；这里不能调用可能补发释放事件的 resetViewport()。
+        if(factor==0)viewport.reset();
+        else viewport.zoomBy(factor,getWidth()/2f,getHeight()/2f);
+        applyViewport();
+    }
+    void copyControlBackdrop(Rect region,java.util.function.BiConsumer<Bitmap,Rect> completion){
+        Surface surface=video.getHolder().getSurface();
+        float width=viewport.width(),height=viewport.height();
+        Rect buffer=video.getHolder().getSurfaceFrame();
+        if(!surface.isValid()||width<=0||height<=0||buffer.isEmpty())return;
+        float left=viewport.left(),top=viewport.top();
+        Rect overlap=new Rect(Math.round(left),Math.round(top),Math.round(left+width),Math.round(top+height));
+        if(!overlap.intersect(region))return;
+        // 只采样抽屉背后的画面，以小图做模糊；不抓控制区、键盘或其他窗口。
+        // Surface 缓冲区按本地适配尺寸布局，不能拿远端帧分辨率当作采样坐标。
+        Rect source=new Rect(Math.max(0,(int)((overlap.left-left)*buffer.width()/width)),
+                Math.max(0,(int)((overlap.top-top)*buffer.height()/height)),
+                Math.min(buffer.width(),Math.round((overlap.right-left)*buffer.width()/width)),
+                Math.min(buffer.height(),Math.round((overlap.bottom-top)*buffer.height()/height)));
+        if(source.isEmpty())return;
+        Bitmap bitmap=Bitmap.createBitmap(Math.max(1,overlap.width()/4),Math.max(1,overlap.height()/4),Bitmap.Config.ARGB_8888);
+        try{
+            PixelCopy.request(surface,source,bitmap,result->{
+                if(result==PixelCopy.SUCCESS)completion.accept(bitmap,overlap);else bitmap.recycle();
+            },new Handler(Looper.getMainLooper()));
+        }catch(IllegalArgumentException error){bitmap.recycle();}
+    }
     void setKeyboardInset(int inset) {
         if (viewport.setKeyboardInset(inset)) {
             twoFingerTap.cancel();
@@ -274,8 +303,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             virtualMouse.setTranslationX(barX);
             virtualMouse.setTranslationY(barY);
         }
-        video.setScaleX(active.scale()); video.setScaleY(active.scale());
-        video.setTranslationX(active.offsetX()); video.setTranslationY(active.offsetY());
+        video.setScaleX(active.displayScale()); video.setScaleY(active.displayScale());
+        video.setTranslationX(active.offsetX()); video.setTranslationY(active.translationY());
         mouseInput.viewportWidth = active.width(); mouseInput.viewportHeight = active.height();
         if (videoBottomChanged != null) videoBottomChanged.accept(Math.round(active.top() + active.height()));
         cursor.invalidate();

@@ -654,6 +654,11 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         LinearLayout content=formPage("settings",L10n.tr("设置"),()->home(""));
         LinearLayout mouse=section(content,L10n.tr("鼠标控制"),MobileUi.SETTINGS_CARD_RADIUS);mouse.setPadding(dp(12),dp(12),dp(12),dp(12));boolean relative=preferences.getBoolean("relativeMouse",true);
         mouse.addView(segments(new String[]{L10n.tr("相对位置"),L10n.tr("绝对位置")},relative?0:1,true,index->preferences.edit().putBoolean("relativeMouse",index==0).apply()));
+        LinearLayout railPosition=section(content,L10n.tr("侧栏位置"),MobileUi.SETTINGS_CARD_RADIUS);
+        railPosition.setPadding(dp(12),dp(12),dp(12),dp(12));
+        railPosition.addView(segments(new String[]{L10n.tr("左侧"),L10n.tr("右侧")},
+                preferences.getBoolean(SessionControls.RAIL_LEFT,false)?0:1,true,
+                index->preferences.edit().putBoolean(SessionControls.RAIL_LEFT,index==0).apply()));
         LinearLayout panning = section(content, L10n.tr("光标贴边时画面行为"), MobileUi.SETTINGS_CARD_RADIUS,
                 L10n.tr("放大后可用三指拖动画面。"));
         panning.setPadding(dp(12), dp(12), dp(12), dp(12));
@@ -1196,7 +1201,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         pressed.clear();
     }
     private void navigateBack(){if(backAction==null)return;navigatingBack=true;try{backAction.run();}finally{navigatingBack=false;}}
-    private void back(){if(controls!=null&&controls.closeKeyboard())return;pageHost.finish();if(session!=null){if(ready)confirmDisconnect();else end("");}else if(backAction!=null)navigateBack();else finish();}
+    private void back(){if(controls!=null&&(controls.back()||controls.closeKeyboard()))return;pageHost.finish();if(session!=null){if(ready)confirmDisconnect();else end("");}else if(backAction!=null)navigateBack();else finish();}
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
         if (focus) {

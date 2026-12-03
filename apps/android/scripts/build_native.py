@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """Build the native controller in isolation from desktop and iOS caches."""
 import argparse
-import fcntl
+from contextlib import contextmanager
+import errno
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
-import re
+import time
+
+if os.name == 'nt':
+    import msvcrt
+else:
+    import fcntl
 
 ANDROID = Path(__file__).resolve().parents[1]
 ROOT = ANDROID.parents[1]
@@ -54,12 +61,31 @@ def main(configure_only=False):
     subprocess.run([xmake, '-P', str(work), '-y', 'crossdesk_android'], cwd=work, env=env, check=True)
 
 
+@contextmanager
+def build_lock(path):
+    # 锁住同一构建目录，避免两个 Gradle 进程同时修改 Xmake 配置和产物。
+    with path.open('a+b') as lock:
+        if os.name == 'nt':
+            lock.seek(0)
+            while True:
+                try:
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError as error:
+                    if error.errno != errno.EACCES:
+                        raise
+                    time.sleep(0.1)
+        else:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        # 关闭文件时由系统释放锁，包括构建异常退出。
+        yield
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--configure-only', action='store_true',
                         help='Install native dependencies before compiling application targets.')
     args = parser.parse_args()
     CACHE.mkdir(parents=True, exist_ok=True)
-    with (CACHE / 'build.lock').open('w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with build_lock(CACHE / 'build.lock'):
         main(configure_only=args.configure_only)

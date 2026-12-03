@@ -430,4 +430,25 @@
     <string name="text_ad676972388dd903" formatted="false">"Коснитесь для выбора, измените размер двумя пальцами, коснитесь ещё раз для редактирования"</string>
     <string name="text_ca7c055606bf477e" formatted="false">"Изменить размер"</string>
     <string name="text_755651185711f539" formatted="false">"Сенсорный ввод"</string>
+    <string name="text_08b54448fc64e0b5" formatted="false">"Расположение боковой панели"</string>
+    <string name="text_6a24b14f33c72be4" formatted="false">"Слева"</string>
+    <string name="text_1cf1d4d0b24b0b16" formatted="false">"Справа"</string>
+    <string name="text_d3c7a38bd8d5efaa" formatted="false">"Панель управления"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"Ввод"</string>
+    <string name="text_4e1449e7d5e50593" formatted="false">"Экран"</string>
+    <string name="text_c03dc0662f27b5da" formatted="false">"Звук и передача"</string>
+    <string name="text_f93ba1b7e9289659" formatted="false">"Мышь"</string>
+    <string name="text_568deb35ed9126c1" formatted="false">"Локальный масштаб"</string>
+    <string name="text_a73d3c1316d549ab" formatted="false">"Локальные заметки"</string>
+    <string name="text_e4d66087a959211e" formatted="false">"Режим просмотра"</string>
+    <string name="text_3a6789e54df20bd4" formatted="false">"Будет доступно позже"</string>
+    <string name="text_da0204a3adefc9e8" formatted="false">"Недоступно в игровом режиме"</string>
+    <string name="text_1bb7cb491ac9fb8c" formatted="false">"Недоступно при включённом прямом касании"</string>
+    <string name="text_c5c9d2034b8c6a0a" formatted="false">"Поддерживается только на Windows"</string>
+    <string name="text_bb2a6663cbcdd460" formatted="false">"Доступно только на телефоне в полноэкранном режиме"</string>
+    <string name="text_80f8fbcfa0117633" formatted="false">"Увеличить"</string>
+    <string name="text_290f68030501cd9c" formatted="false">"Уменьшить"</string>
+    <string name="text_faae893f13f5675b" formatted="false">"По размеру экрана"</string>
+    <string name="text_055a6b3a3de7a788" formatted="false">"Альбомная ориентация"</string>
+    <string name="text_c35bd83b94b433f4" formatted="false">"Книжная ориентация"</string>
 </resources>

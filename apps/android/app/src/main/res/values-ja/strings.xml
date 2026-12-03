@@ -430,4 +430,25 @@
     <string name="text_ad676972388dd903" formatted="false">"タップで選択、ピンチでサイズ変更、もう一度タップで編集"</string>
     <string name="text_ca7c055606bf477e" formatted="false">"サイズを変更"</string>
     <string name="text_755651185711f539" formatted="false">"ネイティブタッチ"</string>
+    <string name="text_08b54448fc64e0b5" formatted="false">"サイドバーの位置"</string>
+    <string name="text_6a24b14f33c72be4" formatted="false">"左側"</string>
+    <string name="text_1cf1d4d0b24b0b16" formatted="false">"右側"</string>
+    <string name="text_d3c7a38bd8d5efaa" formatted="false">"操作パネル"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"操作"</string>
+    <string name="text_4e1449e7d5e50593" formatted="false">"表示"</string>
+    <string name="text_c03dc0662f27b5da" formatted="false">"音声と転送"</string>
+    <string name="text_f93ba1b7e9289659" formatted="false">"マウス"</string>
+    <string name="text_568deb35ed9126c1" formatted="false">"ローカルズーム"</string>
+    <string name="text_a73d3c1316d549ab" formatted="false">"ローカル注釈"</string>
+    <string name="text_e4d66087a959211e" formatted="false">"閲覧モード"</string>
+    <string name="text_3a6789e54df20bd4" formatted="false">"今後対応予定"</string>
+    <string name="text_da0204a3adefc9e8" formatted="false">"ゲームモードでは利用できません"</string>
+    <string name="text_1bb7cb491ac9fb8c" formatted="false">"ネイティブタッチ有効時は利用できません"</string>
+    <string name="text_c5c9d2034b8c6a0a" formatted="false">"Windows の接続先のみ対応"</string>
+    <string name="text_bb2a6663cbcdd460" formatted="false">"スマートフォンの全画面表示時のみ利用可能"</string>
+    <string name="text_80f8fbcfa0117633" formatted="false">"拡大"</string>
+    <string name="text_290f68030501cd9c" formatted="false">"縮小"</string>
+    <string name="text_faae893f13f5675b" formatted="false">"画面に合わせる"</string>
+    <string name="text_055a6b3a3de7a788" formatted="false">"横向き"</string>
+    <string name="text_c35bd83b94b433f4" formatted="false">"縦向き"</string>
 </resources>

@@ -30,7 +30,7 @@ final class RemoteKeyboard extends LinearLayout {
     private boolean shortcuts;
     private final Set<Integer> modifiers=new LinkedHashSet<>();
     private final SparseIntArray heights=new SparseIntArray();
-    private boolean opened,computer,functions,imeVisible,measuring,switching,targetComputer;
+    private boolean opened,computer,functions,imeVisible,switching,targetComputer;
     private int imeHeight,navigationBottom,layoutWidth,layoutHeight,revision,lastInsetsHeight=-1,lastInsetsKey;
     private CancellationSignal transition;
 
@@ -76,18 +76,20 @@ final class RemoteKeyboard extends LinearLayout {
     private int sizeKey(){Configuration c=getResources().getConfiguration();return c.screenWidthDp*10000+c.screenHeightDp;}
     private int keyAreaHeight(){
         int height=heights.get(sizeKey(),0);
+        // 没有该尺寸的缓存时先用默认高度，等用户切到系统键盘后再记录实际高度。
         if(height==0){Configuration c=getResources().getConfiguration();height=ui.dp(c.screenWidthDp>c.screenHeightDp?200:280);}
         int available=getParent() instanceof View?((View)getParent()).getMeasuredHeight()-ui.dp(44):height;
         return available>0?Math.min(height,available):height;
     }
     int preferredHeight(){return ui.dp(44)+(computer?keyAreaHeight():0);}
-    void toggle(){if(opened)close();else open();}
-    void open(){
-        opened=true;computer=shortcuts=false;modifiers.clear();setVisibility(VISIBLE);render();changed.run();
-        post(()->{if(opened&&!computer)changeIme(true,false,false);});
+    void toggleComputer(){
+        // 侧栏直接打开现有电脑键盘，不经过系统输入法的弹出与切换。
+        if(close())return;
+        opened=computer=true;shortcuts=false;modifiers.clear();
+        setVisibility(VISIBLE);render();changed.run();
     }
     boolean close(){
-        shortcutPanel.close();if(!opened)return false;opened=false;measuring=switching=false;cancelTransition();modifiers.clear();editor.stop();
+        shortcutPanel.close();if(!opened)return false;opened=false;switching=false;cancelTransition();modifiers.clear();editor.stop();
         getContext().getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindowToken(),0);
         setVisibility(GONE);changed.run();return true;
     }
@@ -107,10 +109,10 @@ final class RemoteKeyboard extends LinearLayout {
             // Insets surfaces can update ahead of the app's render thread.
             // Submit the replacement frame before releasing the IME surface.
             getViewTreeObserver().registerFrameCommitCallback(()->post(()->{
-                if(opened&&switching&&targetComputer&&token==revision)changeIme(false,true,false);
+                if(opened&&switching&&targetComputer&&token==revision)changeIme(false);
             }));
             invalidate();
-        }else changeIme(!targetComputer,true,false);
+        }else changeIme(!targetComputer);
     }
     private boolean prepareShortcut(){
         if(computer)return true;
@@ -137,45 +139,37 @@ final class RemoteKeyboard extends LinearLayout {
         lastInsetsHeight=height;lastInsetsKey=key;
         navigationBottom=navigation;imeHeight=Build.VERSION.SDK_INT>=30?Math.max(0,height):0;
         boolean wasVisible=imeVisible;imeVisible=visible;
-        if(visible&&height>ui.dp(80)){
-            heights.put(sizeKey(),height);
-            if(measuring){measuring=false;post(()->{if(opened&&computer)changeIme(false,true,false);});}
-        }
+        if(visible&&height>ui.dp(80))heights.put(sizeKey(),height);
         if(switching&&visible!=targetComputer&&(!visible||height>ui.dp(80)))finishSwitch();
         if(opened&&!computer&&!switching&&wasVisible&&!visible&&transition==null){close();return;}
         if(opened){renderKeysIfNeeded(getMeasuredWidth());changed.run();}
     }
     private void cancelTransition(){revision++;if(transition!=null){CancellationSignal old=transition;transition=null;old.cancel();}}
-    private void changeIme(boolean show,boolean immediate,boolean measureOnly){
+    private void changeIme(boolean show){
         cancelTransition();if(!opened)return;
-        measuring=measureOnly;
-        if(Build.VERSION.SDK_INT>=30&&immediate&&getWindowInsetsController()!=null){
+        if(Build.VERSION.SDK_INT>=30&&getWindowInsetsController()!=null){
             // Request control directly: showSoftInput first starts a competing
             // system animation before we can replace the computer keyboard.
-            if(show)editor.start();else if(measureOnly)editor.requestFocus();
+            if(show)editor.start();
             int token=revision;transition=new CancellationSignal();
             getWindowInsetsController().controlWindowInsetsAnimation(WindowInsets.Type.ime(),0,null,transition,new WindowInsetsAnimationControlListener(){
                 public void onReady(WindowInsetsAnimationController controller,int types){
                     if(token!=revision||!opened){controller.finish(false);return;}
                     int height=controller.getShownStateInsets().bottom-navigationBottom;
                     if(height>ui.dp(80)){
-                        heights.put(sizeKey(),height);measuring=false;
-                        if(!measureOnly){imeHeight=show?height:0;finishSwitch();}
-                        controller.finish(show&&!measureOnly);
-                    }else if(measureOnly){
-                        // Some IMEs report zero until their new input view is laid out.
-                        // The first nonzero inset completes measurement and hides it.
-                        controller.finish(true);
-                    }else controller.finish(show);
+                        heights.put(sizeKey(),height);
+                        imeHeight=show?height:0;finishSwitch();
+                    }
+                    controller.finish(show);
                     renderKeysIfNeeded(getMeasuredWidth());changed.run();
                 }
                 public void onFinished(WindowInsetsAnimationController controller){if(token==revision)transition=null;}
                 public void onCancelled(WindowInsetsAnimationController controller){
                     if(token!=revision)return;transition=null;
-                    if(opened)normalIme(show||measureOnly);
+                    if(opened)normalIme(show);
                 }
             });
-        }else normalIme(show||measureOnly);
+        }else normalIme(show);
     }
     private void normalIme(boolean show){
         InputMethodManager manager=getContext().getSystemService(InputMethodManager.class);
@@ -244,12 +238,6 @@ final class RemoteKeyboard extends LinearLayout {
     }
     @Override protected void onMeasure(int widthSpec,int heightSpec){
         renderKeysIfNeeded(MeasureSpec.getSize(widthSpec));super.onMeasure(widthSpec,heightSpec);
-    }
-    @Override protected void onSizeChanged(int width,int height,int oldWidth,int oldHeight){
-        super.onSizeChanged(width,height,oldWidth,oldHeight);
-        if(opened&&computer&&(width!=oldWidth||height!=oldHeight)&&heights.get(sizeKey(),0)==0)post(()->{
-            if(opened&&computer&&!switching&&!measuring&&transition==null&&heights.get(sizeKey(),0)==0)changeIme(false,true,true);
-        });
     }
     @Override protected void onDetachedFromWindow(){close();super.onDetachedFromWindow();}
 }

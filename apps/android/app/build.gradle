@@ -46,14 +46,18 @@ dependencies {
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'
 }
 
+// Windows 的 Python 安装通常提供 python.exe，而不是 python3。
+def androidPython = providers.environmentVariable('CROSSDESK_ANDROID_PYTHON')
+        .getOrElse(System.getProperty('os.name').startsWith('Windows') ? 'python' : 'python3')
+
 tasks.register('buildMiniRtc', Exec) {
     workingDir rootProject.projectDir
-    commandLine 'python3', 'scripts/build_native.py'
+    commandLine androidPython, 'scripts/build_native.py'
     environment 'ANDROID_HOME', androidComponents.sdkComponents.sdkDirectory.get().asFile.absolutePath
 }
 tasks.named('preBuild').configure { dependsOn 'buildMiniRtc' }
 tasks.register('generateNotices', Exec) {
     workingDir rootProject.projectDir
-    commandLine 'python3', 'scripts/generate_notices.py'
+    commandLine androidPython, 'scripts/generate_notices.py'
 }
 tasks.named('preBuild').configure { dependsOn 'generateNotices' }

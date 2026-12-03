@@ -430,4 +430,25 @@
     <string name="text_ad676972388dd903" formatted="false">"Touchez pour sélectionner, pincez pour redimensionner, retouchez pour modifier"</string>
     <string name="text_ca7c055606bf477e" formatted="false">"Redimensionner"</string>
     <string name="text_755651185711f539" formatted="false">"Tactile natif"</string>
+    <string name="text_08b54448fc64e0b5" formatted="false">"Position de la barre latérale"</string>
+    <string name="text_6a24b14f33c72be4" formatted="false">"Gauche"</string>
+    <string name="text_1cf1d4d0b24b0b16" formatted="false">"Droite"</string>
+    <string name="text_d3c7a38bd8d5efaa" formatted="false">"Panneau de contrôle"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"Commandes"</string>
+    <string name="text_4e1449e7d5e50593" formatted="false">"Affichage"</string>
+    <string name="text_c03dc0662f27b5da" formatted="false">"Son et transfert"</string>
+    <string name="text_f93ba1b7e9289659" formatted="false">"Souris"</string>
+    <string name="text_568deb35ed9126c1" formatted="false">"Zoom local"</string>
+    <string name="text_a73d3c1316d549ab" formatted="false">"Annotations locales"</string>
+    <string name="text_e4d66087a959211e" formatted="false">"Mode lecture seule"</string>
+    <string name="text_3a6789e54df20bd4" formatted="false">"Disponible ultérieurement"</string>
+    <string name="text_da0204a3adefc9e8" formatted="false">"Indisponible en mode jeu"</string>
+    <string name="text_1bb7cb491ac9fb8c" formatted="false">"Indisponible lorsque le tactile natif est activé"</string>
+    <string name="text_c5c9d2034b8c6a0a" formatted="false">"Uniquement sur un hôte Windows"</string>
+    <string name="text_bb2a6663cbcdd460" formatted="false">"Disponible uniquement en plein écran sur téléphone"</string>
+    <string name="text_80f8fbcfa0117633" formatted="false">"Agrandir"</string>
+    <string name="text_290f68030501cd9c" formatted="false">"Réduire"</string>
+    <string name="text_faae893f13f5675b" formatted="false">"Ajuster à l’écran"</string>
+    <string name="text_055a6b3a3de7a788" formatted="false">"Paysage"</string>
+    <string name="text_c35bd83b94b433f4" formatted="false">"Portrait"</string>
 </resources>

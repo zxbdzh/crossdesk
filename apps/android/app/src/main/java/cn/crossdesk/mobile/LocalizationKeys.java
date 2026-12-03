@@ -436,6 +436,27 @@ final class LocalizationKeys {
         IDS.put("轻点选中，双指缩放，再点编辑", R.string.text_ad676972388dd903);
         IDS.put("调整大小", R.string.text_ca7c055606bf477e);
         IDS.put("原生触控", R.string.text_755651185711f539);
+        IDS.put("侧栏位置", R.string.text_08b54448fc64e0b5);
+        IDS.put("左侧", R.string.text_6a24b14f33c72be4);
+        IDS.put("右侧", R.string.text_1cf1d4d0b24b0b16);
+        IDS.put("操作面板", R.string.text_d3c7a38bd8d5efaa);
+        IDS.put("操作", R.string.text_ed31fbb483ee1b0a);
+        IDS.put("显示", R.string.text_4e1449e7d5e50593);
+        IDS.put("声音与传输", R.string.text_c03dc0662f27b5da);
+        IDS.put("鼠标", R.string.text_f93ba1b7e9289659);
+        IDS.put("本机缩放", R.string.text_568deb35ed9126c1);
+        IDS.put("本机批注", R.string.text_a73d3c1316d549ab);
+        IDS.put("观看模式", R.string.text_e4d66087a959211e);
+        IDS.put("后续支持", R.string.text_3a6789e54df20bd4);
+        IDS.put("游戏模式中不可用", R.string.text_da0204a3adefc9e8);
+        IDS.put("原生触控开启时不可用", R.string.text_1bb7cb491ac9fb8c);
+        IDS.put("仅 Windows 被控端支持", R.string.text_c5c9d2034b8c6a0a);
+        IDS.put("仅手机全屏时可用", R.string.text_bb2a6663cbcdd460);
+        IDS.put("放大", R.string.text_80f8fbcfa0117633);
+        IDS.put("缩小", R.string.text_290f68030501cd9c);
+        IDS.put("适应屏幕", R.string.text_faae893f13f5675b);
+        IDS.put("横屏", R.string.text_055a6b3a3de7a788);
+        IDS.put("竖屏", R.string.text_c35bd83b94b433f4);
     }
     private LocalizationKeys() {}
 }

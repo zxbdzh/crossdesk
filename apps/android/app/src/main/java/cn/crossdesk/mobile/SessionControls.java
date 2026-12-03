@@ -2,12 +2,14 @@ package cn.crossdesk.mobile;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Rect;
+import android.os.Build;
 import android.view.*;
 import android.widget.*;
 import java.util.function.IntConsumer;
 import static cn.crossdesk.mobile.MobileUi.*;
 
-/** Safe-area overlay: a draggable 54 dp orb, an adaptive menu and a docked keyboard. */
+/** Android session rail, operation drawer and existing input overlays. */
 @android.annotation.SuppressLint("ViewConstructor")
 final class SessionControls extends FrameLayout {
     interface Actions {
@@ -24,18 +26,39 @@ final class SessionControls extends FrameLayout {
         default boolean landscapeLocked() { return false; }
         default void toggleLandscape() { }
     }
+    static final String RAIL_LEFT = "sessionRailLeft";
+    private enum Page {
+        PANEL("操作面板"), MOUSE("鼠标"), INPUT("操作"), DISPLAY("显示"),
+        TRANSFER("声音与传输"), SYSTEM("系统"), VIDEO("画面设置"), NETWORK("网络状态"), ZOOM("本机缩放");
+        final String title;
+        Page(String title) { this.title = title; }
+        Page parent() {
+            switch (this) {
+                case PANEL: case MOUSE: return null;
+                case VIDEO: case ZOOM: return DISPLAY;
+                case NETWORK: return SYSTEM;
+                default: return PANEL;
+            }
+        }
+    }
     private final MobileUi ui;
     private final Actions actions;
-    private final View orb;
-    private final LinearLayout waiting;
-    private View shield;
+    private final View handle;
+    private final MobileUi.Icon handleIcon;
+    private final LinearLayout rail, waiting;
+    private final ScrollView railScroll;
+    private final View[] railButtons = new View[4];
+    private final Rect hitRect = new Rect();
     private LinearLayout menu;
+    private FrameLayout drawer;
+    private ImageView menuBlur;
+    private final Rect backdropBounds=new Rect();
+    private int backdropRequest;
+    private View shield;
     private final RemoteKeyboard keyboard;
     private final IntConsumer keyboardInsetChanged;
     private VirtualMouseBar mouseBar;
     private boolean mouseVisible = true, pictureInPicture;
-    private ScrollView menuScroll;
-    private int menuColumns=3;
     private final ViewTreeObserver.OnGlobalLayoutListener legacyKeyboardLayout=this::legacyKeyboardLayout;
     private void legacyKeyboardLayout(){
         if(android.os.Build.VERSION.SDK_INT>=30)return;
@@ -57,7 +80,7 @@ final class SessionControls extends FrameLayout {
     private TextView transferLabel,saveFileButton;
     private String transferStatus="";
     private boolean hasReceivedFile;
-    private String menuPage="controls";
+    private Page menuPage;
     private RemoteNetworkStatistics.Snapshot network=new RemoteNetworkStatistics().snapshot(0);
     private RemoteVideoSettings settings=new RemoteVideoSettings(1);
     private final java.util.List<SettingRow> settingRows=new java.util.ArrayList<>();
@@ -68,11 +91,12 @@ final class SessionControls extends FrameLayout {
     private boolean endpointsExpanded;
     private View encryptionLock,encryptionOpen;
     private boolean muted,relative=true,secureAttentionVisible;
-    private boolean orbDockedLeft, orbDragging, orbPressed, orbHovered, orbIdle;
-    private float orbDragX, orbY;
-    private final Runnable hideIdleOrb = () -> setOrbIdle(true);
+    private boolean dockedLeft, railOpen;
+    private float handleCenter = .5f;
+
     SessionControls(Context context,MobileUi ui,IntConsumer keyboardInsetChanged,Actions actions){
         super(context);this.ui=ui;this.actions=actions;
+        dockedLeft=context.getSharedPreferences("settings",Context.MODE_PRIVATE).getBoolean(RAIL_LEFT,false);
         this.keyboardInsetChanged = keyboardInsetChanged;
         keyboard=new RemoteKeyboard(context,ui,actions,()->{requestLayout();positionMouse();});
         addView(keyboard,new LayoutParams(-1,ui.dp(44),Gravity.BOTTOM));
@@ -106,28 +130,55 @@ final class SessionControls extends FrameLayout {
         noticeLayout.setMargins(ui.dp(12), 0, ui.dp(12), 0);
         privacyNotice.setVisibility(GONE);
         addView(privacyNotice, noticeLayout);
-        orb=ui.iconButton("display",L10n.tr("展开远程控制菜单"),()->{if(menu==null)openMenu("controls");else closeMenu();});
-        ImageView brand=new ImageView(context);brand.setImageResource(R.drawable.mobile_brand);brand.setScaleType(ImageView.ScaleType.CENTER_CROP);brand.setBackground(ui.background(Color.WHITE,23));brand.setClipToOutline(true);brand.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        ((FrameLayout)orb).removeAllViews();((FrameLayout)orb).addView(brand,new LayoutParams(ui.dp(46),ui.dp(46),Gravity.CENTER));
-        orb.setBackground(ui.background(0xFFF5F5F7,27));orb.setElevation(ui.dp(7));addView(orb,new LayoutParams(ui.dp(54),ui.dp(54)));
-        drag(orb,orb,()->{if(menu==null)openMenu("controls");else closeMenu();});
-        orbY = ui.dp(17);
-        orb.setOnHoverListener((v, event) -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_HOVER_ENTER ||
-                    event.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT) {
-                orbHovered = event.getActionMasked() == MotionEvent.ACTION_HOVER_ENTER;
-                updateOrbIdleTimer();
-            }
-            return false;
-        });
+        rail=ui.column();
+        railScroll=new ScrollView(context);railScroll.setVisibility(GONE);
+        railScroll.setVerticalScrollBarEnabled(false);railScroll.setOverScrollMode(OVER_SCROLL_NEVER);
+        railScroll.addView(rail,new ScrollView.LayoutParams(-1,-2));
+        String[] labels={"键盘","鼠标","显示","操作面板"};
+        String[] icons={"keyboard","mouse","display","sliders"};
+        Runnable[] clicks={this::toggleKeyboard,()->openMenu(Page.MOUSE),
+                ()->openMenu(Page.DISPLAY),()->openMenu(Page.PANEL)};
+        for(int i=0;i<labels.length;i++){
+            LinearLayout button=ui.column();button.setGravity(Gravity.CENTER);
+            button.setPadding(ui.dp(2),0,ui.dp(2),0);
+            button.setBackground(ui.background(0xF5FFFFFF,9));
+            button.setFocusable(true);
+            button.setContentDescription(L10n.tr(labels[i]));
+            button.addView(ui.icon(icons[i],INK),ui.size(18,18));
+            ui.gap(button,3);
+            TextView caption=ui.text(L10n.tr(labels[i]),11,true);caption.setGravity(Gravity.CENTER);
+            caption.setMaxLines(2);
+            caption.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            button.addView(caption,ui.size(-1,22));
+            int index=i;button.setOnClickListener(v->{
+                String reason=index<2?railReason(index):null;
+                if(reason!=null)Toast.makeText(getContext(),reason,Toast.LENGTH_SHORT).show();
+                else clicks[index].run();
+            });
+            if(i>0)ui.gap(rail,3);
+            rail.addView(button,ui.size(-1,49));railButtons[i]=button;
+        }
+        addView(railScroll,new LayoutParams(ui.dp(74),-2));
+        handle=ui.iconButton("back","",()->setRailOpen(!railOpen));
+        android.graphics.drawable.GradientDrawable grip=ui.background(0xE8212834,0);
+        float r=ui.dp(10);
+        grip.setCornerRadii(dockedLeft?new float[]{0,0,r,r,r,r,0,0}:new float[]{r,r,0,0,0,0,r,r});
+        ((FrameLayout)handle).removeAllViews();
+        // 留出明确的边缘方向，左右停靠只镜像箭头和位置。
+        grip.setStroke(ui.dp(1),0x5578879B);handle.setBackground(grip);
+        handleIcon=ui.icon("back",Color.WHITE);
+        ((FrameLayout)handle).addView(handleIcon,new LayoutParams(ui.dp(14),ui.dp(14),Gravity.CENTER));
+        addView(handle,new LayoutParams(ui.dp(20),ui.dp(96)));
+        setRailOpen(false);
+        dragHandle();
     }
-    void setRelative(boolean value){relative=value;if(menu!=null&&menuPage.equals("controls"))openMenu("controls");}
+    void setRelative(boolean value){relative=value;refreshMenu(Page.MOUSE);}
     void setHostPlatform(String platform){
         keyboard.setPlatform(platform);
         boolean visible="windows".equals(platform);
         if(secureAttentionVisible==visible)return;
         secureAttentionVisible=visible;
-        if(menu!=null&&menuPage.equals("controls"))openMenu("controls");
+        refreshMenu(Page.SYSTEM);
     }
     private NativeSession gameSession;
     private RemoteVideoView gameVideo;
@@ -141,19 +192,19 @@ final class SessionControls extends FrameLayout {
     }
     private void toggleNativeTouch() {
         gameVideo.setNativeTouch(!gameVideo.nativeTouchEnabled());
-        positionMouse();
-        openMenu("controls");
+        refreshTouchCapability();
     }
-    /** 切换后重建菜单，刷新按钮的高亮和「横屏/竖屏」文案。 */
     private void toggleLandscape() {
         actions.toggleLandscape();
-        openMenu("controls");
+        refreshMenu(Page.DISPLAY);
     }
     void refreshTouchCapability() {
         if (gameVideo == null) return;
         if (!gameSession.supportsNativeTouch() && gameVideo.nativeTouchEnabled()) gameVideo.setNativeTouch(false);
         positionMouse();
-        if (menu != null && menuPage.equals("controls")) openMenu("controls");
+        updateRailAvailability();
+        refreshMenu(Page.INPUT);
+        refreshMenu(Page.MOUSE);
     }
     private void toggleGame() {
         closeMenu(); closeKeyboard(); cancelMouseInput();
@@ -164,22 +215,24 @@ final class SessionControls extends FrameLayout {
             addView(gamePad, 0, new LayoutParams(-1, -1));
         }
         gamePad.setVisibility(gameActive && waiting.getVisibility() == GONE ? VISIBLE : GONE);
+        updateRailAvailability();
         positionMouse();
     }
     void attachMouseBar(FrameLayout safeArea, int controlsIndex, VirtualMouseBar bar) {
         mouseBar=bar;
-        // Keep the bar above the video for split touch, and below the orb and menu.
+        // 保留鼠标条与远端画面的分指触摸；侧栏、面板和键盘在它上方。
         safeArea.addView(bar,controlsIndex,new FrameLayout.LayoutParams(ui.dp(VirtualMouseBar.WIDTH_DP),ui.dp(VirtualMouseBar.HEIGHT_DP),Gravity.TOP|Gravity.LEFT));
-        drag(bar.dragHandle,bar,null);
+        // 保留包 1 之前鼠标条自身的拖动阈值与跟随方式。
+        drag(bar.dragHandle,4,(dx,dy)->gameVideo.moveMouseBar(dx,dy),null);
         bar.setVisibility(GONE);
     }
     void cancelMouseInput(){if(gameVideo!=null)gameVideo.releaseMouse();if(mouseBar!=null)mouseBar.cancelInput(); if(gameActive)gamePad.release();}
     void setPictureInPicture(boolean value){
         pictureInPicture=value;
-        if(value){cancelMouseInput();closeMenu();closeKeyboard();}
-        setVisibility(value?GONE:VISIBLE);positionMouse();updateOrbIdleTimer();
+        if(value){cancelMouseInput();setRailOpen(false);closeMenu();closeKeyboard();}
+        setVisibility(value?GONE:VISIBLE);positionMouse();
     }
-    private void toggleMouse(){cancelMouseInput();mouseVisible=!mouseVisible;closeMenu();positionMouse();}
+    private void toggleMouse(){cancelMouseInput();mouseVisible=!mouseVisible;positionMouse();refreshMenu(Page.MOUSE);}
     private void positionMouse(){
         if(mouseBar==null)return;
         boolean visible=!gameActive&&(gameVideo==null||!gameVideo.nativeTouchEnabled())&&!pictureInPicture&&mouseVisible&&waiting.getVisibility()==GONE;
@@ -196,7 +249,7 @@ final class SessionControls extends FrameLayout {
         gameVideo.positionMouseBar(mouseBar, getWidth() - ui.dp(VirtualMouseBar.WIDTH_DP + 8), maxY);
         mouseBar.setVisibility(VISIBLE);
     }
-    void setMuted(boolean value){muted=value;if(menu!=null&&menuPage.equals("controls"))openMenu("controls");}
+    void setMuted(boolean value){muted=value;refreshMenu(Page.TRANSFER);}
     void videoSize(int width,int height){waiting.setVisibility(GONE);if(gameActive)gamePad.setVisibility(VISIBLE);positionMouse();}
     void resetVideoStatistics(){statistics(new RemoteNetworkStatistics.Snapshot(network.report,0,0,0,Double.NaN,network.rtt,network.remoteEncoder,network.localDecoder));}
     void statistics(RemoteNetworkStatistics.Snapshot value){network=value;renderNetwork();}
@@ -221,7 +274,8 @@ final class SessionControls extends FrameLayout {
         // Use the letterbox below the video when available, or overlay its lower edge.
         float y = videoBottom > 0 ? Math.min(videoBottom + gap, lowestTop) : lowestTop;
         y = aboveOverlappingControl(y, mouseBar, gap);
-        y = aboveOverlappingControl(y, orb, gap);
+        y = aboveOverlappingControl(y, handle, gap);
+        y = aboveOverlappingControl(y, railScroll, gap);
         privacyNotice.setY(Math.max(0, y));
     }
 
@@ -238,84 +292,201 @@ final class SessionControls extends FrameLayout {
         if(transferLabel!=null){transferLabel.setText(transferStatus);transferLabel.setVisibility(transferStatus.isEmpty()?GONE:VISIBLE);}
         if(saveFileButton!=null)saveFileButton.setVisibility(hasReceivedFile?VISIBLE:GONE);
     }
-    private void closeMenu(){if(resolutionDialog!=null){resolutionDialog.dismiss();resolutionDialog=null;}resolutionButton=resolutionFeedback=null;if(menu!=null){removeView(menu);menu=null;menuScroll=null;}if(shield!=null){removeView(shield);shield=null;}videoFeedback=transferLabel=saveFileButton=null;privacyFeedback=privacyCaption=null;privacyButton=null;privacyIcon=null;trafficCells=null;trafficRows=null;networkDetails=null;encryptionLock=encryptionOpen=null;settingRows.clear();orb.setContentDescription(L10n.tr("展开远程控制菜单"));updateOrbIdleTimer();}
-    private void openMenu(String page){
-        cancelMouseInput();
-        closeMenu();menuPage=page;
-        shield=new View(getContext()) {
-            @Override public boolean dispatchTouchEvent(MotionEvent event) {
-                // Let touches starting on the exposed bar reach its own buttons.
-                if (event.getActionMasked() == MotionEvent.ACTION_DOWN && mouseBar != null && mouseBar.isShown()) {
-                    float x = event.getX() - mouseBar.getTranslationX();
-                    float y = event.getY() - mouseBar.getTranslationY();
-                    if (x >= 0 && y >= 0 && x < mouseBar.getWidth() && y < mouseBar.getHeight()) return false;
-                }
-                return super.dispatchTouchEvent(event);
-            }
-        };
-        shield.setOnClickListener(v->closeMenu());addView(shield,new LayoutParams(-1,-1));
-        menu=ui.column();menu.setPadding(ui.dp(12),ui.dp(12),ui.dp(12),ui.dp(12));ui.card(menu,18);menu.setElevation(ui.dp(12));
-        menu.setClickable(true);
-        menu.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout header=ui.row();
-        if(!page.equals("controls"))header.addView(ui.iconButton("back",L10n.tr("返回控制栏"),()->openMenu("controls")),ui.size(28,32));
-        TextView title=ui.text(page.equals("controls")?L10n.tr("●  已连接"):page.equals("video")?L10n.tr("画面设置"):L10n.tr("网络状态"),14,true);
-        header.addView(title,new LinearLayout.LayoutParams(0,-2,1));header.addView(ui.iconButton("close",L10n.tr("关闭控制栏"),this::closeMenu),ui.size(30,32));menu.addView(header);ui.gap(menu,9);
-        if(page.equals("video")){videoFeedback=ui.text("",12,false);videoFeedback.setOnClickListener(v -> actions.retryVideoSettings());videoFeedback.setPadding(0,0,0,ui.dp(9));menu.addView(videoFeedback);}
-        ScrollView scroll=new ScrollView(getContext());menuScroll=scroll;menu.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout body=ui.column();scroll.addView(body);
-        if(page.equals("network")){
-            // Reserve the scrollbar's width plus a gap before right-aligned statistics.
-            scroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_INSET);body.setPadding(0,0,ui.dp(6),0);
+    private void setRailOpen(boolean open) {
+        railOpen=open;
+        railScroll.setVisibility(open?VISIBLE:GONE);
+        handle.setContentDescription(L10n.tr(open?"收起远程控制菜单":"展开远程控制菜单"));
+        handleIcon.setScaleX(open!=dockedLeft?-1:1);
+        if(open)updateRailAvailability();
+        if(getWidth()>0)layoutRail();
+    }
+
+    private String railReason(int index) {
+        if(gameActive)return L10n.tr("游戏模式中不可用");
+        return index==1&&gameVideo!=null&&gameVideo.nativeTouchEnabled()?L10n.tr("原生触控开启时不可用"):null;
+    }
+
+    private void updateRailAvailability() {
+        for(int i=0;i<2;i++){
+            View button=railButtons[i];String reason=railReason(i);
+            // 保留点击区域供用户查看原因，但不执行对应动作。
+            button.setAlpha(reason==null?1f:.62f);button.setTooltipText(reason);
+            button.setContentDescription(L10n.tr(i==0?"键盘":"鼠标")+(reason==null?"":" — "+reason));
         }
-        if(page.equals("controls")){
-            String[] labels={L10n.tr("键盘"),mouseVisible?L10n.tr("收起鼠标"):L10n.tr("虚拟鼠标"),relative?L10n.tr("相对鼠标"):L10n.tr("绝对鼠标"),L10n.tr("显示器"),L10n.tr("画面设置"),muted?L10n.tr("静音"):L10n.tr("声音"),L10n.tr("发送文件"),L10n.tr("网络状态"),"Ctrl+Alt+Del",L10n.tr("剪贴板"),L10n.tr("隐私屏"),L10n.tr(gameActive?"退出游戏模式":"游戏模式"),L10n.tr("原生触控"),L10n.tr(actions.landscapeLocked()?"竖屏":"横屏")};
-            String[] icons={"keyboard","mouse","mouse","display","sliders","audio","folder","chart","lock","clipboard","eye","gamepad","mouse","rotate"};
-            Runnable[] clicks={()->{closeMenu();toggleKeyboard();},this::toggleMouse,actions::mouse,actions::display,()->openMenu("video"),actions::mute,actions::sendFile,()->openMenu("network"),actions::secureAttention,actions::clipboard,actions::togglePrivacy,this::toggleGame,this::toggleNativeTouch,this::toggleLandscape};
-            menuColumns=controlColumns();
-            java.util.List<Integer> visibleControls=new java.util.ArrayList<>();
-            for(int index=0;index<labels.length;index++){
-                if (index == 12 && (gameActive || gameSession == null || !gameSession.supportsNativeTouch())) continue;
-                if (index == 13 && !actions.landscapeAvailable()) continue;
-                if (gameVideo != null && gameVideo.nativeTouchEnabled() && (index == 1 || index == 2)) continue;
-                if(gameActive&&index<=2)continue;
-                if(index==8&&!secureAttentionVisible||index==10&&!privacy.desktopAvailable)continue;
-                if (index == 11) visibleControls.add(0, index);
-                else visibleControls.add(index);
+    }
+
+    boolean back() {
+        if(menuPage!=null){
+            Page parent=menuPage.parent();
+            if(parent==null)closeMenu();else showPage(parent);
+            return true;
+        }
+        if(!railOpen)return false;
+        setRailOpen(false);return true;
+    }
+
+    private void refreshMenu(Page page){if(menuPage==page)showPage(page);}
+
+    private void clearPage(){
+        if(resolutionDialog!=null){resolutionDialog.dismiss();resolutionDialog=null;}
+        resolutionButton=resolutionFeedback=null;
+        videoFeedback=transferLabel=saveFileButton=null;
+        privacyFeedback=privacyCaption=null;privacyButton=null;privacyIcon=null;
+        trafficCells=null;trafficRows=null;networkDetails=null;encryptionLock=encryptionOpen=null;
+        settingRows.clear();
+    }
+
+    private void closeMenu(){
+        if(drawer==null)return;
+        clearPage();
+        drawer.animate().cancel();removeView(drawer);removeView(shield);
+        drawer=null;shield=null;menu=null;menuBlur=null;menuPage=null;backdropBounds.setEmpty();
+        rail.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        handle.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+    }
+
+    private void openMenu(Page page){
+        if(drawer==null){
+            // 面板为模态；侧栏不设遮罩，按钮外的手势由下层处理。
+            shield=new View(getContext());shield.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            shield.setOnClickListener(v->closeMenu());addView(shield,new LayoutParams(-1,-1));
+            drawer=new FrameLayout(getContext());drawer.setClickable(true);
+            addView(drawer,new LayoutParams(panelWidth(getWidth(),getHeight()),-1,Gravity.RIGHT));
+            rail.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            handle.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            if(Build.VERSION.SDK_INT>=31&&isHardwareAccelerated()){
+                menuBlur=new ImageView(getContext());menuBlur.setScaleType(ImageView.ScaleType.FIT_XY);
+                menuBlur.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                float blur=ui.dp(24);
+                menuBlur.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(blur,blur,android.graphics.Shader.TileMode.CLAMP));
+                drawer.addView(menuBlur,new LayoutParams(-1,-1));
             }
-            int controlCount=visibleControls.size();
-            for(int row=0;row<(controlCount+menuColumns-1)/menuColumns;row++){LinearLayout line=ui.row();for(int col=0;col<menuColumns;col++){int position=row*menuColumns+col;if(position>=controlCount){View spacer=new View(getContext());LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,ui.dp(52),1);if(col>0)p.leftMargin=ui.dp(7);line.addView(spacer,p);continue;}int index=visibleControls.get(position);LinearLayout control=ui.column();control.setGravity(Gravity.CENTER);control.setBackground(ui.background(0xFFF0F0F2,10));MobileUi.Icon icon=ui.icon(icons[index],INK);control.addView(icon,ui.size(19,19));ui.gap(control,4);TextView caption=ui.text(labels[index],10,false);caption.setMaxLines(2);caption.setAutoSizeTextTypeUniformWithConfiguration(8,10,1,android.util.TypedValue.COMPLEX_UNIT_SP);caption.setGravity(Gravity.CENTER);control.addView(caption);control.setContentDescription(labels[index]);control.setClickable(true);control.setFocusable(true);control.setOnClickListener(v->clicks[index].run());
-                    if (index == 12 && gameVideo.nativeTouchEnabled()) {
-                        control.setSelected(true);
-                        control.setBackground(ui.background(0xFFD5E7FF, 10));
-                    }
-                    // 锁横屏时高亮，文案同时变成「竖屏」，表示再按会切回来。
-                    if (index == 13 && actions.landscapeLocked()) {
-                        control.setSelected(true);
-                        control.setBackground(ui.background(0xFFD5E7FF, 10));
-                    }
-                    if(index==10){privacyButton=control;privacyIcon=icon;privacyCaption=caption;}
-                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,ui.dp(52),1);if(col>0)p.leftMargin=ui.dp(7);line.addView(control,p);
-                }body.addView(line);if((row+1)*menuColumns<controlCount)ui.gap(body,7);}
-            privacyFeedback=ui.text("",11,false);privacyFeedback.setTextColor(SECONDARY);privacyFeedback.setPadding(0,ui.dp(7),0,0);privacyFeedback.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(privacyFeedback);renderPrivacy();
-            ui.gap(body,7);transferLabel=ui.text(transferStatus,11,false);transferLabel.setTextColor(SECONDARY);transferLabel.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(transferLabel);
-            saveFileButton=ui.action(L10n.tr("保存收到的文件"),BLUE,actions::saveFile);body.addView(saveFileButton);renderFileStatus();
-        }else if(page.equals("network")){
-            networkPage(body);
-        }else{
+            // 仅打开面板时释放旧输入；换页和关闭不发送输入事件。
+            cancelMouseInput();keyboard.bringToFront();
+            drawer.setTranslationX(panelWidth(getWidth(),getHeight()));
+            drawer.animate().translationX(0).setDuration(180).start();
+        }
+        showPage(page);
+    }
+
+    private void showPage(Page page){
+        clearPage();if(menu!=null)drawer.removeView(menu);menuPage=page;
+        menu=ui.column();menu.setPadding(ui.dp(14),ui.dp(8),ui.dp(14),ui.dp(12));
+        menu.setBackgroundColor(0xEBF6F7FA);menu.setClickable(true);
+        androidx.core.view.ViewCompat.setAccessibilityPaneTitle(menu,L10n.tr(page.title));
+        LinearLayout header=ui.row();
+        if(page.parent()!=null)header.addView(ui.iconButton("back",L10n.tr("返回"),()->showPage(page.parent())),ui.size(44,44));
+        TextView title=ui.text(L10n.tr(page.title),17,true);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(title,true);
+        title.setGravity(Gravity.CENTER_VERTICAL);title.setPadding(ui.dp(4),0,ui.dp(4),0);
+        header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        header.addView(ui.iconButton("close",L10n.tr("关闭"),this::closeMenu),ui.size(44,44));
+        menu.addView(header);ui.gap(menu,8);ui.divider(menu);ui.gap(menu,8);
+        ScrollView scroll=new ScrollView(getContext());menu.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout body=ui.column();scroll.addView(body);body.setPadding(0,0,ui.dp(3),ui.dp(8));
+        switch(page){
+            case PANEL:
+                group(body,Page.INPUT,"gamepad");group(body,Page.DISPLAY,"display");
+                group(body,Page.TRANSFER,"audio");group(body,Page.SYSTEM,"settings");
+                break;
+            case MOUSE:
+                entry(body,"mouse",L10n.tr(mouseVisible?"收起鼠标":"虚拟鼠标"),railReason(1),this::toggleMouse);
+                entry(body,"sliders",L10n.tr(relative?"相对鼠标":"绝对鼠标"),railReason(1),actions::mouse);
+                break;
+            case INPUT:
+                entry(body,"gamepad",L10n.tr(gameActive?"退出游戏模式":"游戏模式"),
+                        gameSession==null?L10n.tr("设备不支持"):null,this::toggleGame);
+                String touchUnavailable=gameActive?L10n.tr("游戏模式中不可用"):
+                        gameSession==null||!gameSession.supportsNativeTouch()?L10n.tr("设备不支持"):null;
+                entry(body,"mouse",L10n.tr("原生触控"),touchUnavailable,this::toggleNativeTouch)
+                        .setSelected(gameVideo!=null&&gameVideo.nativeTouchEnabled());
+                entry(body,"eye",L10n.tr("观看模式"),L10n.tr("后续支持"),null);
+                entry(body,"key",L10n.tr("本机批注"),L10n.tr("后续支持"),null);
+                break;
+            case DISPLAY:
+                entry(body,"display",L10n.tr("显示器"),null,actions::display);
+                group(body,Page.VIDEO,"sliders");group(body,Page.ZOOM,"display");
+                entry(body,"rotate",L10n.tr(actions.landscapeLocked()?"竖屏":"横屏"),
+                        actions.landscapeAvailable()?null:L10n.tr("仅手机全屏时可用"),this::toggleLandscape)
+                        .setSelected(actions.landscapeLocked());
+                break;
+            case TRANSFER:
+                entry(body,"audio",L10n.tr(muted?"静音":"声音"),null,actions::mute).setSelected(!muted);
+                entry(body,"folder",L10n.tr("发送文件"),null,actions::sendFile);
+                transferLabel=ui.text("",12,false);transferLabel.setTextColor(SECONDARY);
+                transferLabel.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(transferLabel);
+                saveFileButton=ui.action(L10n.tr("保存收到的文件"),BLUE,actions::saveFile);body.addView(saveFileButton);renderFileStatus();
+                entry(body,"clipboard",L10n.tr("剪贴板"),null,actions::clipboard);
+                break;
+            case SYSTEM:
+                group(body,Page.NETWORK,"chart");
+                LinearLayout privacyRow=entry(body,"eye",L10n.tr("隐私屏"),privacy.desktopAvailable?null:L10n.tr("设备不支持"),actions::togglePrivacy);
+                if(privacy.desktopAvailable){
+                    privacyButton=privacyRow;privacyIcon=(MobileUi.Icon)privacyRow.getChildAt(0);
+                    privacyCaption=(TextView)((LinearLayout)privacyRow.getChildAt(1)).getChildAt(0);
+                    privacyFeedback=ui.text("",12,false);privacyFeedback.setTextColor(SECONDARY);
+                    privacyFeedback.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(privacyFeedback);renderPrivacy();
+                }
+                entry(body,"lock","Ctrl+Alt+Del",secureAttentionVisible?null:L10n.tr("仅 Windows 被控端支持"),actions::secureAttention);
+                break;
+            case NETWORK:
+                // 统计值右对齐，给滚动条留出间隔。
+                scroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_INSET);body.setPadding(0,0,ui.dp(6),0);
+                networkPage(body);break;
+            case ZOOM:
+                entry(body,"display",L10n.tr("放大"),null,()->zoom(1.25f));
+                entry(body,"display",L10n.tr("缩小"),null,()->zoom(.8f));
+                entry(body,"refresh",L10n.tr("适应屏幕"),null,()->zoom(0));
+                break;
+            case VIDEO:
+                videoFeedback=ui.text("",12,false);videoFeedback.setOnClickListener(v->actions.retryVideoSettings());
+                videoFeedback.setPadding(0,0,0,ui.dp(9));body.addView(videoFeedback);
             TextView resolutionTitle=ui.text(L10n.tr("被控端分辨率"),12,false);resolutionTitle.setTextColor(SECONDARY);body.addView(resolutionTitle);ui.gap(body,5);
             resolutionButton=ui.action("",INK,this::chooseResolution);resolutionButton.setTextSize(13);resolutionButton.setBackground(ui.background(0xFFF0F0F2,7));body.addView(resolutionButton,ui.size(-1,34));
             resolutionFeedback=ui.text("",12,false);resolutionFeedback.setTextColor(SECONDARY);resolutionFeedback.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(resolutionFeedback);ui.gap(body,12);renderResolutions();
             settingRows.add(new SettingRow(body,0,L10n.tr("画面质量"),new String[]{L10n.tr("低"),L10n.tr("中"),L10n.tr("高")},new int[]{0,1,2}));ui.gap(body,12);
             settingRows.add(new SettingRow(body,1,L10n.tr("画面采集帧率"),new String[]{"30 fps","60 fps","120 fps","144 fps"},new int[]{30,60,120,144}));ui.gap(body,12);
             settingRows.add(new SettingRow(body,2,L10n.tr("画面偏好"),RemoteVideoSettings.preferences(),new int[]{0,1,2}));renderVideoSettings();
+                break;
         }
-        ui.gap(menu,9);TextView disconnect=ui.action(L10n.tr("断开连接"),Color.WHITE,()->{closeMenu();closeKeyboard();actions.disconnect();});disconnect.setMinHeight(ui.dp(34));disconnect.setTextSize(14);disconnect.setBackground(ui.background(RED,8));menu.addView(disconnect,ui.size(-1,34));
-        addView(menu,new LayoutParams(panelWidth(getWidth()),panelHeight(getHeight())));orb.bringToFront();orb.setContentDescription(L10n.tr("收起远程控制菜单"));
-        updateOrbIdleTimer();
+        if(page==Page.PANEL){
+            ui.divider(menu);ui.gap(menu,8);
+            TextView disconnect=ui.action(L10n.tr("断开连接"),0xFFA8231E,()->{closeMenu();closeKeyboard();actions.disconnect();});
+            disconnect.setBackground(ui.background(0xFFFCE6E5,8));menu.addView(disconnect,ui.size(-1,46));
+        }
+        drawer.addView(menu,new LayoutParams(-1,-1));
     }
+
+    private void zoom(float factor){
+        if(gameVideo==null)return;
+        gameVideo.zoomLocally(factor);
+        backdropBounds.setEmpty();
+        refreshBackdrop();
+    }
+
+    private void group(LinearLayout body,Page page,String icon){
+        LinearLayout row=entry(body,icon,L10n.tr(page.title),null,()->showPage(page));
+        View arrow=ui.icon("back",SECONDARY);arrow.setScaleX(-1);row.addView(arrow,ui.size(16,16));
+    }
+
+    private LinearLayout entry(LinearLayout body,String icon,String title,String reason,Runnable click){
+        LinearLayout row=ui.row();row.setMinimumHeight(ui.dp(48));row.setPadding(ui.dp(10),ui.dp(7),ui.dp(10),ui.dp(7));
+        android.graphics.drawable.StateListDrawable background=new android.graphics.drawable.StateListDrawable();
+        background.addState(new int[]{android.R.attr.state_selected},ui.background(0xFFDFEBFC,9));
+        background.addState(new int[0],ui.background(0xCCFFFFFF,9));
+        row.setBackground(background);row.addView(ui.icon(icon,reason==null?INK:SECONDARY),ui.size(20,20));
+        LinearLayout text=ui.column();text.setPadding(ui.dp(10),0,ui.dp(4),0);
+        TextView label=ui.text(title,14,true);text.addView(label);
+        if(reason!=null){label.setTextColor(SECONDARY);ui.gap(text,3);TextView hint=ui.text(reason,12,false);hint.setTextColor(SECONDARY);text.addView(hint);}
+        row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
+        if(reason==null&&click!=null){row.setFocusable(true);row.setOnClickListener(v->click.run());}
+        LinearLayout.LayoutParams params=ui.size(-1,-2);params.bottomMargin=ui.dp(6);body.addView(row,params);
+        return row;
+    }
+
     private void renderPrivacy(){
-        if(menu!=null&&menuPage.equals("controls")&&(privacyButton!=null)!=privacy.desktopAvailable){
-            openMenu("controls");return;
+        if(menuPage==Page.SYSTEM&&(privacyButton!=null)!=privacy.desktopAvailable){
+            showPage(Page.SYSTEM);return;
         }
         long now=android.os.SystemClock.elapsedRealtime();privacy.tick(now);
         String warning = privacy.sessionWarning(now);
@@ -449,130 +620,122 @@ final class SessionControls extends FrameLayout {
         networkDetails[ENCRYPTION].setTextColor(network.report!=null&&network.report.srtp?GREEN:SECONDARY);
         encryptionLock.setVisibility(network.report!=null&&network.report.srtp?VISIBLE:GONE);encryptionOpen.setVisibility(network.report!=null&&!network.report.srtp?VISIBLE:GONE);
     }
-    private int controlColumns(){return getMeasuredHeight()<ui.dp(400)&&getMeasuredWidth()>=ui.dp(400)?4:3;}
-    private int panelWidth(int width){return Math.max(1,Math.min(width-ui.dp(16),controlColumns()==4?ui.dp(380):Math.max(ui.dp(280),Math.min(ui.dp(340),width-ui.dp(160)))));}
-    private int panelHeight(int height){
-        // First measure every row at its natural height, then cap only to the
-        // safe viewport. The weighted ScrollView takes any remaining space.
-        LinearLayout.LayoutParams scrollParams=(LinearLayout.LayoutParams)menuScroll.getLayoutParams();
-        scrollParams.height=LayoutParams.WRAP_CONTENT;scrollParams.weight=0;
-        menu.measure(MeasureSpec.makeMeasureSpec(panelWidth(getMeasuredWidth()),MeasureSpec.EXACTLY),
-                     MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
-        int contentHeight=menu.getMeasuredHeight();
-        scrollParams.height=0;scrollParams.weight=1;
-        menu.forceLayout();menuScroll.forceLayout();
-        return Math.min(contentHeight,Math.max(1,height-ui.dp(16)));
+    private static int panelWidth(int width,int height){
+        return Math.max(1,Math.round(width*(width>height?.55f:.78f)));
     }
-    private void positionMenu(){if(menu==null)return;float x=orbDockedLeft?orb.getRight()+ui.dp(12):orb.getLeft()-ui.dp(12)-menu.getWidth();menu.setX(bound(x,ui.dp(8),getWidth()-menu.getWidth()-ui.dp(8)));menu.setY(bound(orb.getY(),ui.dp(8),getHeight()-menu.getHeight()-ui.dp(8)));}
-    private void layoutOrb() {
-        int width = orb.getMeasuredWidth(), height = orb.getMeasuredHeight();
-        int maxX = Math.max(0, getWidth() - width);
-        int left = orbDragging ? Math.round(bound(orbDragX, 0, maxX)) : (orbDockedLeft ? 0 : maxX);
-        int top = Math.round(bound(orbY, ui.dp(8), getHeight() - height - ui.dp(8)));
-        orb.layout(left, top, left + width, top + height);
-    }
-    private void setOrbIdle(boolean idle) {
-        if (orbIdle == idle) return;
-        orbIdle = idle;
-        float halfWidth = orb.getWidth() / 2f;
-        orb.animate().translationX(idle ? (orbDockedLeft ? -halfWidth : halfWidth) : 0)
-                .alpha(idle ? 0.5f : 1f).setDuration(160)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-    }
-    private void updateOrbIdleTimer() {
-        removeCallbacks(hideIdleOrb);
-        if (isAttachedToWindow() && hasWindowFocus() && !pictureInPicture &&
-                menu == null && !orbPressed && !orbHovered) {
-            if (!orbIdle) postDelayed(hideIdleOrb, 3000);
-        } else {
-            setOrbIdle(false);
+
+    private void layoutRail() {
+        int availableHeight=keyboard.isOpen()?Math.max(0,keyboard.getTop()):getHeight();
+        int w=handle.getMeasuredWidth(),h=handle.getMeasuredHeight();
+        int center=Math.round(handleCenter*getHeight());
+        int top=Math.round(bound(center-h/2f,0,availableHeight-h));
+        int left=dockedLeft?0:getWidth()-w;
+        handle.layout(left,top,left+w,top+h);
+        if(railOpen){
+            int railWidth=railScroll.getMeasuredWidth(),railHeight=railScroll.getMeasuredHeight();
+            int railTop=Math.round(bound(top+(h-railHeight)/2f,0,availableHeight-railHeight));
+            int railLeft=dockedLeft?w+ui.dp(3):left-railWidth-ui.dp(3);
+            railScroll.layout(railLeft,railTop,railLeft+railWidth,railTop+railHeight);
         }
     }
-    private void finishOrbTouch() {
-        if (orbDragging) {
-            orbDockedLeft = orb.getLeft() + orb.getWidth() / 2f < getWidth() / 2f;
-            orbDragging = false;
-            layoutOrb();
-            positionPrivacyNotice();
-        }
-        orbPressed = false;
-        updateOrbIdleTimer();
+
+    private void refreshBackdrop(){
+        if(menuBlur==null||gameVideo==null||drawer.getWidth()==0)return;
+        Rect region=new Rect(drawer.getLeft(),drawer.getTop(),drawer.getRight(),drawer.getBottom());
+        if(backdropBounds.equals(region))return;
+        backdropBounds.set(region);
+        int request=++backdropRequest;
+        ImageView target=menuBlur;
+        // 每次打开或改变布局时取一帧，避免为面板持续复制视频。
+        gameVideo.copyControlBackdrop(region,(bitmap,position)->{
+            if(menuBlur!=target||backdropRequest!=request){
+                bitmap.recycle();return;
+            }
+            // 取样不含光标、键盘和面板本身，也不把黑边拉伸成视频。
+            LayoutParams layout=new LayoutParams(position.width(),position.height(),Gravity.TOP|Gravity.LEFT);
+            layout.leftMargin=position.left-region.left;layout.topMargin=position.top-region.top;
+            target.setLayoutParams(layout);target.setImageBitmap(bitmap);
+        });
     }
+
     boolean closeKeyboard(){return keyboard.close();}
     void resetKeyboardContext(){keyboard.resetContext();}
     void keyboardInsets(int height,boolean visible,int navigation){keyboard.updateInsets(height,visible,navigation);}
-    private void toggleKeyboard(){keyboard.bringToFront();keyboard.toggle();}
-    @android.annotation.SuppressLint("ClickableViewAccessibility") // Tap dispatches performClick; dragging is an additional action.
-    private void drag(View handle,View target,Runnable tap){
-        if (tap != null) handle.setOnClickListener(v -> tap.run());
-        handle.setOnTouchListener(new View.OnTouchListener() {
-            float startX, startY, originX, originY;
-            boolean moved;
-            int pointer = -1;
+    private void toggleKeyboard(){keyboard.bringToFront();keyboard.toggleComputer();}
 
-            @Override public boolean onTouch(View v, MotionEvent event) {
-                switch (event.getActionMasked()) {
+    private void dragHandle(){
+        drag(handle,8,(dx,dy)->{
+            if(getHeight()==0)return;
+            handleCenter=bound(handleCenter+dy/getHeight(),0,1);
+            layoutRail();positionPrivacyNotice();
+        },()->setRailOpen(!railOpen));
+    }
+
+    private interface Drag { void move(float dx,float dy); }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility") // 短按仍由 performClick 提供无障碍操作。
+    private void drag(View handle,int slopDp,Drag onMove,Runnable tap){
+        if(tap!=null)handle.setOnClickListener(v->tap.run());
+        handle.setOnTouchListener(new View.OnTouchListener(){
+            float x,y;
+            boolean moved;
+            int pointer=-1;
+            @Override public boolean onTouch(View v,MotionEvent event){
+                switch(event.getActionMasked()){
                     case MotionEvent.ACTION_DOWN:
-                        if (target == orb) {
-                            cancelMouseInput();
-                            orbPressed = true;
-                            updateOrbIdleTimer();
-                            originX = orb.getLeft(); originY = orb.getTop();
-                        }
-                        pointer = event.getPointerId(0);
-                        startX = event.getRawX(); startY = event.getRawY();
-                        moved = false;
-                        break;
+                        pointer=event.getPointerId(0);
+                        x=event.getRawX();y=event.getRawY();moved=false;break;
                     case MotionEvent.ACTION_MOVE:
-                        if (event.getPointerId(0) != pointer) break;
-                        float dx = event.getRawX() - startX, dy = event.getRawY() - startY;
-                        if (!moved && Math.hypot(dx, dy) <= ui.dp(4)) break;
-                        moved = true;
-                        if (target == orb) {
-                            orbDragging = true;
-                            orbDragX = originX + dx;
-                            orbY = bound(originY + dy, ui.dp(8), getHeight() - orb.getHeight() - ui.dp(8));
-                            if (menu != null) closeMenu();
-                            layoutOrb();
-                        } else {
-                            gameVideo.moveMouseBar(dx, dy);
-                            startX = event.getRawX(); startY = event.getRawY();
-                        }
-                        positionPrivacyNotice();
+                        if(event.getPointerId(0)!=pointer)break;
+                        float dx=event.getRawX()-x,dy=event.getRawY()-y;
+                        if(!moved&&Math.hypot(dx,dy)<=ui.dp(slopDp))break;
+                        moved=true;x=event.getRawX();y=event.getRawY();onMove.move(dx,dy);break;
+                    case MotionEvent.ACTION_POINTER_DOWN:
+                        // 多指不能误开侧栏，鼠标条仍按原规则跟随首指。
+                        if(tap!=null)pointer=-1;
                         break;
                     case MotionEvent.ACTION_POINTER_UP:
-                    case MotionEvent.ACTION_UP:
-                        if (event.getPointerId(event.getActionIndex()) == pointer) {
-                            if (!moved && tap != null) v.performClick();
-                            if (target == orb) finishOrbTouch();
-                            pointer = -1;
-                        }
+                        if(event.getPointerId(event.getActionIndex())==pointer)pointer=-1;
                         break;
                     case MotionEvent.ACTION_CANCEL:
-                        if (target == orb) finishOrbTouch();
-                        pointer = -1;
-                        break;
+                        pointer=-1;break;
+                    case MotionEvent.ACTION_UP:
+                        if(event.getPointerId(0)==pointer&&!moved&&tap!=null&&Math.hypot(event.getRawX()-x,event.getRawY()-y)<=ui.dp(slopDp))v.performClick();
+                        pointer=-1;break;
                 }
                 return true;
             }
         });
     }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        if(railOpen&&drawer==null&&event.getActionMasked()==MotionEvent.ACTION_DOWN){
+            int x=(int)event.getX(),y=(int)event.getY();
+            boolean inside=contains(handle,x,y),overRail=contains(railScroll,x,y);
+            for(View button:railButtons)inside|=overRail&&contains(button,x,y);
+            // 不接管从按钮外开始的事件，收起侧栏后仍让原手势完整传递。
+            if(!inside)setRailOpen(false);
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    private boolean contains(View view,int x,int y){
+        view.getDrawingRect(hitRect);offsetDescendantRectToMyCoords(view,hitRect);return hitRect.contains(x,y);
+    }
+
     void constrainPanels(){
         cancelMouseInput();
-        if(menu!=null&&menuPage.equals("controls")&&menuColumns!=controlColumns())openMenu("controls");
-        layoutOrb();
-        if(menu!=null||keyboard.isOpen())requestLayout();
-        positionMouse();
+        if(menuPage==Page.DISPLAY)refreshMenu(Page.DISPLAY);
+        requestLayout();positionMouse();
     }
     @Override protected void onMeasure(int widthSpec,int heightSpec){
         super.onMeasure(widthSpec,heightSpec);
         boolean resized=false;
-        if(menu!=null){
-            // Use this traversal's viewport, including rotation/inset changes, before drawing.
-            ViewGroup.LayoutParams p=menu.getLayoutParams();int width=panelWidth(getMeasuredWidth()),height=panelHeight(getMeasuredHeight());
-            // panelHeight performed an unconstrained measurement; always
-            // measure again with the final cap, even when it did not change.
-            p.width=width;p.height=height;resized=true;
+        if(drawer!=null){
+            LayoutParams p=(LayoutParams)drawer.getLayoutParams();
+            int width=panelWidth(getMeasuredWidth(),getMeasuredHeight());
+            int height=keyboard.isOpen()?Math.max(0,getMeasuredHeight()-keyboard.preferredHeight()-keyboard.bottomInset()):getMeasuredHeight();
+            if(p.width!=width||p.height!=height){p.width=width;p.height=height;resized=true;}
         }
         if(keyboard.isOpen()){
             LayoutParams p=(LayoutParams)keyboard.getLayoutParams();
@@ -580,23 +743,20 @@ final class SessionControls extends FrameLayout {
             if(p.height!=height||p.bottomMargin!=inset){p.height=height;p.bottomMargin=inset;resized=true;}
         }
         if(resized)super.onMeasure(widthSpec,heightSpec);
+        // 键盘压缩可用高度时保持四个槽位与原按钮大小，允许侧栏内部滚动。
+        int available=keyboard.isOpen()?Math.max(0,getMeasuredHeight()-keyboard.preferredHeight()-keyboard.bottomInset()):getMeasuredHeight();
+        handle.measure(MeasureSpec.makeMeasureSpec(ui.dp(20),MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(Math.min(ui.dp(96),available),MeasureSpec.EXACTLY));
+        if(railOpen)railScroll.measure(MeasureSpec.makeMeasureSpec(ui.dp(74),MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(available,MeasureSpec.AT_MOST));
     }
     @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
         super.onLayout(changed,left,top,right,bottom);
-        keyboardInsetChanged.accept(keyboard.isOpen() ? getHeight() - keyboard.getTop() : 0);
-        layoutOrb();
-        // New/rebuilt menus have real dimensions now; position them in the same frame.
-        positionMenu();
-        positionMouse();
-        positionPrivacyNotice();
+        keyboardInsetChanged.accept(keyboard.isOpen()?getHeight()-keyboard.getTop():0);
+        layoutRail();positionMouse();positionPrivacyNotice();
+        if(menuBlur!=null)post(this::refreshBackdrop);
     }
-    @Override public void onWindowFocusChanged(boolean focused) {
-        super.onWindowFocusChanged(focused);
-        if (!focused) { orbHovered = false; finishOrbTouch(); }
-        else updateOrbIdleTimer();
-    }
-    @Override protected void onAttachedToWindow(){super.onAttachedToWindow();if(android.os.Build.VERSION.SDK_INT<30)getViewTreeObserver().addOnGlobalLayoutListener(legacyKeyboardLayout);updateOrbIdleTimer();}
-    @Override protected void onDetachedFromWindow(){removeCallbacks(hideIdleOrb);getViewTreeObserver().removeOnGlobalLayoutListener(legacyKeyboardLayout);cancelMouseInput();super.onDetachedFromWindow();}
-    @Override protected void onSizeChanged(int width,int height,int oldWidth,int oldHeight){super.onSizeChanged(width,height,oldWidth,oldHeight);post(this::constrainPanels);}
+    @Override protected void onAttachedToWindow(){super.onAttachedToWindow();if(Build.VERSION.SDK_INT<30)getViewTreeObserver().addOnGlobalLayoutListener(legacyKeyboardLayout);}
+    @Override protected void onDetachedFromWindow(){getViewTreeObserver().removeOnGlobalLayoutListener(legacyKeyboardLayout);cancelMouseInput();super.onDetachedFromWindow();}
     private static float bound(float value,float min,float max){return Math.max(min,Math.min(value,Math.max(min,max)));}
 }
