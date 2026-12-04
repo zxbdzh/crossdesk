@@ -18,10 +18,11 @@ import static org.junit.Assert.*;
 public class SessionControlsTest {
     private static class Actions implements SessionControls.Actions {
         int disconnects, mouseChanges, mutes, rotations, taskViews, desktops, smallWindows;
+        int filePickers, clipboards, fileSaves;
         boolean desktop = true, pip = true;
         public void disconnect(){disconnects++;}
         public void display(){}
-        public void clipboard(){}
+        public void clipboard(){clipboards++;}
         int lastKey, chords;
         int[] lastModifiers;
         public void key(int code){}
@@ -39,8 +40,8 @@ public class SessionControlsTest {
         public boolean pictureInPictureAvailable(){return pip;}
         public void enterPictureInPicture(){smallWindows++;}
         public void retryVideoSettings(){}
-        public void sendFile(){}
-        public void saveFile(){}
+        public void sendFile(){filePickers++;}
+        public void saveFile(){fileSaves++;}
         public void secureAttention(){}
     }
 
@@ -99,13 +100,18 @@ public class SessionControlsTest {
     }
     private static void onMain(Runnable test){InstrumentationRegistry.getInstrumentation().runOnMainSync(test);}
 
-    @Test public void toolbarKeepsUuOrderAndPanelStaysAdjacentAfterRotation(){
+    @Test public void toolbarKeepsPrimaryToolsInReachAfterRotation(){
         onMain(()->{
-            SessionControls controls=controls(new Actions());
+            Actions actions=new Actions();actions.desktop=false;
+            SessionControls controls=controls(actions);
+            controls.setHostPlatform("linux");
             layout(controls,400,800);
             LinearLayout bar=(LinearLayout)field(controls,"bar");
-            String[] labels={"展示所有窗口","显示桌面","键盘","操作"};
+            String[] labels={"发送文件","剪贴板","键盘","操作"};
             for(int i=0;i<labels.length;i++)assertEquals(L10n.tr(labels[i]),bar.getChildAt(i).getContentDescription());
+            assertTrue(bar.getChildAt(0).performClick());
+            assertTrue(bar.getChildAt(1).performClick());
+            assertEquals(1,actions.filePickers);assertEquals(1,actions.clipboards);
             assertEquals(controls.getHeight(),bar.getBottom());
             button(controls,3).performClick();
             layout(controls,400,800);
@@ -121,6 +127,11 @@ public class SessionControlsTest {
             assertEquals(controls.getWidth(),bar.getRight());
             assertEquals(bar.getLeft(),drawer(controls).getRight());
             assertEquals(Math.round(controls.getWidth()*.38f),drawer(controls).getWidth());
+            assertTrue(bar.getChildAt(3).performClick());
+            assertNull(drawer(controls));
+            assertTrue(bar.getChildAt(2).performClick());
+            assertEquals(2,actions.filePickers);assertEquals(2,actions.clipboards);
+            button(controls,3).performClick();
             layout(controls,400,800);
             for(int i=0;i<labels.length;i++)assertEquals(L10n.tr(labels[i]),bar.getChildAt(i).getContentDescription());
             button(controls,3).performClick();
@@ -208,10 +219,15 @@ public class SessionControlsTest {
             Actions actions=new Actions();
             SessionControls controls=controls(actions);
             actions.desktop=false;
-            button(controls,0).performClick();button(controls,1).performClick();
-            assertEquals(0,actions.taskViews);assertEquals(0,actions.desktops);
+            controls.setHostPlatform("linux");
+            button(controls,3).performClick();
+            assertNull(text(drawer(controls),"展示所有窗口"));
+            assertNull(text(drawer(controls),"显示桌面"));
             actions.desktop=true;
-            button(controls,0).performClick();button(controls,1).performClick();
+            controls.setHostPlatform("windows");
+            quick(controls,"展示所有窗口").performClick();
+            assertNull(drawer(controls));
+            button(controls,3).performClick();quick(controls,"显示桌面").performClick();
             assertEquals(1,actions.taskViews);assertEquals(1,actions.desktops);
             actions.pip=false;
             button(controls,3).performClick();
@@ -479,7 +495,33 @@ public class SessionControlsTest {
             row(controls,"显示").performClick();row(controls,"画面设置").performClick();
             assertTrue(controls.back());assertTrue(row(controls,"显示器").isClickable());
             assertTrue(controls.back());assertNotNull(panelText(controls,"退出远控"));
-            row(controls,"更多").performClick();assertTrue(row(controls,"发送文件").isClickable());
+            row(controls,"更多").performClick();
+            assertTrue(row(controls,"网络状态").isClickable());
+            for(String key:new String[]{"发送文件","剪贴板","保存收到的文件"})assertNull(text(drawer(controls),key));
+        });
+    }
+
+    @Test public void fileStatusAndSaveStayOnThePanelHome(){
+        onMain(()->{
+            Actions actions=new Actions();
+            SessionControls controls=controls(actions);
+            button(controls,3).performClick();
+            TextView save=(TextView)field(controls,"saveFileButton");
+            assertEquals(View.GONE,save.getVisibility());
+            controls.fileStatus("sample.txt · 42%",false);
+            assertEquals("sample.txt · 42%",((TextView)field(controls,"transferLabel")).getText().toString());
+            assertEquals(View.GONE,save.getVisibility());
+            controls.fileStatus("sample.txt · 已完成",true);
+            var visible=new android.graphics.Rect();
+            for(int[] size:new int[][]{{680,320},{320,680}}){
+                layout(controls,size[0],size[1]);
+                assertTrue(save.getGlobalVisibleRect(visible));
+                assertEquals(save.getHeight(),visible.height());
+            }
+            save.performClick();
+            assertEquals(1,actions.fileSaves);
+            button(controls,3).performClick();button(controls,3).performClick();
+            assertEquals(View.VISIBLE,panelText(controls,"保存收到的文件").getVisibility());
         });
     }
 

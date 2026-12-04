@@ -24,7 +24,7 @@ final class SessionControls extends FrameLayout {
         default boolean landscapeAvailable() { return false; }
         default boolean landscapeLocked() { return false; }
         default void toggleLandscape() { }
-        // 底栏两个 Windows 桌面动作；非 Windows 被控端时按钮置灰。
+        // Windows 桌面动作按远端能力展示，不占用所有平台共用的工具栏。
         default boolean desktopShortcutsAvailable() { return false; }
         default void taskView() { }
         default void showDesktop() { }
@@ -52,7 +52,8 @@ final class SessionControls extends FrameLayout {
             PANEL_TEXT=0xFFF2F3F5, PANEL_TEXT2=0xFFB7BDC8, ACCENT=0xFF356BD0, PANEL_DANGER=0xFFFF938A;
     private static final int BAR_BG=0xF21D1F24, RAIL_BG=0xFF1D1F24;
     private static final int BALL_SIZE_DP=48, BALL_GAP_DP=8;
-    private static final String[] BAR_LABELS={"展示所有窗口","显示桌面","键盘","操作"};
+    private static final String[] BAR_LABELS={"发送文件","剪贴板","键盘","操作"};
+    private static final int KEYBOARD_BUTTON=2;
     private final View[] barButtons=new View[BAR_LABELS.length];
     private LinearLayout menu;
     private FrameLayout drawer;
@@ -143,8 +144,8 @@ final class SessionControls extends FrameLayout {
         addView(privacyNotice, noticeLayout);
         bar=createBar();
         bar.setBackgroundColor(BAR_BG);
-        String[] icons={"windows","display","keyboard","sliders"};
-        Runnable[] clicks={()->desktopAction(actions::taskView),()->desktopAction(actions::showDesktop),
+        String[] icons={"folder","clipboard","keyboard","sliders"};
+        Runnable[] clicks={()->openLocalTool(actions::sendFile),()->openLocalTool(actions::clipboard),
                 this::toggleKeyboard,()->{if(drawer==null)openMenu();else closeMenu();}};
         for(int i=0;i<BAR_LABELS.length;i++){
             String label=L10n.tr(BAR_LABELS[i]);
@@ -181,7 +182,15 @@ final class SessionControls extends FrameLayout {
         toolbar.setClickable(true);
         return toolbar;
     }
+    private void openLocalTool(Runnable action){
+        // 本地对话框接管输入前，先结束远端键盘和鼠标交互。
+        if(drawer!=null)closeMenu();
+        closeKeyboard();
+        cancelMouseInput();
+        action.run();
+    }
     private void desktopAction(Runnable action){
+        if(gameActive||!actions.desktopShortcutsAvailable())return;
         closeMenu();
         action.run();
     }
@@ -189,10 +198,10 @@ final class SessionControls extends FrameLayout {
     void setHostPlatform(String platform){
         keyboard.setPlatform(platform);
         boolean visible="windows".equals(platform);
-        updateBarAvailability();
         if(secureAttentionVisible==visible)return;
         secureAttentionVisible=visible;
         refreshMenu(Page.SYSTEM);
+        refreshMenu(Page.PANEL);
     }
     private NativeSession gameSession;
     private RemoteVideoView gameVideo;
@@ -333,9 +342,7 @@ final class SessionControls extends FrameLayout {
         if(saveFileButton!=null)saveFileButton.setVisibility(hasReceivedFile?VISIBLE:GONE);
     }
     private String barReason(int index){
-        if(index==3)return null;
-        if(gameActive)return L10n.tr("游戏模式中不可用");
-        return index<2&&!actions.desktopShortcutsAvailable()?L10n.tr("仅 Windows 被控端支持"):null;
+        return gameActive&&index==KEYBOARD_BUTTON?L10n.tr("游戏模式中不可用"):null;
     }
 
     private void updateBarAvailability(){
@@ -446,6 +453,14 @@ final class SessionControls extends FrameLayout {
                 panelStatus(body);
                 ui.gap(body,8);
                 panelQuickActions(body);
+                // 收到文件时优先给出保存入口，减少横屏面板里的滚动。
+                panelTransfer(body);
+                if(!gameActive&&actions.desktopShortcutsAvailable()){
+                    LinearLayout desktop=ui.row();
+                    body.addView(desktop,ui.size(-1,-2));
+                    quickButton(desktop,"windows","展示所有窗口",PANEL_TEXT,false,()->desktopAction(actions::taskView));
+                    quickButton(desktop,"display","显示桌面",PANEL_TEXT,false,()->desktopAction(actions::showDesktop));
+                }
                 ui.gap(body,10);
                 panelInput(body);
                 ui.gap(body,7);
@@ -469,11 +484,6 @@ final class SessionControls extends FrameLayout {
                 break;
             case MORE:
                 group(body,Page.NETWORK,"chart");
-                entry(body,"folder",L10n.tr("发送文件"),null,actions::sendFile);
-                transferLabel=ui.text("",12,false);transferLabel.setTextColor(PANEL_TEXT2);
-                transferLabel.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(transferLabel);
-                saveFileButton=ui.action(L10n.tr("保存收到的文件"),0xFF9CC1FF,actions::saveFile);body.addView(saveFileButton);renderFileStatus();
-                entry(body,"clipboard",L10n.tr("剪贴板"),null,actions::clipboard);
                 break;
             case SAFETY:
                 LinearLayout privacyRow=entry(body,"eye",L10n.tr("隐私屏"),privacy.desktopAvailable?null:L10n.tr("设备不支持"),actions::togglePrivacy);
@@ -571,6 +581,16 @@ final class SessionControls extends FrameLayout {
         first.addView(collapse,ui.size(-2,48));
         body.addView(first,ui.size(-1,-2));
         renderPanelStatus();
+    }
+
+    private void panelTransfer(LinearLayout body){
+        transferLabel=panelText("",12,false,PANEL_TEXT2);
+        transferLabel.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        body.addView(transferLabel,ui.size(-1,-2));
+        saveFileButton=ui.action(L10n.tr("保存收到的文件"),0xFF9CC1FF,actions::saveFile);
+        saveFileButton.setMinHeight(ui.dp(48));
+        body.addView(saveFileButton,ui.size(-1,-2));
+        renderFileStatus();
     }
 
     private void panelQuickActions(LinearLayout body){
