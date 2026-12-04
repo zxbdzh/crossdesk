@@ -17,11 +17,12 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public class SessionControlsTest {
     private static class Actions implements SessionControls.Actions {
-        int disconnects,mouseChanges,keys;
+        int disconnects,mouseChanges,keys,mutes,landscapes;
         public void disconnect(){disconnects++;} public void display(){} public void clipboard(){}
         public void key(int code){keys++;} public void chord(int code,int[] modifiers){}
-        public void shortcut(int code){} public void text(String value){} public void mute(){}
+        public void shortcut(int code){} public void text(String value){} public void mute(){mutes++;}
         public void mouse(){mouseChanges++;} public void videoSettings(int field,int value){}
+        public boolean landscapeAvailable(){return true;} public void toggleLandscape(){landscapes++;}
         public void retryVideoSettings(){} public void sendFile(){} public void saveFile(){}
         public void secureAttention(){}
     }
@@ -136,6 +137,54 @@ public class SessionControlsTest {
                 View[] buttons=(View[])field(controls,"railButtons");assertEquals(L10n.tr("键盘"),buttons[0].getContentDescription());
                 buttons[3].performClick();layout(controls,800,400);assertEquals(440,((View)field(controls,"drawer")).getWidth());controls.back();
             }finally{if(existed)prefs.edit().putBoolean(SessionControls.RAIL_LEFT,saved).commit();else prefs.edit().remove(SessionControls.RAIL_LEFT).commit();}
+        });
+    }
+    @Test public void railStaysVisibleBeforeHandleIsOpened(){
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
+            SessionControls controls=controls(new Actions());layout(controls,400,800);
+            assertEquals(View.VISIBLE,((View)field(controls,"railScroll")).getVisibility());
+            assertFalse((Boolean)field(controls,"railOpen"));
+            // 紧凑态不展开也能直接进入操作面板。
+            ((View[])field(controls,"railButtons"))[3].performClick();layout(controls,400,800);
+            assertEquals("PANEL",field(controls,"menuPage").toString());
+        });
+    }
+    @Test public void panelQuickActionsReachHostActions(){
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
+            Actions actions=new Actions();SessionControls controls=controls(actions);layout(controls,400,800);
+            ((View[])field(controls,"railButtons"))[3].performClick();layout(controls,400,800);
+            // 快捷行标签是 caption 的唯一文本，父级 column 承载点击。
+            ((View)text((View)field(controls,"menu"),"横屏").getParent()).performClick();
+            assertEquals(1,actions.landscapes);
+            ((View)text((View)field(controls,"menu"),"声音").getParent()).performClick();
+            assertEquals(1,actions.mutes);
+            ((View)text((View)field(controls,"menu"),"收起鼠标").getParent()).performClick();
+            assertFalse((Boolean)field(controls,"mouseVisible"));
+            ((View)text((View)field(controls,"menu"),"显示器").getParent()).performClick();
+            assertEquals("DISPLAY",field(controls,"menuPage").toString());
+        });
+    }
+    @Test public void statusBarShowsStatisticsAndOpensNetworkPage(){
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
+            SessionControls controls=controls(new Actions());layout(controls,400,800);
+            View bar=(View)field(controls,"statusBar");assertEquals(View.GONE,bar.getVisibility());
+            controls.videoSize(1920,1080);assertEquals(View.VISIBLE,bar.getVisibility());
+            controls.statistics(new RemoteNetworkStatistics.Snapshot(null,60,1920,1080,12,20,"",""));
+            String shown=((TextView)field(controls,"statusText")).getText().toString();
+            assertTrue(shown.contains("1920 × 1080"));assertTrue(shown.contains("60 FPS"));assertTrue(shown.contains("12 ms"));
+            bar.performClick();assertEquals("NETWORK",field(controls,"menuPage").toString());
+        });
+    }
+    @Test public void statusBarReflectsPrivacyScreen(){
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
+            SessionControls controls=controls(new Actions());layout(controls,400,800);controls.videoSize(1920,1080);
+            RemotePrivacyScreen privacy=new RemotePrivacyScreen();
+            privacy.state=3;privacy.overlay=true;privacy.received=true;privacy.supported=true;
+            privacy.receivedAt=android.os.SystemClock.elapsedRealtime();
+            controls.privacyScreen(privacy);
+            View icon=(View)field(controls,"statusPrivacyIcon");assertEquals(View.VISIBLE,icon.getVisibility());
+            privacy.state=1;privacy.overlay=false;privacy.receivedAt=android.os.SystemClock.elapsedRealtime();
+            controls.privacyScreen(privacy);assertEquals(View.GONE,icon.getVisibility());
         });
     }
 }

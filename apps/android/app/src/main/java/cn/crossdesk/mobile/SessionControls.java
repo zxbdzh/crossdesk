@@ -48,6 +48,11 @@ final class SessionControls extends FrameLayout {
     private final LinearLayout rail, waiting;
     private final ScrollView railScroll;
     private final View[] railButtons = new View[4];
+    private final TextView[] railCaptions = new TextView[4];
+    // 画面顶部的常驻状态条：分辨率、帧率、画面延时，点击进入网络状态页。
+    private final LinearLayout statusBar;
+    private final TextView statusText;
+    private final MobileUi.Icon statusPrivacyIcon;
     private final Rect hitRect = new Rect();
     private LinearLayout menu;
     private FrameLayout drawer;
@@ -130,6 +135,25 @@ final class SessionControls extends FrameLayout {
         noticeLayout.setMargins(ui.dp(12), 0, ui.dp(12), 0);
         privacyNotice.setVisibility(GONE);
         addView(privacyNotice, noticeLayout);
+        // 常驻状态条独立于面板：连接出画面后一直可见，数据沿用每秒一次的网络统计。
+        statusBar=ui.row();
+        statusBar.setBackground(ui.background(0xB0202024,12));
+        statusBar.setPadding(ui.dp(10),ui.dp(5),ui.dp(12),ui.dp(5));
+        statusPrivacyIcon=ui.icon("eye_off",0xFFFFC56D);
+        statusPrivacyIcon.setVisibility(GONE);
+        statusBar.addView(statusPrivacyIcon,ui.size(15,15));
+        statusText=ui.text("",12,false);
+        statusText.setTextColor(Color.WHITE);
+        statusText.setFontFeatureSettings("tnum");
+        LinearLayout.LayoutParams statusTextParams=new LinearLayout.LayoutParams(-2,-2);
+        statusTextParams.leftMargin=ui.dp(6);
+        statusBar.addView(statusText,statusTextParams);
+        statusBar.setClickable(true);statusBar.setFocusable(true);
+        statusBar.setOnClickListener(v->openMenu(Page.NETWORK));
+        statusBar.setVisibility(GONE);
+        LayoutParams statusParams=new LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        statusParams.topMargin=ui.dp(8);
+        addView(statusBar,statusParams);
         rail=ui.column();
         railScroll=new ScrollView(context);railScroll.setVisibility(GONE);
         railScroll.setVerticalScrollBarEnabled(false);railScroll.setOverScrollMode(OVER_SCROLL_NEVER);
@@ -149,7 +173,7 @@ final class SessionControls extends FrameLayout {
             TextView caption=ui.text(L10n.tr(labels[i]),11,true);caption.setGravity(Gravity.CENTER);
             caption.setMaxLines(2);
             caption.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-            button.addView(caption,ui.size(-1,22));
+            button.addView(caption,ui.size(-1,22));railCaptions[i]=caption;
             int index=i;button.setOnClickListener(v->{
                 String reason=index<2?railReason(index):null;
                 if(reason!=null)Toast.makeText(getContext(),reason,Toast.LENGTH_SHORT).show();
@@ -197,6 +221,7 @@ final class SessionControls extends FrameLayout {
     private void toggleLandscape() {
         actions.toggleLandscape();
         refreshMenu(Page.DISPLAY);
+        refreshMenu(Page.PANEL);
     }
     void refreshTouchCapability() {
         if (gameVideo == null) return;
@@ -232,7 +257,7 @@ final class SessionControls extends FrameLayout {
         if(value){cancelMouseInput();setRailOpen(false);closeMenu();closeKeyboard();}
         setVisibility(value?GONE:VISIBLE);positionMouse();
     }
-    private void toggleMouse(){cancelMouseInput();mouseVisible=!mouseVisible;positionMouse();refreshMenu(Page.MOUSE);}
+    private void toggleMouse(){cancelMouseInput();mouseVisible=!mouseVisible;positionMouse();refreshMenu(Page.MOUSE);refreshMenu(Page.PANEL);}
     private void positionMouse(){
         if(mouseBar==null)return;
         boolean visible=!gameActive&&(gameVideo==null||!gameVideo.nativeTouchEnabled())&&!pictureInPicture&&mouseVisible&&waiting.getVisibility()==GONE;
@@ -249,17 +274,30 @@ final class SessionControls extends FrameLayout {
         gameVideo.positionMouseBar(mouseBar, getWidth() - ui.dp(VirtualMouseBar.WIDTH_DP + 8), maxY);
         mouseBar.setVisibility(VISIBLE);
     }
-    void setMuted(boolean value){muted=value;refreshMenu(Page.TRANSFER);}
-    void videoSize(int width,int height){waiting.setVisibility(GONE);if(gameActive)gamePad.setVisibility(VISIBLE);positionMouse();}
+    void setMuted(boolean value){muted=value;refreshMenu(Page.TRANSFER);refreshMenu(Page.PANEL);}
+    void videoSize(int width,int height){waiting.setVisibility(GONE);if(gameActive)gamePad.setVisibility(VISIBLE);positionMouse();
+        // 有画面后才显示状态条，避免等待页上出现「— · 0 FPS」。
+        statusBar.setVisibility(VISIBLE);renderStatusBar();}
     void resetVideoStatistics(){statistics(new RemoteNetworkStatistics.Snapshot(network.report,0,0,0,Double.NaN,network.rtt,network.remoteEncoder,network.localDecoder));}
-    void statistics(RemoteNetworkStatistics.Snapshot value){network=value;renderNetwork();}
+    void statistics(RemoteNetworkStatistics.Snapshot value){network=value;renderNetwork();renderStatusBar();}
     void videoSettings(RemoteVideoSettings value){
         settings=value;
         if(gameVideo!=null)gameVideo.setStreamFrameRate(value.applied.frameRate);
         renderVideoSettings();
     }
     void displayResolutions(RemoteDisplayResolutions value,int display){resolutions=value;resolutionDisplay=display;renderResolutions();}
-    void privacyScreen(RemotePrivacyScreen value){privacy=value;renderPrivacy();}
+    void privacyScreen(RemotePrivacyScreen value){privacy=value;renderPrivacy();renderStatusBar();}
+
+    /** 状态条只读现有统计快照，不新增宿主回调；每秒最多刷新一次文本。 */
+    private void renderStatusBar() {
+        if (statusBar == null) return;
+        String text = network.resolution() + " · " + network.fps + " FPS · " + RemoteNetworkStatistics.latency(network.latency);
+        if (!android.text.TextUtils.equals(statusText.getText(), text)) statusText.setText(text);
+        boolean privacyOn = privacy.enabled(android.os.SystemClock.elapsedRealtime());
+        statusPrivacyIcon.setVisibility(privacyOn ? VISIBLE : GONE);
+        // 读屏描述复用现有「网络状态」文案，不新增翻译键。
+        statusBar.setContentDescription(L10n.tr("网络状态") + "：" + text);
+    }
     void videoBottomChanged(int bottom) {
         if (bottom == videoBottom) return;
         videoBottom = bottom;
@@ -273,6 +311,9 @@ final class SessionControls extends FrameLayout {
         int lowestTop = limit - privacyNotice.getHeight() - gap;
         // Use the letterbox below the video when available, or overlay its lower edge.
         float y = videoBottom > 0 ? Math.min(videoBottom + gap, lowestTop) : lowestTop;
+        // 状态条占据顶部，提示条整体下移到它下方，避免互相遮挡。
+        if (statusBar.getVisibility() == VISIBLE)
+            y = Math.max(y, statusBar.getY() + statusBar.getHeight() + gap);
         y = aboveOverlappingControl(y, mouseBar, gap);
         y = aboveOverlappingControl(y, handle, gap);
         y = aboveOverlappingControl(y, railScroll, gap);
@@ -294,11 +335,19 @@ final class SessionControls extends FrameLayout {
     }
     private void setRailOpen(boolean open) {
         railOpen=open;
-        railScroll.setVisibility(open?VISIBLE:GONE);
+        // 工具条常驻：紧凑态只保留图标，展开态追加文字；不再整条隐藏。
+        for(int i=0;i<railButtons.length;i++){
+            View button=railButtons[i];TextView caption=railCaptions[i];
+            if(button==null||caption==null)continue;
+            caption.setVisibility(open?VISIBLE:GONE);
+            ViewGroup.LayoutParams params=button.getLayoutParams();
+            if(params!=null){params.height=ui.dp(open?49:40);button.setLayoutParams(params);}
+        }
+        railScroll.setVisibility(VISIBLE);
         handle.setContentDescription(L10n.tr(open?"收起远程控制菜单":"展开远程控制菜单"));
         handleIcon.setScaleX(open!=dockedLeft?-1:1);
-        if(open)updateRailAvailability();
-        if(getWidth()>0)layoutRail();
+        updateRailAvailability();
+        requestLayout();
     }
 
     private String railReason(int index) {
@@ -386,8 +435,15 @@ final class SessionControls extends FrameLayout {
         LinearLayout body=ui.column();scroll.addView(body);body.setPadding(0,0,ui.dp(3),ui.dp(8));
         switch(page){
             case PANEL:
-                group(body,Page.INPUT,"gamepad");group(body,Page.DISPLAY,"display");
-                group(body,Page.TRANSFER,"audio");group(body,Page.SYSTEM,"settings");
+                panelQuickActions(body);
+                ui.gap(body,10);ui.divider(body);ui.gap(body,8);
+                TextView disconnect=ui.action(L10n.tr("断开连接"),0xFFA8231E,()->{closeMenu();closeKeyboard();actions.disconnect();});
+                disconnect.setBackground(ui.background(0xFFFCE6E5,8));body.addView(disconnect,ui.size(-1,46));
+                ui.gap(body,10);
+                group(body,Page.DISPLAY,"display");
+                group(body,Page.INPUT,"gamepad");
+                group(body,Page.TRANSFER,"audio");
+                group(body,Page.SYSTEM,"settings");
                 break;
             case MOUSE:
                 entry(body,"mouse",L10n.tr(mouseVisible?"收起鼠标":"虚拟鼠标"),railReason(1),this::toggleMouse);
@@ -449,11 +505,6 @@ final class SessionControls extends FrameLayout {
             settingRows.add(new SettingRow(body,2,L10n.tr("画面偏好"),RemoteVideoSettings.preferences(),new int[]{0,1,2}));renderVideoSettings();
                 break;
         }
-        if(page==Page.PANEL){
-            ui.divider(menu);ui.gap(menu,8);
-            TextView disconnect=ui.action(L10n.tr("断开连接"),0xFFA8231E,()->{closeMenu();closeKeyboard();actions.disconnect();});
-            disconnect.setBackground(ui.background(0xFFFCE6E5,8));menu.addView(disconnect,ui.size(-1,46));
-        }
         drawer.addView(menu,new LayoutParams(-1,-1));
     }
 
@@ -462,6 +513,37 @@ final class SessionControls extends FrameLayout {
         gameVideo.zoomLocally(factor);
         backdropBounds.setEmpty();
         refreshBackdrop();
+    }
+
+    /** 面板首屏四个高频动作，顺序与下方四组目录一致。 */
+    private void panelQuickActions(LinearLayout body) {
+        LinearLayout row=ui.row();
+        body.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        boolean landscape=actions.landscapeAvailable();
+        row.addView(quickButton("rotate",L10n.tr(actions.landscapeLocked()?"竖屏":"横屏"),landscape,
+                this::toggleLandscape),new LinearLayout.LayoutParams(0,ui.dp(70),1));
+        row.addView(quickButton("audio",L10n.tr(muted?"静音":"声音"),true,
+                actions::mute),new LinearLayout.LayoutParams(0,ui.dp(70),1));
+        row.addView(quickButton("mouse",L10n.tr(mouseVisible?"收起鼠标":"虚拟鼠标"),true,
+                this::toggleMouse),new LinearLayout.LayoutParams(0,ui.dp(70),1));
+        row.addView(quickButton("display",L10n.tr("显示器"),true,
+                ()->showPage(Page.DISPLAY)),new LinearLayout.LayoutParams(0,ui.dp(70),1));
+    }
+
+    private View quickButton(String icon,String label,boolean enabled,Runnable click){
+        LinearLayout column=ui.column();column.setGravity(Gravity.CENTER);
+        FrameLayout circle=new FrameLayout(getContext());
+        circle.setBackground(ui.background(0xCCFFFFFF,14));
+        circle.addView(ui.icon(icon,enabled?INK:SECONDARY),new FrameLayout.LayoutParams(ui.dp(22),ui.dp(22),Gravity.CENTER));
+        column.addView(circle,ui.size(48,48));
+        ui.gap(column,4);
+        TextView caption=ui.text(label,10,false);caption.setGravity(Gravity.CENTER);caption.setMaxLines(1);
+        caption.setTextColor(enabled?INK:SECONDARY);
+        column.addView(caption,ui.size(-1,-2));
+        column.setContentDescription(label);
+        column.setClickable(true);column.setFocusable(true);column.setAlpha(enabled?1f:.5f);
+        if(enabled)column.setOnClickListener(v->click.run());
+        return column;
     }
 
     private void group(LinearLayout body,Page page,String icon){
@@ -631,12 +713,10 @@ final class SessionControls extends FrameLayout {
         int top=Math.round(bound(center-h/2f,0,availableHeight-h));
         int left=dockedLeft?0:getWidth()-w;
         handle.layout(left,top,left+w,top+h);
-        if(railOpen){
-            int railWidth=railScroll.getMeasuredWidth(),railHeight=railScroll.getMeasuredHeight();
-            int railTop=Math.round(bound(top+(h-railHeight)/2f,0,availableHeight-railHeight));
-            int railLeft=dockedLeft?w+ui.dp(3):left-railWidth-ui.dp(3);
-            railScroll.layout(railLeft,railTop,railLeft+railWidth,railTop+railHeight);
-        }
+        int railWidth=railScroll.getMeasuredWidth(),railHeight=railScroll.getMeasuredHeight();
+        int railTop=Math.round(bound(top+(h-railHeight)/2f,0,availableHeight-railHeight));
+        int railLeft=dockedLeft?w+ui.dp(3):left-railWidth-ui.dp(3);
+        railScroll.layout(railLeft,railTop,railLeft+railWidth,railTop+railHeight);
     }
 
     private void refreshBackdrop(){
@@ -747,7 +827,7 @@ final class SessionControls extends FrameLayout {
         int available=keyboard.isOpen()?Math.max(0,getMeasuredHeight()-keyboard.preferredHeight()-keyboard.bottomInset()):getMeasuredHeight();
         handle.measure(MeasureSpec.makeMeasureSpec(ui.dp(20),MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(Math.min(ui.dp(96),available),MeasureSpec.EXACTLY));
-        if(railOpen)railScroll.measure(MeasureSpec.makeMeasureSpec(ui.dp(74),MeasureSpec.EXACTLY),
+        railScroll.measure(MeasureSpec.makeMeasureSpec(ui.dp(74),MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(available,MeasureSpec.AT_MOST));
     }
     @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
