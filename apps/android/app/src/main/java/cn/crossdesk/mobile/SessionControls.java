@@ -572,9 +572,7 @@ final class SessionControls extends FrameLayout {
             case DISPLAY:
                 entry(body,"display",L10n.tr("显示器"),null,actions::display);
                 group(body,Page.VIDEO,"sliders");group(body,Page.ZOOM,"display");
-                entry(body,"rotate",L10n.tr(actions.landscapeLocked()?"竖屏":"横屏"),
-                        actions.landscapeAvailable()?null:L10n.tr("仅手机全屏时可用"),this::toggleLandscape)
-                        .setSelected(actions.landscapeLocked());
+                // 旋转只在操作首页保留一个入口，避免同一动作在两层重复出现。
                 break;
             case MORE:
                 group(body,Page.NETWORK,"chart");
@@ -701,7 +699,6 @@ final class SessionControls extends FrameLayout {
         quickButton(row,"exit","退出远控",PANEL_DANGER,false,()->{closeMenu();actions.disconnect();});
         quickButton(row,"rotate","旋转屏幕",PANEL_TEXT,false,actions.landscapeAvailable()?this::toggleLandscape:null);
         quickButton(row,"audio","声音",PANEL_TEXT,!muted,actions::mute);
-        quickButton(row,"eye","仅观看",PANEL_TEXT,false,null);
         quickButton(row,"pip","小窗模式",PANEL_TEXT,false,actions.pictureInPictureAvailable()?()->{
             closeMenu();actions.enterPictureInPicture();
         }:null);

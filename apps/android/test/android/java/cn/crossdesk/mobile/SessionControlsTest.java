@@ -244,7 +244,6 @@ public class SessionControlsTest {
             assertEquals(1,actions.taskViews);assertEquals(1,actions.desktops);
             actions.pip=false;
             button(controls,3).performClick();
-            assertFalse(quick(controls,"仅观看").isEnabled());
             assertFalse(quick(controls,"小窗模式").isEnabled());
             quick(controls,"旋转屏幕").performClick();quick(controls,"声音").performClick();
             assertEquals(1,actions.rotations);assertEquals(1,actions.mutes);
