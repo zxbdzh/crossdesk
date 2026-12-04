@@ -33,7 +33,7 @@ final class SessionControls extends FrameLayout {
         default void enterPictureInPicture() { }
     }
     private enum Page {
-        PANEL("操作"), DISPLAY("显示"), SAFETY("安全"), PERIPHERALS("外设"), MORE("更多"),
+        PANEL("操作"), DISPLAY("显示"), SAFETY("安全"), MORE("更多"),
         SYSTEM("系统快捷操作"), VIDEO("画面设置"), NETWORK("网络状态"), ZOOM("本机缩放");
         final String title;
         Page(String title) { this.title = title; }
@@ -466,14 +466,9 @@ final class SessionControls extends FrameLayout {
                 ui.gap(body,7);
                 group(body,Page.DISPLAY,"display");
                 group(body,Page.SAFETY,"lock");
-                group(body,Page.PERIPHERALS,"gamepad");
                 group(body,Page.MORE,"grid");
                 ui.gap(body,7);
                 group(body,Page.SYSTEM,"settings");
-                break;
-            case PERIPHERALS:
-                entry(body,"gamepad",L10n.tr(gameActive?"退出游戏模式":"游戏模式"),
-                        gameSession==null?L10n.tr("设备不支持"):null,this::toggleGame);
                 break;
             case DISPLAY:
                 entry(body,"display",L10n.tr("显示器"),null,actions::display);
@@ -629,7 +624,8 @@ final class SessionControls extends FrameLayout {
     }
 
     private void panelInput(LinearLayout body){
-        toggleRow(body,"key","启用按键映射",false,L10n.tr("后续支持"),null,false);
+        entry(body,"gamepad",L10n.tr(gameActive?"退出游戏模式":"游戏模式"),
+                gameSession==null?L10n.tr("设备不支持"):null,this::toggleGame);
         // 操作方式放在同一张卡内，能力限制仍由各开关独立判断。
         LinearLayout input=ui.column();
         input.setBackground(ui.background(CARD,8));
@@ -643,18 +639,16 @@ final class SessionControls extends FrameLayout {
         input.addView(mode,ui.size(-1,-2));
         String gameReason=gameActive?L10n.tr("游戏模式中不可用"):null;
         String touchReason=gameReason!=null?gameReason:gameSession==null||!gameSession.supportsNativeTouch()?L10n.tr("设备不支持"):null;
-        toggleRow(input,"display","平板触控模式",nativeTouch,touchReason,this::toggleNativeTouch,true);
+        toggleRow(input,"display","平板触控模式",nativeTouch,touchReason,this::toggleNativeTouch);
         String mouseReason=gameReason!=null?gameReason:nativeTouch?L10n.tr("原生触控开启时不可用"):null;
-        toggleRow(input,"mouse",relative?"显示鼠标按键":"虚拟鼠标",mouseBarEnabled(),mouseReason,this::toggleMouse,true);
+        toggleRow(input,"mouse",relative?"显示鼠标按键":"虚拟鼠标",mouseBarEnabled(),mouseReason,this::toggleMouse);
     }
 
-    private void toggleRow(LinearLayout body,String icon,String key,boolean checked,String reason,Runnable click,boolean grouped){
+    private void toggleRow(LinearLayout body,String icon,String key,boolean checked,String reason,Runnable click){
         String label=L10n.tr(key);
         LinearLayout row=entry(body,icon,label,reason,null);
-        if(grouped){
-            row.setBackground(null);
-            ((LinearLayout.LayoutParams)row.getLayoutParams()).bottomMargin=0;
-        }
+        row.setBackground(null);
+        ((LinearLayout.LayoutParams)row.getLayoutParams()).bottomMargin=0;
         row.setMinimumHeight(ui.dp(48));
         Switch toggle=new Switch(getContext());
         toggle.setContentDescription(label+(reason==null?"":" — "+reason));

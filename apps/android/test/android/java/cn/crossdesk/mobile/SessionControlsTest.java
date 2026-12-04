@@ -495,8 +495,10 @@ public class SessionControlsTest {
         onMain(()->{
             Actions actions=new Actions();SessionControls controls=controls(actions);
             button(controls,3).performClick();
-            for(String key:new String[]{"显示","安全","外设","更多","系统快捷操作"})assertTrue(row(controls,key).isClickable());
-            assertFalse(row(controls,"启用按键映射").isClickable());
+            for(String key:new String[]{"显示","安全","更多","系统快捷操作"})assertTrue(row(controls,key).isClickable());
+            assertNull(text(drawer(controls),"启用按键映射"));
+            assertNull(text(drawer(controls),"外设"));
+            assertFalse(row(controls,"游戏模式").isClickable());
             panelText(controls,"屏幕触控").performClick();
             assertEquals(1,actions.mouseChanges);
             controls.setRelative(false);
