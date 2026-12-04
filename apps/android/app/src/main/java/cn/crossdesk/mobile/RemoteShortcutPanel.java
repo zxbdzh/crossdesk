@@ -22,10 +22,11 @@ final class RemoteShortcutPanel {
     private final Consumer<RemoteShortcuts.Item> send;
     private final Runnable changed;
     private String platform="unknown";
-    private int category,page;
+    private static final int KEYBED=0xFF111114, KEY_SURFACE=0xFF28282F,
+            KEY_INK=0xFFE4E4E5, KEY_ACCENT=0xFF629BFF;
     private Dialog manager;
     RemoteShortcutPanel(Context context,MobileUi ui,Consumer<RemoteShortcuts.Item> send,Runnable changed){this.context=context;this.ui=ui;this.send=send;this.changed=changed;store=new RemoteShortcuts(context);}
-    void platform(String value){String next=RemoteShortcuts.platform(value);if(!platform.equals(next)){platform=next;page=0;close();}}
+    void platform(String value){String next=RemoteShortcuts.platform(value);if(!platform.equals(next)){platform=next;close();}}
     private void hideEditor(){if(manager!=null&&manager.getWindow()!=null)context.getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(manager.getWindow().getDecorView().getWindowToken(),0);}
     void close(){if(manager!=null){hideEditor();manager.dismiss();manager=null;}}
     private boolean dark(){return (context.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
@@ -34,33 +35,57 @@ final class RemoteShortcutPanel {
     private TextView text(String value,int size){TextView text=ui.text(value,size,false);text.setTextColor(ink());return text;}
     private TextView button(String value,Runnable action){TextView button=ui.action(value,ink(),action);button.setTextSize(13);button.setMinHeight(ui.dp(44));button.setPadding(ui.dp(8),0,ui.dp(8),0);return button;}
     private void refresh(){changed.run();}
-    View create(){
-        LinearLayout root=ui.column();root.setPadding(ui.dp(6),0,ui.dp(6),0);
-        String[] groups={"common","keys","system","mine"},labels={L10n.tr("常用"),L10n.tr("按键"),L10n.tr("系统"),L10n.tr("我的")};
-        root.addView(new SegmentedControl(ui,labels,category,true,index->{category=index;page=0;refresh();}),new LinearLayout.LayoutParams(-1,ui.dp(36)));
-        if(category==2&&platform.equals("linux")){
-            Spinner desktop=spinner(new String[]{L10n.tr("选择桌面方案"),"GNOME","KDE Plasma"},store.desktop().equals("gnome")?1:store.desktop().equals("kde")?2:0,index->{String next=index==1?"gnome":index==2?"kde":"";if(!store.desktop().equals(next)){store.desktop(next);page=0;refresh();}});
-            root.addView(desktop,new LinearLayout.LayoutParams(-1,ui.dp(40)));
+    View create(boolean landscape){
+        // 与 UU 实拍一致：横屏六列、竖屏三列，原生纵滚负责取消滑动时的子键点击。
+        ScrollView scroll=new ScrollView(context);scroll.setBackgroundColor(KEYBED);
+        scroll.setClipToPadding(false);
+        GridLayout grid=new GridLayout(context);grid.setColumnCount(landscape?6:3);
+        scroll.addView(grid,new FrameLayout.LayoutParams(-1,-2));
+        LinearLayout edit=ui.column();edit.setGravity(Gravity.CENTER);
+        edit.addView(ui.icon("edit",KEY_ACCENT),ui.size(18,18));
+        TextView label=ui.text(L10n.tr("编辑"),16,true);label.setTextColor(KEY_ACCENT);
+        LinearLayout.LayoutParams caption=new LinearLayout.LayoutParams(-2,-2);caption.topMargin=ui.dp(5);edit.addView(label,caption);
+        edit.setContentDescription(L10n.tr("管理与自定义"));edit.setEnabled(!platform.equals("unknown"));
+        shortcutButton(edit,KEYBED,this::manage);addTile(grid,edit,0);
+
+        List<RemoteShortcuts.Item> all=store.items(platform),items=new ArrayList<>();
+        // 首屏优先排组合键，单键与符号继续可达，不再挤占首屏或拆成九页。
+        for(String id:new String[]{"copy","paste","switch","all","undo","cut","save","desktop"})
+            for(RemoteShortcuts.Item item:all)if(item.id.equals(id))items.add(item);
+        for(RemoteShortcuts.Item item:all)if(!item.group.equals("keys")&&!items.contains(item))items.add(item);
+        for(RemoteShortcuts.Item item:all)if(item.group.equals("keys"))items.add(item);
+        int index=1;
+        for(RemoteShortcuts.Item item:items){
+            LinearLayout tile=ui.column();tile.setGravity(Gravity.CENTER);tile.setPadding(ui.dp(3),ui.dp(3),ui.dp(3),ui.dp(3));
+            String chord=item.chord().replace(" + ","+");
+            TextView keys=keyText(chord);keys.setMaxLines(1);tile.addView(keys);
+            if(!item.title().equals(chord))tile.addView(keyText(item.title()));
+            tile.setContentDescription(item.title().equals(chord)?chord:item.title()+", "+item.chord());
+            shortcutButton(tile,KEY_SURFACE,()->send.accept(item));addTile(grid,tile,index++);
         }
-        List<RemoteShortcuts.Item> items=new ArrayList<>();for(RemoteShortcuts.Item item:store.items(platform))if(item.group.equals(groups[category]))items.add(item);
-        int count=Math.max(1,(items.size()+5)/6);page=Math.min(page,count-1);
-        ScrollView gridScroll=new ScrollView(context);gridScroll.setFillViewport(true);root.addView(gridScroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout grid=ui.column();grid.setMinimumHeight(ui.dp(items.isEmpty()?44:108));gridScroll.addView(grid,new FrameLayout.LayoutParams(-1,-2));
-        if(items.isEmpty()){TextView empty=text(L10n.tr(platform.equals("unknown")?"等待远端平台信息":category==2?"选择桌面方案以加载系统预设":"还没有自定义快捷键"),13);empty.setGravity(Gravity.CENTER);grid.addView(empty,new LinearLayout.LayoutParams(-1,-1));}
-        else for(int row=0;row<2;row++){
-            LinearLayout line=ui.row();for(int col=0;col<3;col++){
-                int index=page*6+row*3+col;LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-1,1);params.setMargins(ui.dp(3),ui.dp(3),ui.dp(3),ui.dp(3));
-                if(index>=items.size()){line.addView(new View(context),params);continue;}
-                RemoteShortcuts.Item item=items.get(index);LinearLayout tile=ui.column();tile.setGravity(Gravity.CENTER);tile.setPadding(ui.dp(3),0,ui.dp(3),0);tile.setBackground(ui.background(dark()?0xFF353A43:Color.WHITE,7));
-                TextView name=text(item.title(),13);name.setGravity(Gravity.CENTER);name.setMaxLines(2);tile.addView(name);TextView chord=text(item.chord(),11);chord.setGravity(Gravity.CENTER);chord.setMaxLines(2);tile.addView(chord);
-                tile.setContentDescription(item.title()+", "+item.chord());tile.setClickable(true);tile.setFocusable(true);tile.setOnClickListener(v->send.accept(item));line.addView(tile,params);
-            }grid.addView(line,new LinearLayout.LayoutParams(-1,0,1));
+        if(platform.equals("unknown")){
+            TextView waiting=keyText(L10n.tr("等待远端平台信息"));
+            grid.addView(waiting,new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED),GridLayout.spec(0,grid.getColumnCount())));
         }
-        LinearLayout footer=ui.row();footer.setGravity(Gravity.CENTER_VERTICAL);
-        if(count>1){TextView previous=button("‹",()->{page--;refresh();});previous.setEnabled(page>0);previous.setContentDescription(L10n.tr("上一页"));footer.addView(previous);footer.addView(text((page+1)+" / "+count,12));TextView next=button("›",()->{page++;refresh();});next.setEnabled(page+1<count);next.setContentDescription(L10n.tr("下一页"));footer.addView(next);}
-        else footer.addView(text(RemoteShortcuts.platformName(platform),12));
-        footer.addView(new View(context),new LinearLayout.LayoutParams(0,1,1));TextView edit=button(L10n.tr("管理与自定义"),this::manage);edit.setEnabled(!platform.equals("unknown"));footer.addView(edit);root.addView(footer,new LinearLayout.LayoutParams(-1,ui.dp(44)));
-        return root;
+        return scroll;
+    }
+    private TextView keyText(String value){
+        TextView label=ui.text(value,16,false);label.setTextColor(KEY_INK);label.setGravity(Gravity.CENTER);label.setMaxLines(2);
+        label.setAutoSizeTextTypeUniformWithConfiguration(11,16,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return label;
+    }
+    private void shortcutButton(View view,int surface,Runnable action){
+        view.setClickable(true);view.setFocusable(true);
+        android.graphics.drawable.StateListDrawable background=new android.graphics.drawable.StateListDrawable();
+        background.addState(new int[]{android.R.attr.state_pressed},ui.background(0xFF414149,4));
+        background.addState(new int[]{},ui.background(surface,4));
+        view.setBackground(background);
+        view.setOnClickListener(v->{v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);action.run();});
+        view.setAccessibilityDelegate(new View.AccessibilityDelegate(){@Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){super.onInitializeAccessibilityNodeInfo(host,info);info.setClassName("android.widget.Button");}});
+    }
+    private void addTile(GridLayout grid,View tile,int index){
+        GridLayout.LayoutParams cell=new GridLayout.LayoutParams(GridLayout.spec(index/grid.getColumnCount()),GridLayout.spec(index%grid.getColumnCount(),1f));
+        cell.width=0;cell.height=ui.dp(61);cell.setMargins(ui.dp(6),ui.dp(6),ui.dp(6),ui.dp(6));grid.addView(tile,cell);
     }
     private Spinner spinner(String[] labels,int selected,Consumer<Integer> changed){Spinner spinner=new Spinner(context);ArrayAdapter<String> adapter=new ArrayAdapter<>(context,android.R.layout.simple_spinner_dropdown_item,labels);spinner.setAdapter(adapter);spinner.setSelection(selected);spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int position,long id){changed.accept(position);}});return spinner;}
     private LinearLayout screen(String title,Runnable back,String action,Runnable submit){
@@ -73,7 +98,12 @@ final class RemoteShortcutPanel {
         hideEditor();manager.setContentView(root);manager.show();Window window=manager.getWindow();if(window!=null){window.setLayout(-1,-1);window.setBackgroundDrawableResource(android.R.color.transparent);window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);}
     }
     private void manage(){
-        LinearLayout root=screen(L10n.tr("管理快捷键"),this::close,L10n.tr("新建"),()->edit(null));LinearLayout body=scrollBody(root);body.addView(text(RemoteShortcuts.platformName(platform)+" · "+L10n.tr("键盘上方常用栏"),14));
+        LinearLayout root=screen(L10n.tr("管理快捷键"),this::close,L10n.tr("新建"),()->edit(null));LinearLayout body=scrollBody(root);
+        // 桌面方案属于本地预设配置，移到管理页后仍保留 Linux 系统组合入口。
+        if(platform.equals("linux")){
+            body.addView(spinner(new String[]{L10n.tr("选择桌面方案"),"GNOME","KDE Plasma"},store.desktop().equals("gnome")?1:store.desktop().equals("kde")?2:0,index->{String next=index==1?"gnome":index==2?"kde":"";if(!store.desktop().equals(next)){store.desktop(next);manage();}}),new LinearLayout.LayoutParams(-1,ui.dp(48)));
+        }
+        body.addView(text(RemoteShortcuts.platformName(platform)+" · "+L10n.tr("键盘上方常用栏"),14));
         List<String> selected=store.pins(platform);
         for(RemoteShortcuts.Item item:store.pinned(platform)){
             LinearLayout row=ui.row();row.setGravity(Gravity.CENTER_VERTICAL);TextView label=text(item.title()+"\n"+item.chord(),13);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));

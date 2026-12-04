@@ -1,8 +1,11 @@
 package cn.crossdesk.mobile;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.os.CancellationSignal;
@@ -13,15 +16,34 @@ import android.widget.*;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** Docked native IME accessory and two-page desktop keyboard share one toolbar. */
+/** 系统输入法与电脑键盘共用输入状态，横竖屏分别组织键位。 */
 @android.annotation.SuppressLint("ViewConstructor")
 final class RemoteKeyboard extends LinearLayout {
     private final MobileUi ui;
     private final SessionControls.Actions actions;
     final RemoteKeyboardInput editor;
     private final Runnable changed;
-    private final LinearLayout toolbar,keys;
+    private static final int LANDSCAPE_HEADER_DP=40;
+    private static final int KEY_SURFACE=0xFF28282F, KEYBED=0xFF111114, KEY_INK=0xFFE5E5E6, KEY_ACCENT=0xFF3A7BFC;
+    private static final String[][] LANDSCAPE_ROWS={
+            {"1","2","3","4","5","6","7","8","9","0"},
+            {"q","w","e","r","t","y","u","i","o","p"},
+            {"a","s","d","f","g","h","j","k","l","⌫"},
+            {"z","x","c","v","b","n","m","空格","Enter"}
+    };
+    // 双标键保存未按 Shift 时的键位，和主键面共用同一组修饰键。
+    private static final String[][] LANDSCAPE_FUNCTION_ROWS={
+            {"-","=","[","]","\\",";","'",",",".","/"},
+            {"F1","F2","F3","F4","PrtScr","ScrLK","Pause","Esc","Tab","`"},
+            {"F5","F6","F7","F8","Ins","Home","PgUp","Caps","↑",""},
+            {"F9","F10","F11","F12","Del","End","PgDn","←","↓","→"}
+    };
+    private final FrameLayout header;
+    private final LinearLayout keys,portraitToolbar,portraitPages,landscapeToolbar;
     private final TextView switchButton,lettersButton,functionsButton;
+    private final TextView[] tabs=new TextView[3];
+    private boolean landscape, combinationMode, landscapeFunctions;
+    private int sessionHeight;
     private final LinearLayout quickKeys;
     private final HorizontalScrollView quickScroll;
     private final TextView panelTitle;
@@ -42,24 +64,45 @@ final class RemoteKeyboard extends LinearLayout {
             public void key(int code){actions.key(code);}
         });
         shortcutPanel=new RemoteShortcutPanel(context,ui,this::sendShortcut,()->{render();changed.run();});
-        FrameLayout header=new FrameLayout(context);addView(header,new LayoutParams(-1,ui.dp(44)));
+        header=new FrameLayout(context);addView(header,new LayoutParams(-1,ui.dp(44)));
         header.addView(editor,new FrameLayout.LayoutParams(1,1,Gravity.BOTTOM));
-        toolbar=ui.row();toolbar.setGravity(Gravity.CENTER_VERTICAL);toolbar.setPadding(ui.dp(6),0,ui.dp(6),0);
-        header.addView(toolbar,new FrameLayout.LayoutParams(-1,-1));
-        switchButton=button(L10n.tr("电脑键盘"),()->{shortcuts=false;switchKeyboard();});switchButton.setPadding(ui.dp(8),0,ui.dp(8),0);
-        toolbar.addView(switchButton,new LayoutParams(-2,-1));
-        LinearLayout pages=ui.row();pages.setGravity(Gravity.CENTER);toolbar.addView(pages,new LayoutParams(0,-1,1));
+        portraitToolbar=ui.row();portraitToolbar.setGravity(Gravity.CENTER_VERTICAL);portraitToolbar.setPadding(ui.dp(6),0,ui.dp(6),0);
+        header.addView(portraitToolbar,new FrameLayout.LayoutParams(-1,-1));
+        switchButton=button(L10n.tr("电脑键盘"),()->switchKeyboard(false));
+        portraitToolbar.addView(switchButton,new LayoutParams(-2,-1));
+        portraitPages=ui.row();portraitPages.setGravity(Gravity.CENTER);portraitToolbar.addView(portraitPages,new LayoutParams(0,-1,1));
         quickScroll=new HorizontalScrollView(context);quickScroll.setHorizontalScrollBarEnabled(false);
-        quickKeys=ui.row();quickScroll.addView(quickKeys);pages.addView(quickScroll,new LayoutParams(-1,-1));
-        panelTitle=ui.text(L10n.tr("快捷键"),13,false);panelTitle.setGravity(Gravity.CENTER);pages.addView(panelTitle,new LayoutParams(-1,-1));
+        quickKeys=ui.row();quickScroll.addView(quickKeys);
+        panelTitle=ui.text(L10n.tr("快捷键"),13,false);panelTitle.setGravity(Gravity.CENTER);portraitPages.addView(panelTitle,new LayoutParams(-1,-1));
         lettersButton=button(L10n.tr("字母数字"),()->page(false));functionsButton=button(L10n.tr("符号功能"),()->page(true));
-        pages.addView(lettersButton,new LayoutParams(-2,ui.dp(32)));pages.addView(functionsButton,new LayoutParams(-2,ui.dp(32)));
-        TextView more=button("⋯",this::showShortcuts);more.setContentDescription(L10n.tr("更多快捷键"));toolbar.addView(more,new LayoutParams(ui.dp(44),ui.dp(44)));
-        FrameLayout hide=new FrameLayout(context);hide.setContentDescription(L10n.tr("收起键盘"));hide.setClickable(true);hide.setFocusable(true);
-        hide.addView(ui.icon("keyboard_hide",foreground()),new FrameLayout.LayoutParams(ui.dp(24),ui.dp(24),Gravity.CENTER));
-        hide.setOnClickListener(v->{feedback(v);close();});toolbar.addView(hide,new LayoutParams(ui.dp(44),ui.dp(44)));
+        portraitPages.addView(lettersButton,new LayoutParams(-2,ui.dp(32)));portraitPages.addView(functionsButton,new LayoutParams(-2,ui.dp(32)));
+        TextView more=button("⋯",this::showShortcuts);more.setContentDescription(L10n.tr("更多快捷键"));portraitToolbar.addView(more,new LayoutParams(ui.dp(44),ui.dp(44)));
+        portraitToolbar.addView(closeButton("keyboard_hide",foreground()),ui.size(44,44));
+
+        landscapeToolbar=ui.row();landscapeToolbar.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(landscapeToolbar,new FrameLayout.LayoutParams(-1,-1));
+        landscapeToolbar.addView(new Space(context),new LayoutParams(0,1,14));
+        String[] labels={"输入法","快捷键","电脑键盘"};
+        for(int i=0;i<tabs.length;i++){
+            int index=i;
+            tabs[i]=button(L10n.tr(labels[i]),()->selectTab(index));
+            tabs[i].setMaxLines(2);
+            tabs[i].setTextSize(16);
+            landscapeToolbar.addView(tabs[i],new LayoutParams(0,-1,24));
+        }
+        landscapeToolbar.addView(closeButton("close",KEY_INK),new LayoutParams(0,-1,14));
+        portraitPages.addView(quickScroll,0,new LayoutParams(-1,-1));
         keys=ui.column();keys.setPadding(ui.dp(3),ui.dp(4),ui.dp(3),ui.dp(4));addView(keys,new LayoutParams(-1,0,1));
         render();
+    }
+    private View closeButton(String icon,int color){
+        FrameLayout hide=new FrameLayout(getContext());
+        hide.setContentDescription(L10n.tr("收起键盘"));hide.setClickable(true);hide.setFocusable(true);
+        View symbol=ui.icon(icon,color);
+        if(icon.equals("close"))symbol.setBackground(ui.background(0xFF47474F,12));
+        hide.addView(symbol,new FrameLayout.LayoutParams(ui.dp(24),ui.dp(24),Gravity.CENTER));
+        hide.setOnClickListener(v->{feedback(v);close();});
+        return hide;
     }
     private boolean dark(){return (getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
     private int foreground(){return dark()?Color.WHITE:0xFF202124;}
@@ -74,18 +117,31 @@ final class RemoteKeyboard extends LinearLayout {
     void setPlatform(String value){hostPlatform=RemoteShortcuts.platform(value);shortcutPanel.platform(hostPlatform);if(opened)render();}
     int bottomInset(){return opened&&!computer?imeHeight:0;}
     private int sizeKey(){Configuration c=getResources().getConfiguration();return c.screenWidthDp*10000+c.screenHeightDp;}
+    void setSessionSize(boolean landscape,int height){
+        sessionHeight=height;
+        if(this.landscape==landscape)return;
+        this.landscape=landscape;
+        if(combinationMode)modifiers.clear();
+        combinationMode=false;
+        landscapeFunctions=false;
+        render();
+    }
+    private int headerHeight(){return ui.dp(landscape?LANDSCAPE_HEADER_DP:44);}
     private int keyAreaHeight(){
-        int height=heights.get(sizeKey(),0);
-        // 没有该尺寸的缓存时先用默认高度，等用户切到系统键盘后再记录实际高度。
-        if(height==0){Configuration c=getResources().getConfiguration();height=ui.dp(c.screenWidthDp>c.screenHeightDp?200:280);}
-        int available=getParent() instanceof View?((View)getParent()).getMeasuredHeight()-ui.dp(44):height;
+        int header=headerHeight();
+        if(landscape){
+            // 键盘使用与 UU 实拍相同的屏高比例，平板上限制高度以保留远端画面。
+            return Math.max(0,Math.min(Math.round(sessionHeight*.8f),ui.dp(360))-header);
+        }
+        int height=heights.get(sizeKey(),ui.dp(280));
+        int available=sessionHeight-header;
         return available>0?Math.min(height,available):height;
     }
-    int preferredHeight(){return ui.dp(44)+(computer?keyAreaHeight():0);}
+    int preferredHeight(){return headerHeight()+(computer?keyAreaHeight():0);}
     void toggleComputer(){
         // 侧栏直接打开现有电脑键盘，不经过系统输入法的弹出与切换。
         if(close())return;
-        opened=computer=true;shortcuts=false;modifiers.clear();
+        opened=computer=true;shortcuts=false;combinationMode=false;landscapeFunctions=false;modifiers.clear();
         setVisibility(VISIBLE);render();changed.run();
     }
     boolean close(){
@@ -95,9 +151,24 @@ final class RemoteKeyboard extends LinearLayout {
     }
     void resetContext(){editor.finishInputContext();}
     private void page(boolean next){functions=next;render();}
-    private void switchKeyboard(){
+    private void selectTab(int index){
+        if(!opened||switching)return;
+        if(index==0){
+            if(computer)switchKeyboard(false);
+        }else if(!computer){
+            switchKeyboard(index==1);
+        }else if(shortcuts!=(index==1)){
+            shortcuts=index==1;
+            combinationMode=false;
+            modifiers.clear();
+            render();
+        }
+    }
+    private void switchKeyboard(boolean showShortcuts){
         if(!opened||switching)return;
         if(!computer&&!prepareShortcut())return;
+        shortcuts=showShortcuts;
+        combinationMode=false;
         targetComputer=!computer;switching=true;modifiers.clear();
         if(targetComputer){
             editor.pause();computer=true;render();changed.run();
@@ -121,8 +192,15 @@ final class RemoteKeyboard extends LinearLayout {
     }
     private void showShortcuts(){
         if(!opened||switching)return;
-        if(computer){if(shortcuts)switchKeyboard();else{shortcuts=true;modifiers.clear();render();changed.run();}}
-        else{shortcuts=true;switchKeyboard();}
+        if(!computer){
+            switchKeyboard(true);
+        }else if(shortcuts){
+            switchKeyboard(false);
+        }else{
+            shortcuts=true;
+            modifiers.clear();
+            render();
+        }
     }
     private void sendShortcut(RemoteShortcuts.Item item){
         if(!opened||switching||!item.platform.equals(hostPlatform)||!prepareShortcut())return;
@@ -177,26 +255,80 @@ final class RemoteKeyboard extends LinearLayout {
         else manager.hideSoftInputFromWindow(editor.getWindowToken(),0);
     }
     private void render(){
-        setBackgroundColor(dark()?0xFF202124:0xFFE8EAED);
+        setBackgroundColor(shortcuts?0xFF111114:landscape?KEYBED:dark()?0xFF202124:0xFFE8EAED);
+        landscapeToolbar.setBackgroundColor(KEY_SURFACE);
+        header.getLayoutParams().height=headerHeight();
+        landscapeToolbar.setVisibility(landscape?VISIBLE:GONE);
+        portraitToolbar.setVisibility(landscape?GONE:VISIBLE);
+        int selectedTab=!computer?0:shortcuts?1:2;
+        for(int i=0;i<tabs.length;i++){
+            boolean selected=i==selectedTab;
+            TextView tab=tabs[i];
+            tab.setSelected(selected);
+            tab.setTextColor(selected?KEY_ACCENT:KEY_INK);
+            LayerDrawable background=new LayerDrawable(new android.graphics.drawable.Drawable[]{
+                    new ColorDrawable(KEY_SURFACE),new ColorDrawable(selected?KEY_ACCENT:Color.TRANSPARENT)});
+            background.setLayerGravity(1,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+            background.setLayerWidth(1,ui.dp(i==2?64:48));
+            background.setLayerHeight(1,ui.dp(2));
+            tab.setBackground(background);
+        }
         switchButton.setText(computer?L10n.tr("系统键盘"):L10n.tr("电脑键盘"));switchButton.setTextColor(foreground());
         lettersButton.setVisibility(computer&&!shortcuts?VISIBLE:GONE);functionsButton.setVisibility(computer&&!shortcuts?VISIBLE:GONE);
-        quickScroll.setVisibility(computer?GONE:VISIBLE);panelTitle.setVisibility(computer&&shortcuts?VISIBLE:GONE);panelTitle.setTextColor(foreground());
-        quickKeys.removeAllViews();for(RemoteShortcuts.Item item:shortcutPanel.store.pinned(hostPlatform)){TextView key=button(item.title(),()->sendShortcut(item));key.setContentDescription(item.title()+", "+item.chord());quickKeys.addView(key,new LayoutParams(-2,ui.dp(44)));}
+        quickScroll.setVisibility(computer||landscape?GONE:VISIBLE);panelTitle.setVisibility(computer&&shortcuts?VISIBLE:GONE);panelTitle.setTextColor(foreground());
+        quickKeys.removeAllViews();
+        for(RemoteShortcuts.Item item:shortcutPanel.store.pinned(hostPlatform)){
+            TextView key=button(item.title(),()->sendShortcut(item));
+            key.setContentDescription(item.title()+", "+item.chord());
+            quickKeys.addView(key,new LayoutParams(-2,ui.dp(44)));
+        }
         for(TextView view:new TextView[]{lettersButton,functionsButton}){
             boolean selected=(view==functionsButton)==functions;view.setSelected(selected);
             view.setTextColor(selected?(dark()?0xFFA8C7FA:0xFF185ABC):foreground());
             view.setBackground(ui.background(selected?(dark()?0xFF394457:0xFFD2E3FC):Color.TRANSPARENT,6));
         }
+        boolean fullWidthKeys=landscape&&!shortcuts;
+        keys.setPadding(ui.dp(shortcuts?4:fullWidthKeys?5:3),ui.dp(shortcuts?4:fullWidthKeys?5:4),ui.dp(shortcuts?4:fullWidthKeys?5:3),ui.dp(fullWidthKeys?0:4));
         keys.setVisibility(computer?VISIBLE:GONE);layoutWidth=layoutHeight=0;renderKeysIfNeeded(getMeasuredWidth());
     }
     private void renderKeysIfNeeded(int width){
         if(!computer)return;int height=keyAreaHeight();
-        if(layoutWidth==width&&layoutHeight==height)return;layoutWidth=width;layoutHeight=height;keys.removeAllViews();
-        if(shortcuts){keys.addView(shortcutPanel.create(),new LayoutParams(-1,-1));return;}
-        boolean landscape=getResources().getConfiguration().screenWidthDp>getResources().getConfiguration().screenHeightDp;
+        if(layoutWidth==width&&layoutHeight==height)return;
+        int scrollY=landscape&&!shortcuts&&keys.getChildCount()==1&&keys.getChildAt(0) instanceof ScrollView old
+                ?old.getScrollY():0;
+        layoutWidth=width;layoutHeight=height;keys.removeAllViews();
+        if(shortcuts){keys.addView(shortcutPanel.create(landscape),new LayoutParams(-1,-1));return;}
+        if(landscape){
+            // 极矮的分屏可滚动到底行，不压缩常用键的触控高度。
+            int bottomGap=Math.min(ui.dp(33),height/8);
+            int available=height-keys.getPaddingTop()-bottomGap;
+            int rowHeight=Math.max(ui.dp(44),available/(LANDSCAPE_ROWS.length+1));
+            LandscapeKeyScroll scroll=new LandscapeKeyScroll(rowHeight,bottomGap);
+            LinearLayout rows=ui.column();
+            scroll.addView(rows,new FrameLayout.LayoutParams(-1,-2));
+            keys.addView(scroll,new LayoutParams(-1,-1));
+            LinearLayout modifierRow=landscapeRow(new String[]{"Ctrl","⇧","Alt","Win"},false);
+            CheckBox combination=new CheckBox(getContext());
+            combination.setText(L10n.tr("组合键模式"));
+            combination.setTextSize(14);
+            combination.setTextColor(KEY_INK);
+            combination.setButtonTintList(new ColorStateList(new int[][]{
+                    {android.R.attr.state_checked},{}},new int[]{KEY_ACCENT,KEY_INK}));
+            combination.setChecked(combinationMode);
+            combination.setOnCheckedChangeListener((view,checked)->{
+                combinationMode=checked;
+                if(!checked&&!modifiers.isEmpty()){modifiers.clear();render();}
+            });
+            modifierRow.addView(combination,0,new LayoutParams(0,-1,.86f));
+            rows.addView(modifierRow,new LayoutParams(-1,rowHeight));
+            rows.addView(scroll.keyFace,new LayoutParams(-1,rowHeight*LANDSCAPE_ROWS.length));
+            rows.addView(scroll.indicators,new LayoutParams(-1,bottomGap));
+            scroll.showPage(landscapeFunctions);
+            if(scrollY>0)scroll.post(()->scroll.scrollTo(0,scrollY));
+            return;
+        }
         String[][] upper;
         if(!functions)upper=new String[][]{{"1","2","3","4","5","6","7","8","9","0"},{"q","w","e","r","t","y","u","i","o","p"},{"a","s","d","f","g","h","j","k","l"}};
-        else if(landscape)upper=new String[][]{{"`","-","=","[","]","\\",";","'",",",".","/"},{"F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12"},{"Esc","Tab","Caps","Ins","Del","Home","End"}};
         else upper=new String[][]{{"`","-","=","[","]","\\",";","'",",",".","/"},{"F1","F2","F3","F4","F5","F6"},{"F7","F8","F9","F10","F11","F12"},{"Esc","Tab","Caps","Ins","Del","Home","End"}};
         LinearLayout upperKeys=ui.column();keys.addView(upperKeys,new LayoutParams(-1,0,1));
         for(String[] row:upper)upperKeys.addView(keyRow(row),new LayoutParams(-1,0,1));
@@ -204,6 +336,138 @@ final class RemoteKeyboard extends LinearLayout {
         int rowHeight=Math.max(1,(height-ui.dp(8))/5);
         keys.addView(keyRow(functions?new String[]{"⇧","←","↓","↑","→","PgUp","PgDn","⌫"}:new String[]{"⇧","z","x","c","v","b","n","m","⌫"}),new LayoutParams(-1,rowHeight));
         keys.addView(keyRow(new String[]{"Ctrl","Win","Alt","空格","Enter"}),new LayoutParams(-1,rowHeight));
+    }
+    private final class LandscapeKeyScroll extends ScrollView {
+        final LinearLayout keyFace=ui.column(), indicators=ui.row();
+        private final int rowHeight;
+        private final int touchSlop=ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        private float downX,downY;
+        private boolean startedOnKeys,dragging;
+
+        LandscapeKeyScroll(int rowHeight,int bottomGap){
+            super(RemoteKeyboard.this.getContext());
+            this.rowHeight=rowHeight;
+            setFillViewport(true);
+            setVerticalScrollBarEnabled(false);
+            // 键缝也可作为滑动起点，纵向手势仍交给外层滚动容器。
+            keyFace.setOnTouchListener((view,event)->true);
+            keyFace.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+            keyFace.setAccessibilityDelegate(new View.AccessibilityDelegate(){
+                @Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){
+                    super.onInitializeAccessibilityNodeInfo(host,info);
+                    info.setScrollable(true);
+                    info.addAction(pageAction());
+                }
+                @Override public boolean performAccessibilityAction(View host,int action,android.os.Bundle args){
+                    if(action!=pageAction())return super.performAccessibilityAction(host,action,args);
+                    showPage(!landscapeFunctions);
+                    keyFace.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_SCROLLED);
+                    return true;
+                }
+            });
+            indicators.setGravity(Gravity.CENTER);
+            indicators.setTranslationY(-Math.min(ui.dp(4),bottomGap/4f));
+            for(int i=0;i<2;i++){
+                LinearLayout.LayoutParams dot=new LinearLayout.LayoutParams(ui.dp(20),Math.min(ui.dp(4),bottomGap));
+                dot.setMargins(ui.dp(5),0,ui.dp(5),0);
+                indicators.addView(new View(getContext()),dot);
+            }
+        }
+        private int pageAction(){
+            return landscapeFunctions
+                    ?android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                    :android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD;
+        }
+        void showPage(boolean functions){
+            landscapeFunctions=functions;
+            keyFace.removeAllViews();
+            String[][] face=functions?LANDSCAPE_FUNCTION_ROWS:LANDSCAPE_ROWS;
+            for(String[] row:face)keyFace.addView(landscapeRow(row,functions),new LinearLayout.LayoutParams(-1,rowHeight));
+            for(int i=0;i<2;i++)indicators.getChildAt(i).setBackground(ui.background(i==(functions?1:0)?KEY_INK:0xFF7A7A7B,2));
+        }
+        @Override public boolean onInterceptTouchEvent(MotionEvent event){
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_DOWN -> {
+                    downX=event.getX();downY=event.getY();dragging=false;
+                    float y=downY+getScrollY();
+                    startedOnKeys=y>=keyFace.getTop()&&y<keyFace.getBottom();
+                }
+                case MotionEvent.ACTION_POINTER_DOWN -> startedOnKeys=false;
+                case MotionEvent.ACTION_MOVE -> {
+                    float dx=Math.abs(event.getX()-downX),dy=Math.abs(event.getY()-downY);
+                    if(startedOnKeys&&dx>touchSlop&&dx>dy){
+                        // 越过横向阈值即取消子键点击，松手才决定是否跨页。
+                        dragging=true;
+                        return true;
+                    }
+                }
+            }
+            boolean intercepted=super.onInterceptTouchEvent(event);
+            if(intercepted)startedOnKeys=false;
+            return intercepted;
+        }
+        @Override public boolean onTouchEvent(MotionEvent event){
+            if(!dragging)return super.onTouchEvent(event);
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_POINTER_DOWN -> startedOnKeys=false;
+                case MotionEvent.ACTION_CANCEL -> dragging=false;
+                case MotionEvent.ACTION_UP -> {
+                    dragging=false;
+                    float dx=event.getX()-downX;
+                    int distance=Math.max(touchSlop*2,Math.min(ui.dp(44),getWidth()/6));
+                    if(startedOnKeys&&Math.abs(dx)>=distance&&(dx<0)!=landscapeFunctions)showPage(dx<0);
+                }
+            }
+            return true;
+        }
+    }
+    private LinearLayout landscapeRow(String[] values,boolean functionFace){
+        LinearLayout row=ui.row();
+        for(String value:values){
+            if(value.isEmpty()){
+                LayoutParams gap=new LayoutParams(0,-1,1);
+                gap.setMargins(ui.dp(3),0,ui.dp(3),0);
+                row.addView(new Space(getContext()),gap);
+                continue;
+            }
+            int modifier=modifier(value);
+            String label=value;
+            if(modifier!=0)label=RemoteShortcuts.modifierName(modifier,hostPlatform);
+            else if(value.equals("空格"))label="Space";
+            else if(value.equals("⌫"))label="⬅";
+            else if(value.length()==1)label=modifiers.contains(16)?shifted(value):value.toUpperCase(java.util.Locale.ROOT);
+            TextView key=button(label,()->key(value));
+            key.setSingleLine();
+            key.setTextSize(modifier!=0||value.length()>1?15:17);
+            if(functionFace&&value.length()==1&&KeyMap.ascii(value.charAt(0))!=0){
+                // 双标键始终显示两种字符，当前 Shift 状态决定实际发送哪一个。
+                String pair=shifted(value)+"  "+value;
+                android.text.SpannableString glyphs=new android.text.SpannableString(pair);
+                int secondary=modifiers.contains(16)?3:0;
+                glyphs.setSpan(new android.text.style.RelativeSizeSpan(.76f),secondary,secondary+1,0);
+                key.setText(glyphs);
+                key.setContentDescription(label);
+            }
+            key.setTextColor(KEY_INK);
+            key.setPadding(0,0,0,0);
+            if(value.equals("⌫"))key.setContentDescription(L10n.tr("退格"));
+            // macOS 的远端键表没有这两个 Windows 专用键，避免点了却无响应。
+            if(hostPlatform.equals("macos")&&(value.equals("ScrLK")||value.equals("Pause"))){
+                key.setEnabled(false);
+                key.setAlpha(.5f);
+            }
+            boolean selected=modifier!=0&&modifiers.contains(modifier);
+            key.setSelected(selected);
+            StateListDrawable background=new StateListDrawable();
+            background.addState(new int[]{android.R.attr.state_pressed},ui.background(0xFF494951,6));
+            background.addState(new int[]{},ui.background(selected?KEY_ACCENT:KEY_SURFACE,6));
+            key.setBackground(background);
+            float weight=value.equals("空格")||value.equals("Enter")?1.5f:1;
+            LayoutParams params=new LayoutParams(0,-1,weight);
+            params.setMargins(ui.dp(3),ui.dp(3),ui.dp(3),ui.dp(3));
+            row.addView(key,params);
+        }
+        return row;
     }
     private LinearLayout keyRow(String[] values){
         LinearLayout line=ui.row();line.setGravity(Gravity.CENTER);
@@ -214,7 +478,7 @@ final class RemoteKeyboard extends LinearLayout {
             key.setTextSize(value.length()>1?12:18);key.setSingleLine(true);
             int modifier=modifier(value);boolean selected=modifier!=0&&modifiers.contains(modifier);key.setSelected(selected);
             int color=selected?(dark()?0xFF596D8C:0xFFA8C7FA):value.length()>1||value.equals("⇧")||value.equals("⌫")?(dark()?0xFF30343B:0xFFD0D5DC):(dark()?0xFF3C4043:Color.WHITE);
-            StateListDrawable background=new StateListDrawable();background.addState(new int[]{android.R.attr.state_pressed},ui.background(dark()?0xFF68717D:0xFFBDC9D8,7));background.addState(new int[]{},ui.background(color,7));key.setBackground(background);
+            StateListDrawable background=new StateListDrawable();background.addState(new int[]{android.R.attr.state_pressed},ui.background(dark()?0xFF525C6A:0xFFBDC9D8,7));background.addState(new int[]{},ui.background(color,7));key.setBackground(background);
             if(value.equals("⇧"))key.setContentDescription("Shift");else if(value.equals("⌫"))key.setContentDescription(L10n.tr("退格"));
             // Both penultimate rows allocate exactly 1/8 to Shift and Backspace.
             boolean penultimate=values[0].equals("⇧");float weight=value.equals("空格")?4:1;
@@ -232,9 +496,21 @@ final class RemoteKeyboard extends LinearLayout {
     }
     private void key(String value){
         int modifier=modifier(value);if(modifier!=0){if(!modifiers.add(modifier))modifiers.remove(modifier);render();return;}
-        int code=switch(value){case "空格"->32;case "Enter"->13;case "⌫"->8;case "Esc"->27;case "Tab"->9;case "Caps"->20;case "Ins"->45;case "Del"->46;case "Home"->36;case "End"->35;case "PgUp"->33;case "PgDn"->34;case "←"->37;case "↑"->38;case "→"->39;case "↓"->40;default->value.startsWith("F")?111+Integer.parseInt(value.substring(1)):KeyMap.ascii(value.charAt(0))&255;};
+        int code=switch(value){
+            case "空格"->32;case "Enter"->13;case "⌫"->8;case "Esc"->27;case "Tab"->9;case "Caps"->20;
+            case "Ins"->45;case "Del"->46;case "Home"->36;case "End"->35;case "PgUp"->33;case "PgDn"->34;
+            case "←"->37;case "↑"->38;case "→"->39;case "↓"->40;
+            case "PrtScr"->KeyMap.windowsCode(KeyEvent.KEYCODE_SYSRQ);
+            case "ScrLK"->KeyMap.windowsCode(KeyEvent.KEYCODE_SCROLL_LOCK);
+            case "Pause"->KeyMap.windowsCode(KeyEvent.KEYCODE_BREAK);
+            default->value.startsWith("F")?111+Integer.parseInt(value.substring(1)):KeyMap.ascii(value.charAt(0))&255;
+        };
         actions.chord(code,modifiers.stream().mapToInt(Integer::intValue).toArray());
-        modifiers.clear();render();
+        // 勾选后把修饰键保留为面板状态，每次仍发送完整组合，关闭时不会卡键。
+        if((!landscape||!combinationMode)&&!modifiers.isEmpty()){
+            modifiers.clear();
+            render();
+        }
     }
     @Override protected void onMeasure(int widthSpec,int heightSpec){
         renderKeysIfNeeded(MeasureSpec.getSize(widthSpec));super.onMeasure(widthSpec,heightSpec);

@@ -41,6 +41,13 @@ final class SegmentedControl extends LinearLayout {
         }
     }
 
+    void setColors(MobileUi ui,int track,int selection,int text){
+        setBackground(ui.background(track,MobileUi.SEGMENT_HEIGHT/2));
+        paint.setColor(selection);
+        for(int i=0;i<getChildCount();i++)((TextView)getChildAt(i)).setTextColor(text);
+        invalidate();
+    }
+
     private RectF selectedBounds(){if(selected<0)return new RectF();View choice=getChildAt(selected);return new RectF(choice.getLeft(),choice.getTop(),choice.getRight(),choice.getBottom());}
     void enableSliding() {
         slideThreshold = ViewConfiguration.get(getContext()).getScaledTouchSlop();

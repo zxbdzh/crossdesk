@@ -218,6 +218,8 @@
     <string name="text_5ee880e2524a983a" formatted="false">"원격 화면 정보를 기다리는 중"</string>
     <string name="text_674c723a85ee7f57" formatted="false">"원격 화면을 기다리는 중..."</string>
     <string name="text_119f0483da4756c4" formatted="false">"개인정보 인증 대기 중"</string>
+    <string name="text_aa3a904604cb35cc" formatted="false">"텍스트 입력"</string>
+    <string name="text_99e233a5db3f97ef" formatted="false">"조합 키 모드"</string>
     <string name="text_7916071c1a8ee458" formatted="false">"시스템 키보드"</string>
     <string name="text_02e9ba6fda719e2e" formatted="false">"직접 터치"</string>
     <string name="text_8527c8c6d1ccc1ca" formatted="false">"앱솔루트 마우스"</string>
@@ -435,6 +437,8 @@
     <string name="text_1cf1d4d0b24b0b16" formatted="false">"오른쪽"</string>
     <string name="text_d3c7a38bd8d5efaa" formatted="false">"제어 패널"</string>
     <string name="text_ed31fbb483ee1b0a" formatted="false">"입력"</string>
+    <string name="text_afd4b783536b8297" formatted="false">"접기"</string>
+    <string name="text_8345da97aaadbc3d" formatted="false">"조작 패널 열기"</string>
     <string name="text_4e1449e7d5e50593" formatted="false">"디스플레이"</string>
     <string name="text_c03dc0662f27b5da" formatted="false">"소리 및 전송"</string>
     <string name="text_f93ba1b7e9289659" formatted="false">"마우스"</string>
@@ -451,4 +455,18 @@
     <string name="text_faae893f13f5675b" formatted="false">"화면에 맞추기"</string>
     <string name="text_055a6b3a3de7a788" formatted="false">"가로"</string>
     <string name="text_c35bd83b94b433f4" formatted="false">"세로"</string>
+    <string name="text_3c0d93f66b28da96" formatted="false">"모든 창 표시"</string>
+    <string name="text_5a767b28ce1b0564" formatted="false">"원격 제어 종료"</string>
+    <string name="text_5809b1531fd7298a" formatted="false">"화면 회전"</string>
+    <string name="text_66fa8c7999229c6f" formatted="false">"보기 전용"</string>
+    <string name="text_c12f385dbcc8ac3c" formatted="false">"화면 속 화면 모드"</string>
+    <string name="text_afb63a620bdcff15" formatted="false">"보안"</string>
+    <string name="text_949926cfe6197f3c" formatted="false">"주변 장치"</string>
+    <string name="text_38844b135cf70dfc" formatted="false">"더보기"</string>
+    <string name="text_6c01a96ea61d7b81" formatted="false">"키 매핑 사용"</string>
+    <string name="text_0796c123249cf169" formatted="false">"시스템 바로 가기"</string>
+    <string name="text_906fec90ace905e6" formatted="false">"화면 터치"</string>
+    <string name="text_a34dc213ad56b0db" formatted="false">"마우스 포인터"</string>
+    <string name="text_fd36e8a7b42d8513" formatted="false">"태블릿 터치 모드"</string>
+    <string name="text_324e52ddde0ab9d3" formatted="false">"마우스 버튼 표시"</string>
 </resources>

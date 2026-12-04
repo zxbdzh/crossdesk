@@ -36,7 +36,8 @@ final class RemoteShortcuts {
     static String keyName(int code,String platform){
         if(code>=65&&code<=90||code>=48&&code<=57)return Character.toString((char)code);
         if(code>=112&&code<=123)return "F"+(code-111);
-        return switch(code){case 8->platform.equals("macos")?"Delete ⌫":"Backspace";case 9->"Tab";case 13->"Enter";case 27->"Esc";case 32->"Space";case 33->"PageUp";case 34->"PageDown";case 35->"End";case 36->"Home";case 37->"←";case 38->"↑";case 39->"→";case 40->"↓";case 45->"Insert";case 46->platform.equals("macos")?"Delete ⌦":"Delete";default->"";};
+        for(char symbol:"-=[]\\;',./`".toCharArray())if(KeyMap.ascii(symbol)==code)return Character.toString(symbol);
+        return switch(code){case 8->platform.equals("macos")?"Delete ⌫":"Backspace";case 9->"Tab";case 13->"Enter";case 20->"Caps Lock";case 27->"Esc";case 32->"Space";case 33->"PageUp";case 34->"PageDown";case 35->"End";case 36->"Home";case 37->"←";case 38->"↑";case 39->"→";case 40->"↓";case 45->"Insert";case 46->platform.equals("macos")?"Delete ⌦":"Delete";default->"";};
     }
     static List<Integer> keys(){List<Integer> result=new ArrayList<>();for(int i=65;i<=90;i++)result.add(i);for(int i=48;i<=57;i++)result.add(i);for(int i=112;i<=123;i++)result.add(i);for(int i:new int[]{27,9,13,32,8,46,45,36,35,33,34,37,38,39,40})result.add(i);return result;}
     static int[] normalize(int[] modifiers){return Arrays.stream(MODIFIERS).filter(code->Arrays.stream(modifiers).anyMatch(value->value==code)).toArray();}
@@ -49,10 +50,19 @@ final class RemoteShortcuts {
             for(int i=0;i<ids.length;i++)result.add(preset(ids[i],names[i],os,"common",keys[i],primary));
             if(os.equals("linux")){result.add(preset("term-copy","终端复制",os,"common",67,17,16));result.add(preset("term-paste","终端粘贴",os,"common",86,17,16));}
         }
-        for(int key:new int[]{27,9,13,8,46,36,35,33,34,37,38,39,40,112,113,114,115,116,117,118,119,120,121,122,123})
+        for(int key:new int[]{27,9,13,8,46,36,35,33,34,37,38,39,40,112,113,114,115,116,117,118,119,120,121,122,123,20,45})
             result.add(preset(key==27?"esc":key==9?"tab":"key-"+key,keyName(key,os),os,"keys",key));
+        // 单键与标点仍保留在清单末尾，供快捷键网格滚动查看，不再单独占一页。
+        for(char symbol:"`-=[]\\;',./~_+{}|:\"<>?".toCharArray()){
+            int code=KeyMap.ascii(symbol);
+            int[] shift=(code&0x100)!=0?new int[]{16}:new int[0];
+            result.add(preset("symbol-"+(int)symbol,Character.toString(symbol),os,"keys",code&255,shift));
+        }
         if(os.equals("windows")){
-            result.add(preset("switch","切换窗口",os,"system",9,18));result.add(preset("desktop","显示桌面",os,"system",68,91));result.add(preset("task","任务管理器",os,"system",27,17,16));
+            result.add(preset("switch","切换窗口",os,"system",9,18));result.add(preset("desktop","显示桌面",os,"system",68,91));
+            // 仅加入具有明确系统组合键语义的项目；截图里的账号自定义项不固化为默认预设。
+            result.add(preset("close-window","关闭窗口",os,"system",115,18));result.add(preset("lock-screen","锁定屏幕",os,"system",76,91));
+            result.add(preset("task","任务管理器",os,"system",27,17,16));
             result.add(new Item("sas","安全选项",os,"system",46,new int[]{17,18},true,false));
         }else if(os.equals("macos")){
             result.add(preset("switch","切换应用",os,"system",9,91));result.add(preset("search","聚焦搜索",os,"system",32,91));result.add(preset("forcequit","强制退出面板",os,"system",27,18,91));

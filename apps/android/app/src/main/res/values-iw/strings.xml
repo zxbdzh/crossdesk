@@ -218,6 +218,8 @@
     <string name="text_5ee880e2524a983a" formatted="false">"ממתין לפרטי המסך המרוחק"</string>
     <string name="text_674c723a85ee7f57" formatted="false">"ממתין למסך המרוחק..."</string>
     <string name="text_119f0483da4756c4" formatted="false">"ממתין להרשאת פרטיות"</string>
+    <string name="text_aa3a904604cb35cc" formatted="false">"הזנת טקסט"</string>
+    <string name="text_99e233a5db3f97ef" formatted="false">"מצב צירופי מקשים"</string>
     <string name="text_7916071c1a8ee458" formatted="false">"מקלדת המערכת"</string>
     <string name="text_02e9ba6fda719e2e" formatted="false">"מגע ישיר"</string>
     <string name="text_8527c8c6d1ccc1ca" formatted="false">"עכבר מוחלט"</string>
@@ -435,6 +437,8 @@
     <string name="text_1cf1d4d0b24b0b16" formatted="false">"ימין"</string>
     <string name="text_d3c7a38bd8d5efaa" formatted="false">"לוח בקרה"</string>
     <string name="text_ed31fbb483ee1b0a" formatted="false">"קלט"</string>
+    <string name="text_afd4b783536b8297" formatted="false">"כיווץ"</string>
+    <string name="text_8345da97aaadbc3d" formatted="false">"פתיחת לוח הבקרה"</string>
     <string name="text_4e1449e7d5e50593" formatted="false">"תצוגה"</string>
     <string name="text_c03dc0662f27b5da" formatted="false">"שמע והעברה"</string>
     <string name="text_f93ba1b7e9289659" formatted="false">"עכבר"</string>
@@ -451,4 +455,18 @@
     <string name="text_faae893f13f5675b" formatted="false">"התאמה למסך"</string>
     <string name="text_055a6b3a3de7a788" formatted="false">"לרוחב"</string>
     <string name="text_c35bd83b94b433f4" formatted="false">"לאורך"</string>
+    <string name="text_3c0d93f66b28da96" formatted="false">"הצגת כל החלונות"</string>
+    <string name="text_5a767b28ce1b0564" formatted="false">"יציאה משליטה מרחוק"</string>
+    <string name="text_5809b1531fd7298a" formatted="false">"סיבוב המסך"</string>
+    <string name="text_66fa8c7999229c6f" formatted="false">"צפייה בלבד"</string>
+    <string name="text_c12f385dbcc8ac3c" formatted="false">"מצב תמונה בתוך תמונה"</string>
+    <string name="text_afb63a620bdcff15" formatted="false">"אבטחה"</string>
+    <string name="text_949926cfe6197f3c" formatted="false">"התקנים היקפיים"</string>
+    <string name="text_38844b135cf70dfc" formatted="false">"עוד"</string>
+    <string name="text_6c01a96ea61d7b81" formatted="false">"הפעלת מיפוי מקשים"</string>
+    <string name="text_0796c123249cf169" formatted="false">"קיצורי דרך של המערכת"</string>
+    <string name="text_906fec90ace905e6" formatted="false">"שליטה במגע במסך"</string>
+    <string name="text_a34dc213ad56b0db" formatted="false">"מצביע העכבר"</string>
+    <string name="text_fd36e8a7b42d8513" formatted="false">"מצב מגע בטאבלט"</string>
+    <string name="text_324e52ddde0ab9d3" formatted="false">"הצגת לחצני העכבר"</string>
 </resources>

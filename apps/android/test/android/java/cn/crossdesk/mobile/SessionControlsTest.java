@@ -13,35 +13,79 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
 
-/** 仅测本机控制层，不建立连接，不把入口测试当成远端动作验收。 */
+/** 只验证本机交互和宿主回调，远端动作另做联调。 */
 @RunWith(AndroidJUnit4.class)
 public class SessionControlsTest {
     private static class Actions implements SessionControls.Actions {
-        int disconnects,mouseChanges,keys,mutes,landscapes;
-        public void disconnect(){disconnects++;} public void display(){} public void clipboard(){}
-        public void key(int code){keys++;} public void chord(int code,int[] modifiers){}
-        public void shortcut(int code){} public void text(String value){} public void mute(){mutes++;}
-        public void mouse(){mouseChanges++;} public void videoSettings(int field,int value){}
-        public boolean landscapeAvailable(){return true;} public void toggleLandscape(){landscapes++;}
-        public void retryVideoSettings(){} public void sendFile(){} public void saveFile(){}
+        int disconnects, mouseChanges, mutes, rotations, taskViews, desktops, smallWindows;
+        boolean desktop = true, pip = true;
+        public void disconnect(){disconnects++;}
+        public void display(){}
+        public void clipboard(){}
+        int lastKey, chords;
+        int[] lastModifiers;
+        public void key(int code){}
+        public void chord(int code,int[] modifiers){chords++;lastKey=code;lastModifiers=modifiers;}
+        public void shortcut(int code){}
+        public void text(String value){}
+        public void mute(){mutes++;}
+        public void mouse(){mouseChanges++;}
+        public void videoSettings(int field,int value){}
+        public boolean landscapeAvailable(){return true;}
+        public void toggleLandscape(){rotations++;}
+        public boolean desktopShortcutsAvailable(){return desktop;}
+        public void taskView(){taskViews++;}
+        public void showDesktop(){desktops++;}
+        public boolean pictureInPictureAvailable(){return pip;}
+        public void enterPictureInPicture(){smallWindows++;}
+        public void retryVideoSettings(){}
+        public void sendFile(){}
+        public void saveFile(){}
         public void secureAttention(){}
     }
+
     private static Object field(Object target,String name){
         try{var f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);}
-        catch(Exception error){throw new AssertionError(error);}
+        catch(ReflectiveOperationException error){throw new AssertionError(error);}
     }
     private static TextView text(View view,String key){
-        if(view instanceof TextView&&((TextView)view).getText().toString().equals(L10n.tr(key)))return (TextView)view;
-        if(view instanceof ViewGroup){var group=(ViewGroup)view;for(int i=0;i<group.getChildCount();i++){var found=text(group.getChildAt(i),key);if(found!=null)return found;}}
+        if(view instanceof TextView label&&label.getText().toString().equals(L10n.tr(key)))return label;
+        if(view instanceof ViewGroup group){
+            for(int i=0;i<group.getChildCount();i++){
+                var found=text(group.getChildAt(i),key);
+                if(found!=null)return found;
+            }
+        }
         return null;
     }
-    private static View row(SessionControls controls,String key){
-        TextView title=text((View)field(controls,"menu"),key);assertNotNull(key,title);
-        return (View)title.getParent().getParent();
+    private static TextView panelText(SessionControls controls,String key){
+        TextView title=text((View)field(controls,"menu"),key);
+        assertNotNull(key,title);
+        return title;
     }
-    private static void layout(View controls,int width,int height){
+    private static View row(SessionControls controls,String key){return (View)panelText(controls,key).getParent().getParent();}
+    private static View quick(SessionControls controls,String key){return (View)panelText(controls,key).getParent();}
+    private static View button(SessionControls controls,int index){return ((View[])field(controls,"barButtons"))[index];}
+    private static View drawer(SessionControls controls){return (View)field(controls,"drawer");}
+    private static void layout(View controls,int widthDp,int heightDp){
+        MobileUi ui=new MobileUi(controls.getContext());
+        int width=ui.dp(widthDp),height=ui.dp(heightDp);
         controls.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
         controls.layout(0,0,width,height);
+    }
+    private static void assertRailFillsHeight(LinearLayout bar){
+        assertEquals(0,bar.getTop());
+        int edge=0,min=Integer.MAX_VALUE,max=0;
+        for(int i=0;i<bar.getChildCount();i++){
+            View button=bar.getChildAt(i);
+            assertEquals("相邻按钮的触控区不能留空隙",edge,button.getTop());
+            assertEquals(bar.getWidth(),button.getWidth());
+            min=Math.min(min,button.getHeight());max=Math.max(max,button.getHeight());
+            edge=button.getBottom();
+        }
+        assertEquals(bar.getHeight(),edge);
+        assertTrue("均分高度只允许 1px 取整差",max-min<=1);
+        assertTrue(min>=bar.getHeight()/bar.getChildCount());
     }
     private static boolean touch(View target,int action,float x,float y){
         MotionEvent event=MotionEvent.obtain(0,10,action,x,y,0);
@@ -49,146 +93,471 @@ public class SessionControlsTest {
     }
     private static SessionControls controls(Actions actions){
         Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
-        return new SessionControls(context,new MobileUi(context),ignored->{},actions);
+        SessionControls controls=new SessionControls(context,new MobileUi(context),ignored->{},actions);
+        controls.videoSize(1920,1080);
+        return controls;
     }
-    @Test public void fourSlotsAndFourGroupsKeepDisconnectOnlyInDirectory(){
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
-            Actions actions=new Actions();SessionControls controls=controls(actions);layout(controls,400,800);
-            View handle=(View)field(controls,"handle");assertFalse((Boolean)field(controls,"railOpen"));
-            handle.performClick();View[] buttons=(View[])field(controls,"railButtons");assertEquals(4,buttons.length);
-            String[] labels={"键盘","鼠标","显示","操作面板"};
-            for(int i=0;i<4;i++)assertEquals(L10n.tr(labels[i]),buttons[i].getContentDescription());
-            buttons[3].performClick();layout(controls,400,800);
-            assertEquals(312,((View)field(controls,"drawer")).getWidth());
-            for(String key:new String[]{"操作","显示","声音与传输","系统"})assertTrue(row(controls,key).isClickable());
-            assertNotNull(text((View)field(controls,"menu"),"断开连接"));
-            row(controls,"显示").performClick();assertNull(text((View)field(controls,"menu"),"断开连接"));
-            row(controls,"画面设置").performClick();assertTrue(controls.back());
-            assertEquals("DISPLAY",field(controls,"menuPage").toString());
-            assertTrue(controls.back());assertEquals("PANEL",field(controls,"menuPage").toString());
-            View shield=(View)field(controls,"shield");
-            assertTrue(touch(controls,MotionEvent.ACTION_DOWN,1,1));
-            assertTrue(touch(controls,MotionEvent.ACTION_UP,1,1));
-            // 离屏 View 的点击回调可能排队到 attach；单独断言遮罩点击的关闭结果。
-            if(field(controls,"drawer")!=null)shield.performClick();
-            assertNull(field(controls,"drawer"));
-            assertEquals(0,actions.disconnects);assertEquals(0,actions.keys);
+    private static void onMain(Runnable test){InstrumentationRegistry.getInstrumentation().runOnMainSync(test);}
+
+    @Test public void toolbarKeepsUuOrderAndPanelStaysAdjacentAfterRotation(){
+        onMain(()->{
+            SessionControls controls=controls(new Actions());
+            layout(controls,400,800);
+            LinearLayout bar=(LinearLayout)field(controls,"bar");
+            String[] labels={"展示所有窗口","显示桌面","键盘","操作"};
+            for(int i=0;i<labels.length;i++)assertEquals(L10n.tr(labels[i]),bar.getChildAt(i).getContentDescription());
+            assertEquals(controls.getHeight(),bar.getBottom());
+            button(controls,3).performClick();
+            layout(controls,400,800);
+            assertEquals(bar.getTop(),drawer(controls).getBottom());
+            assertEquals(controls.getWidth(),drawer(controls).getWidth());
+            layout(controls,800,400);
+            assertEquals(LinearLayout.VERTICAL,bar.getOrientation());
+            assertEquals(labels.length,bar.getChildCount());
+            for(int i=0;i<labels.length;i++){
+                assertEquals(L10n.tr(labels[labels.length-1-i]),bar.getChildAt(i).getContentDescription());
+            }
+            assertRailFillsHeight(bar);
+            assertEquals(controls.getWidth(),bar.getRight());
+            assertEquals(bar.getLeft(),drawer(controls).getRight());
+            assertEquals(Math.round(controls.getWidth()*.38f),drawer(controls).getWidth());
+            layout(controls,400,800);
+            for(int i=0;i<labels.length;i++)assertEquals(L10n.tr(labels[i]),bar.getChildAt(i).getContentDescription());
+            button(controls,3).performClick();
+            assertNull(drawer(controls));
         });
     }
-    @Test public void keyboardOpensComputerDirectlyAndRailCollapseKeepsItOpen(){
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
-            Actions actions=new Actions();SessionControls controls=controls(actions);layout(controls,800,400);
-            View handle=(View)field(controls,"handle");handle.performClick();
-            ((View[])field(controls,"railButtons"))[0].performClick();layout(controls,800,400);
+
+    @Test public void landscapeRightRailReservesVideoBoundsAndPictureInPictureReclaimsThem(){
+        onMain(()->{
+            SessionControls controls=controls(new Actions());
+            FrameLayout parent=new FrameLayout(controls.getContext());
+            RemoteVideoView remote=new RemoteVideoView(controls.getContext(),null);
+            SessionVideoArea area=new SessionVideoArea(remote,new MobileUi(controls.getContext()));
+            controls.attachGamePad(null,remote);
+            controls.attachMouseBar(area,new VirtualMouseBar(new MobileUi(controls.getContext()),remote.mouseInput));
+            parent.addView(area,new FrameLayout.LayoutParams(-1,-1));
+            parent.addView(controls,new FrameLayout.LayoutParams(-1,-1));
+            layout(parent,440,400);
+            View right=(View)field(controls,"bar");
+            assertEquals(0,remote.getLeft());
+            assertEquals(right.getLeft(),remote.getRight());
+
+            var points=new java.util.ArrayList<Float>();
+            View cursor=remote.getChildAt(1);
+            cursor.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN)points.add(e.getX());return true;});
+            tap(parent,parent.getWidth()-2,1);
+            tap(parent,1,1);tap(parent,remote.getRight()-1,1);
+            assertEquals(java.util.List.of(1f,remote.getWidth()-1f),points);
+
+            button(controls,2).performClick();layout(parent,440,400);
+            assertEquals(View.GONE,right.getVisibility());
+            assertEquals(parent.getWidth(),remote.getRight());
+            points.clear();
+            tap(parent,parent.getWidth()-2,1);
+            assertEquals(java.util.List.of(parent.getWidth()-2f),points);
+            controls.closeKeyboard();layout(parent,440,400);
+            assertEquals(View.VISIBLE,right.getVisibility());
+            assertEquals(right.getLeft(),remote.getRight());
+
+            remote.setPictureInPicture(true);controls.setPictureInPicture(true);layout(parent,440,400);
+            assertEquals(0,remote.getLeft());assertEquals(parent.getWidth(),remote.getRight());
+            remote.setPictureInPicture(false);controls.setPictureInPicture(false);layout(parent,400,800);
+            assertEquals(0,remote.getLeft());assertEquals(parent.getWidth(),remote.getRight());
+        });
+    }
+
+    @Test public void onlyExplicitCollapseLeavesABallAndBothEntrancesRestoreHome(){
+        onMain(()->{
+            SessionControls controls=controls(new Actions());
+            View ball=(View)field(controls,"panelBall");
+            View operation=button(controls,3);
+            layout(controls,800,400);
+            assertEquals(View.GONE,ball.getVisibility());
+            operation.performClick();panelText(controls,"收起").performClick();layout(controls,800,400);
+            assertNull(drawer(controls));assertEquals(View.VISIBLE,ball.getVisibility());
+            assertTrue(ball.getWidth()>=new MobileUi(controls.getContext()).dp(48));
+            assertTrue(ball.getRight()<=((View)field(controls,"bar")).getLeft());
+            layout(controls,400,800);
+            assertEquals(View.VISIBLE,ball.getVisibility());
+            assertTrue(ball.getBottom()<=((View)field(controls,"bar")).getTop());
+            ball.performClick();
+            panelText(controls,"退出远控");assertEquals(View.GONE,ball.getVisibility());
+            panelText(controls,"收起").performClick();operation.performClick();
+            panelText(controls,"退出远控");assertEquals(View.GONE,ball.getVisibility());
+
+            operation.performClick();assertNull(drawer(controls));assertEquals(View.GONE,ball.getVisibility());
+            operation.performClick();((View)field(controls,"shield")).performClick();
+            assertNull(drawer(controls));assertEquals(View.GONE,ball.getVisibility());
+            operation.performClick();assertTrue(controls.back());
+            assertNull(drawer(controls));assertEquals(View.GONE,ball.getVisibility());
+            operation.performClick();panelText(controls,"收起").performClick();button(controls,2).performClick();
+            assertEquals(View.GONE,ball.getVisibility());assertTrue(((RemoteKeyboard)field(controls,"keyboard")).isOpen());
+            operation.performClick();panelText(controls,"收起").performClick();controls.setPictureInPicture(true);
+            assertEquals(View.GONE,ball.getVisibility());assertNull(drawer(controls));
+        });
+    }
+
+    private static void tap(View target,float x,float y){
+        touch(target,MotionEvent.ACTION_DOWN,x,y);
+        touch(target,MotionEvent.ACTION_UP,x,y);
+    }
+
+    @Test public void desktopAndPanelShortcutsRespectAvailability(){
+        onMain(()->{
+            Actions actions=new Actions();
+            SessionControls controls=controls(actions);
+            actions.desktop=false;
+            button(controls,0).performClick();button(controls,1).performClick();
+            assertEquals(0,actions.taskViews);assertEquals(0,actions.desktops);
+            actions.desktop=true;
+            button(controls,0).performClick();button(controls,1).performClick();
+            assertEquals(1,actions.taskViews);assertEquals(1,actions.desktops);
+            actions.pip=false;
+            button(controls,3).performClick();
+            assertFalse(quick(controls,"仅观看").isEnabled());
+            assertFalse(quick(controls,"小窗模式").isEnabled());
+            quick(controls,"旋转屏幕").performClick();quick(controls,"声音").performClick();
+            assertEquals(1,actions.rotations);assertEquals(1,actions.mutes);
+            quick(controls,"退出远控").performClick();
+            assertEquals(1,actions.disconnects);assertNull(drawer(controls));
+            actions.pip=true;
+            button(controls,3).performClick();quick(controls,"小窗模式").performClick();
+            assertEquals(1,actions.smallWindows);assertNull(drawer(controls));
+        });
+    }
+
+    @Test public void keyboardAndPanelCanSwitchWithoutOverlap(){
+        onMain(()->{
+            SessionControls controls=controls(new Actions());
+            layout(controls,800,400);
+            button(controls,3).performClick();button(controls,2).performClick();
+            layout(controls,800,400);
             RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
+            LinearLayout bar=(LinearLayout)field(controls,"bar");
             assertTrue(keyboard.isOpen());assertTrue(keyboard.isComputer());
-            assertTrue(controls.indexOfChild(keyboard)>controls.indexOfChild((View)field(controls,"railScroll")));
-            handle.performClick();assertTrue(keyboard.isOpen());assertTrue((Boolean)field(controls,"mouseVisible"));
-            handle.performClick();layout(controls,800,400);
-            View scroll=(View)field(controls,"railScroll");assertTrue(scroll.getBottom()<=keyboard.getTop());
-            assertTrue(handle.getBottom()<=keyboard.getTop());controls.closeKeyboard();
+            assertNull(drawer(controls));assertEquals(View.GONE,bar.getVisibility());
+            var closeButtons=new java.util.ArrayList<View>();
+            keyboard.findViewsWithText(closeButtons,L10n.tr("收起键盘"),View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            closeButtons.stream().filter(v->((View)v.getParent()).getVisibility()==View.VISIBLE)
+                    .findFirst().orElseThrow().performClick();
+            layout(controls,800,400);
+            assertFalse(keyboard.isOpen());assertEquals(View.VISIBLE,bar.getVisibility());
+            assertRailFillsHeight(bar);
+            button(controls,3).performClick();layout(controls,800,400);
+            assertNotNull(drawer(controls));
         });
     }
-    @Test public void hiddenMouseRemainsHiddenWhenPositioningChanges(){
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
-            Actions actions=new Actions();SessionControls controls=controls(actions);layout(controls,400,800);
-            ((View)field(controls,"handle")).performClick();((View[])field(controls,"railButtons"))[1].performClick();
-            row(controls,"收起鼠标").performClick();assertFalse((Boolean)field(controls,"mouseVisible"));
-            row(controls,"相对鼠标").performClick();assertEquals(1,actions.mouseChanges);
-            controls.setRelative(false);assertFalse((Boolean)field(controls,"mouseVisible"));
-            row(controls,"虚拟鼠标").performClick();assertTrue((Boolean)field(controls,"mouseVisible"));
-            assertNotNull(text((View)field(controls,"menu"),"绝对鼠标"));
-            controls.back();
+
+    private static TextView visibleKey(View view,String key){
+        if(view.getVisibility()!=View.VISIBLE)return null;
+        if(view instanceof TextView label&&(label.getText().toString().equals(L10n.tr(key))
+                ||L10n.tr(key).equals(label.getContentDescription())))return label;
+        if(view instanceof ViewGroup group){
+            for(int i=0;i<group.getChildCount();i++){
+                TextView found=visibleKey(group.getChildAt(i),key);
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+
+    @Test public void landscapeKeyboardKeepsCommonKeysInReach(){
+        onMain(()->{
+            Actions actions=new Actions();
+            SessionControls controls=controls(actions);
+            controls.setHostPlatform("windows");
+            layout(controls,730,410);
+            button(controls,2).performClick();
+            layout(controls,730,410);
+            RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
+            assertTrue(visibleKey(keyboard,"电脑键盘").isSelected());
+            assertNotNull(visibleKey(keyboard,"输入法"));
+            assertNotNull(visibleKey(keyboard,"Space"));
+            assertNull(visibleKey(keyboard,"F12"));
+            assertNull(visibleKey(keyboard,"符号功能"));
+            visibleKey(keyboard,"Ctrl").performClick();
+            visibleKey(keyboard,"C").performClick();
+            assertEquals(0x43,actions.lastKey);
+            assertArrayEquals(new int[]{17},actions.lastModifiers);
+            visibleKey(keyboard,"Space").performClick();
+            assertEquals(32,actions.lastKey);
+            assertArrayEquals(new int[0],actions.lastModifiers);
+            visibleKey(keyboard,"Shift").performClick();
+            visibleKey(keyboard,"!").performClick();
+            assertEquals(0x31,actions.lastKey);
+            assertArrayEquals(new int[]{16},actions.lastModifiers);
+
+            visibleKey(keyboard,"组合键模式").performClick();
+            visibleKey(keyboard,"Ctrl").performClick();
+            visibleKey(keyboard,"C").performClick();
+            visibleKey(keyboard,"V").performClick();
+            assertEquals(0x56,actions.lastKey);
+            assertArrayEquals(new int[]{17},actions.lastModifiers);
+            visibleKey(keyboard,"组合键模式").performClick();
+            visibleKey(keyboard,"V").performClick();
+            assertArrayEquals(new int[0],actions.lastModifiers);
+
+            visibleKey(keyboard,"快捷键").performClick();
+            assertTrue(visibleKey(keyboard,"快捷键").isSelected());
+            assertNull(visibleKey(keyboard,"按键"));
+            assertNull(visibleKey(keyboard,"›"));
+            ((View)visibleKey(keyboard,"F12").getParent()).performClick();
+            assertEquals(0x7B,actions.lastKey);
+            assertArrayEquals(new int[0],actions.lastModifiers);
+            ((View)visibleKey(keyboard,"?").getParent()).performClick();
+            assertEquals(0xBF,actions.lastKey);
+            assertArrayEquals(new int[]{16},actions.lastModifiers);
+            visibleKey(keyboard,"电脑键盘").performClick();
+            assertNull(visibleKey(keyboard,"F12"));
+            layout(controls,410,730);
+            assertNotNull(visibleKey(keyboard,"符号功能"));
         });
     }
-    @Test public void dragCancelAndOutsideGestureDoNotTurnIntoClicks(){
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
+
+    @Test public void shortcutsUseScrollableUuGridWithoutDuplicateKeyLabels(){
+        onMain(()->{
+            Actions actions=new Actions();
+            SessionControls controls=controls(actions);
+            controls.setHostPlatform("windows");
+            layout(controls,730,410);
+            button(controls,2).performClick();
+            layout(controls,730,410);
+            RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
+            visibleKey(keyboard,"快捷键").performClick();
+            layout(controls,730,410);
+            for(String removed:new String[]{"常用","按键","系统","我的","上一页","下一页","管理与自定义"})
+                assertNull(removed,visibleKey(keyboard,removed));
+            TextView edit=visibleKey(keyboard,"编辑");
+            assertNotNull(edit);
+            View grid=findType(keyboard,android.widget.GridLayout.class);
+            assertNotNull(grid);
+            assertEquals(6,((android.widget.GridLayout)grid).getColumnCount());
+            ViewGroup copy=(ViewGroup)visibleKey(keyboard,"复制").getParent();
+            assertEquals("Ctrl+C",((TextView)copy.getChildAt(0)).getText().toString());
+            assertEquals(L10n.tr("复制"),((TextView)copy.getChildAt(1)).getText().toString());
+            ViewGroup closeWindow=(ViewGroup)visibleKey(keyboard,"关闭窗口").getParent();
+            closeWindow.performClick();
+            assertEquals(0x73,actions.lastKey);
+            assertArrayEquals(new int[]{18},actions.lastModifiers);
+            ViewGroup lockScreen=(ViewGroup)visibleKey(keyboard,"锁定屏幕").getParent();
+            lockScreen.performClick();
+            assertEquals(0x4C,actions.lastKey);
+            assertArrayEquals(new int[]{91},actions.lastModifiers);
+            actions.chords=0;
+            assertEquals("长组合键仍保持一行，不把末尾字符挤到下一行",1,visibleKey(keyboard,"Ctrl+Shift+Esc").getMaxLines());
+            assertTrue(((View)edit.getParent()).isClickable());
+            ViewGroup esc=(ViewGroup)visibleKey(keyboard,"Esc").getParent();
+            assertEquals("单按键不能重复展示标题和键名",1,esc.getChildCount());
+            assertTrue(esc.getHeight()>=new MobileUi(controls.getContext()).dp(48));
+            android.widget.ScrollView scroll=(android.widget.ScrollView)findType(keyboard,android.widget.ScrollView.class);
+            assertNotNull(scroll);
+            assertTrue("全部快捷键可纵向滚动，而非每页只留六项",grid.getHeight()>scroll.getHeight());
+            dragAcrossKeyboard(keyboard,visibleKey(keyboard,"剪切"),visibleKey(keyboard,"复制"));
+            assertEquals("滚动不向远端发键",0,actions.chords);
+            copy.performClick();
+            assertEquals(0x43,actions.lastKey);
+            assertArrayEquals(new int[]{17},actions.lastModifiers);
+            scroll.scrollTo(0,0);
+            layout(controls,410,730);
+            grid=findType(keyboard,android.widget.GridLayout.class);
+            assertNotNull(grid);
+            assertEquals(3,((android.widget.GridLayout)grid).getColumnCount());
+            keyboard.close();
+        });
+    }
+
+    private static View findType(View view,Class<?> type){
+        if(view.getVisibility()!=View.VISIBLE)return null;
+        if(type.isInstance(view))return view;
+        if(view instanceof ViewGroup group)for(int i=0;i<group.getChildCount();i++){
+            View found=findType(group.getChildAt(i),type);
+            if(found!=null)return found;
+        }
+        return null;
+    }
+
+    @Test public void landscapeComputerKeyboardSwipesWithoutSendingKeys(){
+        onMain(()->{
+            Actions actions=new Actions();
+            SessionControls controls=controls(actions);
+            controls.setHostPlatform("windows");
+            layout(controls,730,410);
+            button(controls,2).performClick();
+            layout(controls,730,410);
+            RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
+            TextView tab=visibleKey(keyboard,"电脑键盘");
+            TextView ctrl=visibleKey(keyboard,"Ctrl");
+            dragAcrossKeyboard(keyboard,visibleKey(keyboard,"Win"),visibleKey(keyboard,"组合键模式"));
+            assertNotNull(visibleKey(keyboard,"T"));
+            assertFalse(visibleKey(keyboard,"Win").isSelected());
+            ctrl.performClick();
+            layout(controls,730,410);
+            ctrl=visibleKey(keyboard,"Ctrl");
+
+            // 滑动从可点击的按键起手，并在同一行的另一个键上抬起。
+            dragAcrossKeyboard(keyboard,visibleKey(keyboard,"T"),visibleKey(keyboard,"W"));
+            layout(controls,730,410);
+            assertEquals(0,actions.chords);
+            assertSame(tab,visibleKey(keyboard,"电脑键盘"));
+            assertSame(ctrl,visibleKey(keyboard,"Ctrl"));
+            assertTrue(ctrl.isSelected());
+            assertTrue(tab.isSelected());
+            assertNull(visibleKey(keyboard,"T"));
+            visibleKey(keyboard,"F12").performClick();
+            assertEquals(0x7B,actions.lastKey);
+            assertArrayEquals(new int[]{17},actions.lastModifiers);
+            assertFalse(visibleKey(keyboard,"Ctrl").isSelected());
+            visibleKey(keyboard,"Shift").performClick();
+            visibleKey(keyboard,"?").performClick();
+            assertEquals(0xBF,actions.lastKey);
+            assertArrayEquals(new int[]{16},actions.lastModifiers);
+            visibleKey(keyboard,"Shift").performClick();
+            visibleKey(keyboard,"+").performClick();
+            assertEquals(0xBB,actions.lastKey);
+            assertArrayEquals(new int[]{16},actions.lastModifiers);
+            visibleKey(keyboard,"PrtScr").performClick();
+            assertEquals(0x2C,actions.lastKey);
+
+            layout(controls,730,410);
+            dragAcrossKeyboard(keyboard,visibleKey(keyboard,"F4"),visibleKey(keyboard,"F3"));
+            assertNotNull(visibleKey(keyboard,"F12"));
+            // 横滑已接管手势，即使抬手落到修饰键行也不能触发按键。
+            dragAcrossKeyboard(keyboard,visibleKey(keyboard,"F2"),visibleKey(keyboard,"Win"));
+            assertFalse(visibleKey(keyboard,"Win").isSelected());
+            assertEquals(4,actions.chords);
+            assertNull(visibleKey(keyboard,"F12"));
+            assertNotNull(visibleKey(keyboard,"T"));
+        });
+    }
+
+    private static void dragAcrossKeyboard(RemoteKeyboard keyboard,View from,View to){
+        android.graphics.Rect start=new android.graphics.Rect(0,0,from.getWidth(),from.getHeight());
+        android.graphics.Rect end=new android.graphics.Rect(0,0,to.getWidth(),to.getHeight());
+        keyboard.offsetDescendantRectToMyCoords(from,start);
+        keyboard.offsetDescendantRectToMyCoords(to,end);
+        float x=start.exactCenterX(), y=start.exactCenterY(), dx=end.exactCenterX()-x;
+        assertTrue(touch(keyboard,MotionEvent.ACTION_DOWN,x,y));
+        touch(keyboard,MotionEvent.ACTION_MOVE,x+dx/2,y);
+        touch(keyboard,MotionEvent.ACTION_MOVE,x+dx,end.exactCenterY());
+        touch(keyboard,MotionEvent.ACTION_UP,x+dx,end.exactCenterY());
+    }
+
+    @Test public void outsideGesturesReachRemoteOnlyWhenPanelIsClosed(){
+        onMain(()->{
             SessionControls controls=controls(new Actions());
             FrameLayout parent=new FrameLayout(controls.getContext());
             View remote=new View(controls.getContext());
-            var received=new java.util.ArrayList<Integer>();
-            remote.setOnTouchListener((view,event)->{received.add(event.getActionMasked());return true;});
+            var events=new java.util.ArrayList<Integer>();
+            remote.setOnTouchListener((view,event)->{events.add(event.getActionMasked());return true;});
             parent.addView(remote,new FrameLayout.LayoutParams(-1,-1));
             parent.addView(controls,new FrameLayout.LayoutParams(-1,-1));
             layout(parent,400,800);
-            View handle=(View)field(controls,"handle");float old= (Float)field(controls,"handleCenter");
-            touch(handle,MotionEvent.ACTION_DOWN,5,5);touch(handle,MotionEvent.ACTION_MOVE,5,150);touch(handle,MotionEvent.ACTION_UP,5,150);
-            assertFalse((Boolean)field(controls,"railOpen"));assertNotEquals(old,(Float)field(controls,"handleCenter"));
-            touch(handle,MotionEvent.ACTION_DOWN,5,5);touch(handle,MotionEvent.ACTION_CANCEL,5,5);touch(handle,MotionEvent.ACTION_UP,5,5);
-            assertFalse((Boolean)field(controls,"railOpen"));
-            handle.performClick();layout(parent,400,800);
             touch(parent,MotionEvent.ACTION_DOWN,1,1);
-            // 从按钮外开始，移进把手区域后仍由下层接收整个手势。
-            touch(parent,MotionEvent.ACTION_MOVE,handle.getLeft()+1,handle.getTop()+1);
-            touch(parent,MotionEvent.ACTION_UP,handle.getLeft()+1,handle.getTop()+1);
-            assertEquals(java.util.Arrays.asList(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP),received);
-            assertFalse((Boolean)field(controls,"railOpen"));
+            touch(parent,MotionEvent.ACTION_MOVE,1,parent.getHeight()-2);
+            touch(parent,MotionEvent.ACTION_UP,1,parent.getHeight()-2);
+            assertEquals(java.util.List.of(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP),events);
+            button(controls,3).performClick();layout(parent,400,800);events.clear();
+            assertTrue(touch(parent,MotionEvent.ACTION_DOWN,1,1));
+            assertTrue(touch(parent,MotionEvent.ACTION_UP,1,1));
+            assertTrue(events.isEmpty());
+            if(drawer(controls)!=null)((View)field(controls,"shield")).performClick();
+            assertNull(drawer(controls));
         });
     }
-    @Test public void leftDockOnlyMirrorsPositionAndLandscapeDrawerUses55Percent(){
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
-            Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
-            var prefs=context.getSharedPreferences("settings",Context.MODE_PRIVATE);boolean existed=prefs.contains(SessionControls.RAIL_LEFT),saved=prefs.getBoolean(SessionControls.RAIL_LEFT,false);
-            try{
-                prefs.edit().putBoolean(SessionControls.RAIL_LEFT,true).commit();
-                SessionControls controls=controls(new Actions());layout(controls,800,400);
-                View handle=(View)field(controls,"handle");assertEquals(0,handle.getLeft());handle.performClick();layout(controls,800,400);
-                assertTrue(((View)field(controls,"railScroll")).getLeft()>=handle.getRight());
-                View[] buttons=(View[])field(controls,"railButtons");assertEquals(L10n.tr("键盘"),buttons[0].getContentDescription());
-                buttons[3].performClick();layout(controls,800,400);assertEquals(440,((View)field(controls,"drawer")).getWidth());controls.back();
-            }finally{if(existed)prefs.edit().putBoolean(SessionControls.RAIL_LEFT,saved).commit();else prefs.edit().remove(SessionControls.RAIL_LEFT).commit();}
+
+    @Test public void panelInputAndSubpagesKeepExistingRoutes(){
+        onMain(()->{
+            Actions actions=new Actions();SessionControls controls=controls(actions);
+            button(controls,3).performClick();
+            for(String key:new String[]{"显示","安全","外设","更多","系统快捷操作"})assertTrue(row(controls,key).isClickable());
+            assertFalse(row(controls,"启用按键映射").isClickable());
+            panelText(controls,"屏幕触控").performClick();
+            assertEquals(1,actions.mouseChanges);
+            controls.setRelative(false);
+            panelText(controls,"虚拟鼠标");
+            row(controls,"显示").performClick();row(controls,"画面设置").performClick();
+            assertTrue(controls.back());assertTrue(row(controls,"显示器").isClickable());
+            assertTrue(controls.back());assertNotNull(panelText(controls,"退出远控"));
+            row(controls,"更多").performClick();assertTrue(row(controls,"发送文件").isClickable());
         });
     }
-    @Test public void railStaysVisibleBeforeHandleIsOpened(){
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
-            SessionControls controls=controls(new Actions());layout(controls,400,800);
-            assertEquals(View.VISIBLE,((View)field(controls,"railScroll")).getVisibility());
-            assertFalse((Boolean)field(controls,"railOpen"));
-            // 紧凑态不展开也能直接进入操作面板。
-            ((View[])field(controls,"railButtons"))[3].performClick();layout(controls,400,800);
-            assertEquals("PANEL",field(controls,"menuPage").toString());
+
+    @Test public void pointerModeDefaultsToArrowOnlyAndKeepsItsOwnButtonSetting(){
+        onMain(()->{
+            Actions actions=new Actions();
+            SessionControls controls=controls(actions);
+            Context context=controls.getContext();
+            MobileUi ui=new MobileUi(context);
+            FrameLayout parent=new FrameLayout(context);
+            RemoteVideoView remote=new RemoteVideoView(context,null);
+            VirtualMouseBar mouseBar=new VirtualMouseBar(ui,remote.mouseInput);
+            SessionVideoArea area=new SessionVideoArea(remote,ui);
+            parent.addView(area,new FrameLayout.LayoutParams(-1,-1));
+            parent.addView(controls,new FrameLayout.LayoutParams(-1,-1));
+            controls.attachGamePad(null,remote);
+            controls.attachMouseBar(area,mouseBar);
+            layout(parent,400,800);
+            assertEquals(View.GONE,mouseBar.getVisibility());
+
+            button(controls,3).performClick();
+            row(controls,"显示鼠标按键").performClick();
+            assertEquals(View.GONE,mouseBar.getVisibility());
+            button(controls,3).performClick();
+            assertEquals(View.VISIBLE,mouseBar.getVisibility());
+            assertEquals(0,actions.mouseChanges);
+
+            controls.setRelative(false);
+            button(controls,3).performClick();
+            row(controls,"虚拟鼠标").performClick();
+            button(controls,3).performClick();
+            assertEquals(View.GONE,mouseBar.getVisibility());
+            controls.setRelative(true);
+            assertEquals(View.VISIBLE,mouseBar.getVisibility());
+
+            button(controls,3).performClick();
+            row(controls,"显示鼠标按键").performClick();
+            button(controls,3).performClick();
+            layout(parent,800,400);
+            assertEquals(View.GONE,mouseBar.getVisibility());
         });
     }
-    @Test public void panelQuickActionsReachHostActions(){
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
-            Actions actions=new Actions();SessionControls controls=controls(actions);layout(controls,400,800);
-            ((View[])field(controls,"railButtons"))[3].performClick();layout(controls,400,800);
-            // 快捷行标签是 caption 的唯一文本，父级 column 承载点击。
-            ((View)text((View)field(controls,"menu"),"横屏").getParent()).performClick();
-            assertEquals(1,actions.landscapes);
-            ((View)text((View)field(controls,"menu"),"声音").getParent()).performClick();
-            assertEquals(1,actions.mutes);
-            ((View)text((View)field(controls,"menu"),"收起鼠标").getParent()).performClick();
-            assertFalse((Boolean)field(controls,"mouseVisible"));
-            ((View)text((View)field(controls,"menu"),"显示器").getParent()).performClick();
-            assertEquals("DISPLAY",field(controls,"menuPage").toString());
+
+    @Test public void panelHomeKeepsCompactStatusAndGroupedInput(){
+        onMain(()->{
+            SessionControls controls=controls(new Actions());
+            button(controls,3).performClick();layout(controls,800,400);
+            ViewGroup menu=(ViewGroup)field(controls,"menu");
+            assertNull("首页不再占用独立的大标题行",text(menu,"操作"));
+            View collapse=panelText(controls,"收起");
+            MobileUi ui=new MobileUi(controls.getContext());
+            assertTrue(collapse.isClickable());
+            assertTrue(collapse.getWidth()>=ui.dp(48));assertTrue(collapse.getHeight()>=ui.dp(48));
+            View tile=quick(controls,"退出远控");
+            assertNotNull("快捷项图文使用同一按钮背景",tile.getBackground());
+            assertTrue(tile.getWidth()>=ui.dp(48));assertTrue(tile.getHeight()>=ui.dp(48));
+            View touch=row(controls,"平板触控模式"),mouse=row(controls,"显示鼠标按键");
+            assertSame(touch.getParent(),mouse.getParent());
+            assertSame(touch.getParent(),panelText(controls,"屏幕触控").getParent().getParent());
+            assertNull("组内行不再各套一张卡片",touch.getBackground());
+            assertNotNull(((View)touch.getParent()).getBackground());
         });
     }
-    @Test public void statusBarShowsStatisticsAndOpensNetworkPage(){
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
-            SessionControls controls=controls(new Actions());layout(controls,400,800);
-            View bar=(View)field(controls,"statusBar");assertEquals(View.GONE,bar.getVisibility());
-            controls.videoSize(1920,1080);assertEquals(View.VISIBLE,bar.getVisibility());
+
+    @Test public void panelStatusUpdatesInPlaceAndOpensNetworkDetails(){
+        onMain(()->{
+            SessionControls controls=controls(new Actions());
+            button(controls,3).performClick();
             controls.statistics(new RemoteNetworkStatistics.Snapshot(null,60,1920,1080,12,20,"",""));
-            String shown=((TextView)field(controls,"statusText")).getText().toString();
+            String shown=((TextView)field(controls,"connectionStats")).getText().toString();
             assertTrue(shown.contains("1920 × 1080"));assertTrue(shown.contains("60 FPS"));assertTrue(shown.contains("12 ms"));
-            bar.performClick();assertEquals("NETWORK",field(controls,"menuPage").toString());
-            // 抽屉压住状态条会露半截文字，面板打开时隐藏、关闭后恢复。
-            assertEquals(View.INVISIBLE,bar.getVisibility());
-            while(field(controls,"drawer")!=null)controls.back();
-            assertEquals(View.VISIBLE,bar.getVisibility());
-        });
-    }
-    @Test public void statusBarReflectsPrivacyScreen(){
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
-            SessionControls controls=controls(new Actions());layout(controls,400,800);controls.videoSize(1920,1080);
             RemotePrivacyScreen privacy=new RemotePrivacyScreen();
             privacy.state=3;privacy.overlay=true;privacy.received=true;privacy.supported=true;
             privacy.receivedAt=android.os.SystemClock.elapsedRealtime();
-            controls.privacyScreen(privacy);
-            View icon=(View)field(controls,"statusPrivacyIcon");assertEquals(View.VISIBLE,icon.getVisibility());
-            privacy.state=1;privacy.overlay=false;privacy.receivedAt=android.os.SystemClock.elapsedRealtime();
-            controls.privacyScreen(privacy);assertEquals(View.GONE,icon.getVisibility());
+            controls.privacyScreen(privacy);panelText(controls,"隐私屏已开启");
+            privacy.state=1;privacy.overlay=false;controls.privacyScreen(privacy);panelText(controls,"隐私屏已关闭");
+            row(controls,"网络状态").performClick();panelText(controls,"连接延时（RTT）");
+            assertTrue(controls.back());panelText(controls,"退出远控");
         });
     }
 }

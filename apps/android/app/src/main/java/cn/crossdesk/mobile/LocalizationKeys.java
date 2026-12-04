@@ -224,6 +224,8 @@ final class LocalizationKeys {
         IDS.put("等待远端屏幕信息", R.string.text_5ee880e2524a983a);
         IDS.put("等待远端画面…", R.string.text_674c723a85ee7f57);
         IDS.put("等待隐私授权", R.string.text_119f0483da4756c4);
+        IDS.put("输入法", R.string.text_aa3a904604cb35cc);
+        IDS.put("组合键模式", R.string.text_99e233a5db3f97ef);
         IDS.put("系统键盘", R.string.text_7916071c1a8ee458);
         IDS.put("绝对位置", R.string.text_02e9ba6fda719e2e);
         IDS.put("绝对鼠标", R.string.text_8527c8c6d1ccc1ca);
@@ -441,6 +443,8 @@ final class LocalizationKeys {
         IDS.put("右侧", R.string.text_1cf1d4d0b24b0b16);
         IDS.put("操作面板", R.string.text_d3c7a38bd8d5efaa);
         IDS.put("操作", R.string.text_ed31fbb483ee1b0a);
+        IDS.put("收起", R.string.text_afd4b783536b8297);
+        IDS.put("展开操作面板", R.string.text_8345da97aaadbc3d);
         IDS.put("显示", R.string.text_4e1449e7d5e50593);
         IDS.put("声音与传输", R.string.text_c03dc0662f27b5da);
         IDS.put("鼠标", R.string.text_f93ba1b7e9289659);
@@ -457,6 +461,20 @@ final class LocalizationKeys {
         IDS.put("适应屏幕", R.string.text_faae893f13f5675b);
         IDS.put("横屏", R.string.text_055a6b3a3de7a788);
         IDS.put("竖屏", R.string.text_c35bd83b94b433f4);
+        IDS.put("展示所有窗口", R.string.text_3c0d93f66b28da96);
+        IDS.put("退出远控", R.string.text_5a767b28ce1b0564);
+        IDS.put("旋转屏幕", R.string.text_5809b1531fd7298a);
+        IDS.put("仅观看", R.string.text_66fa8c7999229c6f);
+        IDS.put("小窗模式", R.string.text_c12f385dbcc8ac3c);
+        IDS.put("安全", R.string.text_afb63a620bdcff15);
+        IDS.put("外设", R.string.text_949926cfe6197f3c);
+        IDS.put("更多", R.string.text_38844b135cf70dfc);
+        IDS.put("启用按键映射", R.string.text_6c01a96ea61d7b81);
+        IDS.put("系统快捷操作", R.string.text_0796c123249cf169);
+        IDS.put("屏幕触控", R.string.text_906fec90ace905e6);
+        IDS.put("鼠标指针", R.string.text_a34dc213ad56b0db);
+        IDS.put("平板触控模式", R.string.text_fd36e8a7b42d8513);
+        IDS.put("显示鼠标按键", R.string.text_324e52ddde0ab9d3);
     }
     private LocalizationKeys() {}
 }

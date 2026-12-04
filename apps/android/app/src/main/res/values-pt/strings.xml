@@ -218,6 +218,8 @@
     <string name="text_5ee880e2524a983a" formatted="false">"Aguardando informações da tela remota"</string>
     <string name="text_674c723a85ee7f57" formatted="false">"Aguardando a tela remota..."</string>
     <string name="text_119f0483da4756c4" formatted="false">"Aguardando autorização de privacidade"</string>
+    <string name="text_aa3a904604cb35cc" formatted="false">"Entrada de texto"</string>
+    <string name="text_99e233a5db3f97ef" formatted="false">"Modo de combinação"</string>
     <string name="text_7916071c1a8ee458" formatted="false">"Teclado do sistema"</string>
     <string name="text_02e9ba6fda719e2e" formatted="false">"Toque direto"</string>
     <string name="text_8527c8c6d1ccc1ca" formatted="false">"Rato Absoluto"</string>
@@ -435,6 +437,8 @@
     <string name="text_1cf1d4d0b24b0b16" formatted="false">"Direita"</string>
     <string name="text_d3c7a38bd8d5efaa" formatted="false">"Painel de controle"</string>
     <string name="text_ed31fbb483ee1b0a" formatted="false">"Controles"</string>
+    <string name="text_afd4b783536b8297" formatted="false">"Recolher"</string>
+    <string name="text_8345da97aaadbc3d" formatted="false">"Abrir painel de controles"</string>
     <string name="text_4e1449e7d5e50593" formatted="false">"Exibição"</string>
     <string name="text_c03dc0662f27b5da" formatted="false">"Áudio e transferência"</string>
     <string name="text_f93ba1b7e9289659" formatted="false">"Mouse"</string>
@@ -451,4 +455,18 @@
     <string name="text_faae893f13f5675b" formatted="false">"Ajustar à tela"</string>
     <string name="text_055a6b3a3de7a788" formatted="false">"Paisagem"</string>
     <string name="text_c35bd83b94b433f4" formatted="false">"Retrato"</string>
+    <string name="text_3c0d93f66b28da96" formatted="false">"Mostrar todas as janelas"</string>
+    <string name="text_5a767b28ce1b0564" formatted="false">"Sair do controle remoto"</string>
+    <string name="text_5809b1531fd7298a" formatted="false">"Girar a tela"</string>
+    <string name="text_66fa8c7999229c6f" formatted="false">"Somente visualização"</string>
+    <string name="text_c12f385dbcc8ac3c" formatted="false">"Modo picture-in-picture"</string>
+    <string name="text_afb63a620bdcff15" formatted="false">"Segurança"</string>
+    <string name="text_949926cfe6197f3c" formatted="false">"Periféricos"</string>
+    <string name="text_38844b135cf70dfc" formatted="false">"Mais"</string>
+    <string name="text_6c01a96ea61d7b81" formatted="false">"Ativar mapeamento de teclas"</string>
+    <string name="text_0796c123249cf169" formatted="false">"Atalhos do sistema"</string>
+    <string name="text_906fec90ace905e6" formatted="false">"Controle por toque na tela"</string>
+    <string name="text_a34dc213ad56b0db" formatted="false">"Ponteiro do mouse"</string>
+    <string name="text_fd36e8a7b42d8513" formatted="false">"Modo de toque para tablet"</string>
+    <string name="text_324e52ddde0ab9d3" formatted="false">"Mostrar botões do mouse"</string>
 </resources>

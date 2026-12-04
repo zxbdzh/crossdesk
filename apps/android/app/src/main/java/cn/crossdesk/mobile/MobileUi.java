@@ -124,6 +124,8 @@ final class MobileUi {
                     // 两段对向圆弧 + 端点箭头，表示旋转屏幕方向。
                     c.drawArc(4,4,20,20,20,130,false,paint);path(c,5.07f,16.0f,5.33f,18.99f,7.53f,17.72f);
                     c.drawArc(4,4,20,20,200,130,false,paint);path(c,18.93f,8.0f,18.67f,5.01f,16.47f,6.28f);break;
+                case "edit":
+                    path(c,4,16,15,5,19,9,8,20,3,21,4,16);path(c,13,7,17,11);break;
                 case "close":path(c,6,6,18,18);path(c,18,6,6,18);break;
                 case "arrow":path(c,4,12,20,12);path(c,14,6,20,12,14,18);break;
                 case "keyboard_hide":
@@ -134,6 +136,14 @@ final class MobileUi {
                 case "keyboard":
                     c.drawRoundRect(2,5,22,19,3,3,paint);for(int y=9;y<=12;y+=3)for(int x=6;x<=18;x+=4)c.drawPoint(x,y,paint);c.drawLine(7,16,17,16,paint);break;
                 case "display":c.drawRoundRect(2,3,22,17,2,2,paint);path(c,12,17,12,21);path(c,7,21,17,21);break;
+                case "windows":
+                    c.drawRoundRect(2,7,17,21,2,2,paint);path(c,7,3,21,3,21,16);break;
+                case "grid":
+                    for(int y=3;y<=13;y+=10)for(int x=3;x<=13;x+=10)c.drawRoundRect(x,y,x+8,y+8,1,1,paint);break;
+                case "exit":
+                    path(c,11,4,4,4,4,20,11,20);path(c,9,12,21,12);path(c,17,8,21,12,17,16);break;
+                case "pip":
+                    c.drawRoundRect(2,4,22,20,2,2,paint);c.drawRoundRect(12,12,19,17,1,1,paint);break;
                 case "sliders":
                     for(int y=6;y<=18;y+=6){c.drawLine(3,y,21,y,paint);c.drawCircle(y==12?15:8,y,2,paint);}break;
                 case "audio":path(c,3,9,7,9,12,4,12,20,7,15,3,15,3,9);c.drawArc(10,5,21,19,-65,130,false,paint);break;

@@ -41,7 +41,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private final int dragSlop;
     private final RemoteViewport viewport = new RemoteViewport();
     private final RemoteViewport pictureInPictureViewport = new RemoteViewport();
-    private boolean pictureInPicture;
+    private boolean pictureInPicture, landscapeLayout;
     private int frameWidth = 16, frameHeight = 9;
     private float x = .5f, y = .5f;
     private final TwoFingerScroll scroll;
@@ -143,7 +143,11 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     void setPictureInPicture(boolean value) {
         if(pictureInPicture==value)return;
         releaseMouse();pictureInPicture=value;refreshCursorVisibility();fit();
+        // 小窗只显示远端画面，通知父布局归还侧栏空间。
+        requestLayout();
     }
+    boolean isPictureInPicture() { return pictureInPicture; }
+    void setLandscapeLayout(boolean value) { landscapeLayout = value; }
     Rect pictureInPictureBounds() {
         Rect bounds=new Rect();video.getGlobalVisibleRect(bounds);return bounds;
     }
@@ -231,28 +235,6 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         else viewport.zoomBy(factor,getWidth()/2f,getHeight()/2f);
         applyViewport();
     }
-    void copyControlBackdrop(Rect region,java.util.function.BiConsumer<Bitmap,Rect> completion){
-        Surface surface=video.getHolder().getSurface();
-        float width=viewport.width(),height=viewport.height();
-        Rect buffer=video.getHolder().getSurfaceFrame();
-        if(!surface.isValid()||width<=0||height<=0||buffer.isEmpty())return;
-        float left=viewport.left(),top=viewport.top();
-        Rect overlap=new Rect(Math.round(left),Math.round(top),Math.round(left+width),Math.round(top+height));
-        if(!overlap.intersect(region))return;
-        // 只采样抽屉背后的画面，以小图做模糊；不抓控制区、键盘或其他窗口。
-        // Surface 缓冲区按本地适配尺寸布局，不能拿远端帧分辨率当作采样坐标。
-        Rect source=new Rect(Math.max(0,(int)((overlap.left-left)*buffer.width()/width)),
-                Math.max(0,(int)((overlap.top-top)*buffer.height()/height)),
-                Math.min(buffer.width(),Math.round((overlap.right-left)*buffer.width()/width)),
-                Math.min(buffer.height(),Math.round((overlap.bottom-top)*buffer.height()/height)));
-        if(source.isEmpty())return;
-        Bitmap bitmap=Bitmap.createBitmap(Math.max(1,overlap.width()/4),Math.max(1,overlap.height()/4),Bitmap.Config.ARGB_8888);
-        try{
-            PixelCopy.request(surface,source,bitmap,result->{
-                if(result==PixelCopy.SUCCESS)completion.accept(bitmap,overlap);else bitmap.recycle();
-            },new Handler(Looper.getMainLooper()));
-        }catch(IllegalArgumentException error){bitmap.recycle();}
-    }
     void setKeyboardInset(int inset) {
         if (viewport.setKeyboardInset(inset)) {
             twoFingerTap.cancel();
@@ -279,7 +261,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         twoFingerTap.cancel();
         if (getWidth() == 0 || getHeight() == 0) return;
         RemoteViewport active=pictureInPicture?pictureInPictureViewport:viewport;
-        active.fit(getWidth(), getHeight(), frameWidth, frameHeight);
+        // 扣除右栏后，画面区可能比自身高度窄，仍按会话外层方向避让键盘。
+        active.fit(getWidth(), getHeight(), frameWidth, frameHeight, !pictureInPicture && landscapeLayout);
         video.setLayoutParams(new LayoutParams(active.baseWidth(),active.baseHeight(),android.view.Gravity.CENTER));
         applyViewport();
     }

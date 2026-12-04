@@ -589,9 +589,8 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private void sessionScreen(boolean autoLandscape){
         installRoot("session",true);remoteOrientation.begin(autoLandscape,!isTablet()&&!isInMultiWindowMode());video=new RemoteVideoView(this,session);video.setRelative(preferences.getBoolean("relativeMouse",true));
         video.setFixedPicture(preferences.getBoolean(FIXED_PICTURE, false));
-        // Video, cursor and touch input must share the area inside system bars
-        // and display cutouts; fitting to the outer canvas hides image edges.
-        safeArea.addView(video,0,new FrameLayout.LayoutParams(-1,-1));
+        SessionVideoArea videoArea=new SessionVideoArea(video,ui);
+        safeArea.addView(videoArea,0,new FrameLayout.LayoutParams(-1,-1));
         controls=new SessionControls(this,ui,video::setKeyboardInset,new SessionControls.Actions(){
             public void disconnect(){confirmDisconnect();}public void display(){selectDisplay();}public void clipboard(){MainActivity.this.clipboard();}
             public void sendFile(){chooseFile();}public void saveFile(){saveReceivedFile();}public void secureAttention(){MainActivity.this.secureAttention();}
@@ -599,6 +598,12 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             public boolean landscapeAvailable(){return remoteOrientation.landscapeAvailable();}
             public boolean landscapeLocked(){return remoteOrientation.lockedLandscape();}
             public void toggleLandscape(){remoteOrientation.toggleLandscape();}
+            public boolean desktopShortcutsAvailable(){return ready&&session!=null&&"windows".equals(hostPlatform);}
+            // 这两个动作使用 Windows 键，不能复用发送 Ctrl 的通用快捷键入口。
+            public void taskView(){if(desktopShortcutsAvailable())chord(0x09,new int[]{0x5B});}
+            public void showDesktop(){if(desktopShortcutsAvailable())chord(0x44,new int[]{0x5B});}
+            public boolean pictureInPictureAvailable(){return canUsePictureInPicture()&&pictureInPicture.canEnter();}
+            public void enterPictureInPicture(){enterRemotePictureInPicture();}
             public void key(int code){tapKey(code);}
             public boolean textEdit(int count,String value){return sendTextEdit(count,value);}
             public void chord(int code,int[] modifiers){if(ready&&session!=null)session.chord(code,modifiers);}public void shortcut(int code){MainActivity.this.shortcut(code);}public void text(String value){sendText(value);}
@@ -620,7 +625,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         });controls.setHostPlatform(hostPlatform);controls.setRelative(preferences.getBoolean("relativeMouse",true));controls.setMuted(muted);controls.videoSettings(videoSettings);controls.displayResolutions(displayResolutions,selectedDisplay);root.addView(controls,new LinearLayout.LayoutParams(-1,-1));getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         controls.attachGamePad(session,video);
         video.videoBottomChanged = controls::videoBottomChanged;
-        controls.attachMouseBar(safeArea,safeArea.indexOfChild(root),new VirtualMouseBar(ui,video.mouseInput));
+        controls.attachMouseBar(videoArea,new VirtualMouseBar(ui,video.mouseInput));
         privacyChanged();
         video.remoteFocusChanged=()->{if(controls!=null)controls.resetKeyboardContext();};
         controls.requestApplyInsets();
@@ -654,11 +659,6 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         LinearLayout content=formPage("settings",L10n.tr("设置"),()->home(""));
         LinearLayout mouse=section(content,L10n.tr("鼠标控制"),MobileUi.SETTINGS_CARD_RADIUS);mouse.setPadding(dp(12),dp(12),dp(12),dp(12));boolean relative=preferences.getBoolean("relativeMouse",true);
         mouse.addView(segments(new String[]{L10n.tr("相对位置"),L10n.tr("绝对位置")},relative?0:1,true,index->preferences.edit().putBoolean("relativeMouse",index==0).apply()));
-        LinearLayout railPosition=section(content,L10n.tr("侧栏位置"),MobileUi.SETTINGS_CARD_RADIUS);
-        railPosition.setPadding(dp(12),dp(12),dp(12),dp(12));
-        railPosition.addView(segments(new String[]{L10n.tr("左侧"),L10n.tr("右侧")},
-                preferences.getBoolean(SessionControls.RAIL_LEFT,false)?0:1,true,
-                index->preferences.edit().putBoolean(SessionControls.RAIL_LEFT,index==0).apply()));
         LinearLayout panning = section(content, L10n.tr("光标贴边时画面行为"), MobileUi.SETTINGS_CARD_RADIUS,
                 L10n.tr("放大后可用三指拖动画面。"));
         panning.setPadding(dp(12), dp(12), dp(12), dp(12));
