@@ -53,6 +53,8 @@ final class SessionControls extends FrameLayout {
     private final LinearLayout statusBar;
     private final TextView statusText;
     private final MobileUi.Icon statusPrivacyIcon;
+    // 有画面后状态条才该出现；面板打开期间临时隐藏，关闭时按此恢复。
+    private boolean statusReady;
     private final Rect hitRect = new Rect();
     private LinearLayout menu;
     private FrameLayout drawer;
@@ -260,7 +262,8 @@ final class SessionControls extends FrameLayout {
     private void toggleMouse(){cancelMouseInput();mouseVisible=!mouseVisible;positionMouse();refreshMenu(Page.MOUSE);refreshMenu(Page.PANEL);}
     private void positionMouse(){
         if(mouseBar==null)return;
-        boolean visible=!gameActive&&(gameVideo==null||!gameVideo.nativeTouchEnabled())&&!pictureInPicture&&mouseVisible&&waiting.getVisibility()==GONE;
+        // 横屏面板会铺到画面底部，鼠标条压住最后一行，打开面板期间一并隐藏。
+        boolean visible=!gameActive&&(gameVideo==null||!gameVideo.nativeTouchEnabled())&&!pictureInPicture&&mouseVisible&&waiting.getVisibility()==GONE&&drawer==null;
         if (!visible) {
             if (mouseBar.getVisibility() == VISIBLE) cancelMouseInput();
             mouseBar.setVisibility(GONE);
@@ -277,7 +280,7 @@ final class SessionControls extends FrameLayout {
     void setMuted(boolean value){muted=value;refreshMenu(Page.TRANSFER);refreshMenu(Page.PANEL);}
     void videoSize(int width,int height){waiting.setVisibility(GONE);if(gameActive)gamePad.setVisibility(VISIBLE);positionMouse();
         // 有画面后才显示状态条，避免等待页上出现「— · 0 FPS」。
-        statusBar.setVisibility(VISIBLE);renderStatusBar();}
+        statusReady=true;statusBar.setVisibility(VISIBLE);renderStatusBar();}
     void resetVideoStatistics(){statistics(new RemoteNetworkStatistics.Snapshot(network.report,0,0,0,Double.NaN,network.rtt,network.remoteEncoder,network.localDecoder));}
     void statistics(RemoteNetworkStatistics.Snapshot value){network=value;renderNetwork();renderStatusBar();}
     void videoSettings(RemoteVideoSettings value){
@@ -392,6 +395,7 @@ final class SessionControls extends FrameLayout {
         drawer=null;shield=null;menu=null;menuBlur=null;menuPage=null;backdropBounds.setEmpty();
         rail.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         handle.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        statusBar.setVisibility(statusReady?VISIBLE:GONE);positionMouse();requestLayout();
     }
 
     private void openMenu(Page page){
@@ -403,6 +407,8 @@ final class SessionControls extends FrameLayout {
             addView(drawer,new LayoutParams(panelWidth(getWidth(),getHeight()),-1,Gravity.RIGHT));
             rail.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             handle.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            // 抽屉盖在状态条上会露出半截文字，打开面板期间先隐藏。
+            statusBar.setVisibility(statusReady?INVISIBLE:GONE);positionMouse();
             if(Build.VERSION.SDK_INT>=31&&isHardwareAccelerated()){
                 menuBlur=new ImageView(getContext());menuBlur.setScaleType(ImageView.ScaleType.FIT_XY);
                 menuBlur.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);

@@ -173,6 +173,10 @@ public class SessionControlsTest {
             String shown=((TextView)field(controls,"statusText")).getText().toString();
             assertTrue(shown.contains("1920 × 1080"));assertTrue(shown.contains("60 FPS"));assertTrue(shown.contains("12 ms"));
             bar.performClick();assertEquals("NETWORK",field(controls,"menuPage").toString());
+            // 抽屉压住状态条会露半截文字，面板打开时隐藏、关闭后恢复。
+            assertEquals(View.INVISIBLE,bar.getVisibility());
+            while(field(controls,"drawer")!=null)controls.back();
+            assertEquals(View.VISIBLE,bar.getVisibility());
         });
     }
     @Test public void statusBarReflectsPrivacyScreen(){
