@@ -184,7 +184,7 @@ final class SessionControls extends FrameLayout {
     }
     private void openLocalTool(Runnable action){
         // 本地对话框接管输入前，先结束远端键盘和鼠标交互。
-        if(drawer!=null)closeMenu();
+        closeMenu();
         closeKeyboard();
         cancelMouseInput();
         action.run();

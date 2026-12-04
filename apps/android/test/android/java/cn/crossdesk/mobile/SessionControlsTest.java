@@ -180,7 +180,8 @@ public class SessionControlsTest {
 
     @Test public void onlyExplicitCollapseLeavesABallAndBothEntrancesRestoreHome(){
         onMain(()->{
-            SessionControls controls=controls(new Actions());
+            Actions actions=new Actions();
+            SessionControls controls=controls(actions);
             View ball=(View)field(controls,"panelBall");
             View operation=button(controls,3);
             layout(controls,800,400);
@@ -204,6 +205,14 @@ public class SessionControlsTest {
             assertNull(drawer(controls));assertEquals(View.GONE,ball.getVisibility());
             operation.performClick();panelText(controls,"收起").performClick();button(controls,2).performClick();
             assertEquals(View.GONE,ball.getVisibility());assertTrue(((RemoteKeyboard)field(controls,"keyboard")).isOpen());
+            controls.closeKeyboard();
+            for(int localTool:new int[]{0,1}){
+                operation.performClick();panelText(controls,"收起").performClick();
+                assertEquals(View.VISIBLE,ball.getVisibility());
+                assertTrue(button(controls,localTool).performClick());
+                assertEquals(View.GONE,ball.getVisibility());
+            }
+            assertEquals(1,actions.filePickers);assertEquals(1,actions.clipboards);
             operation.performClick();panelText(controls,"收起").performClick();controls.setPictureInPicture(true);
             assertEquals(View.GONE,ball.getVisibility());assertNull(drawer(controls));
         });
