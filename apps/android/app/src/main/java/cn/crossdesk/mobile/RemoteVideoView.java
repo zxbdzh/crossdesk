@@ -33,6 +33,10 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private float virtualX = Float.NaN, virtualY, barMaxX, barMaxY;
     private boolean showHardwareCursor;
 
+    /** 远端指针发送口；测试用内存记录替换，避免连接真实会话。 */
+    interface PointerSink { void pointer(float x, float y, int flag, int wheel); }
+    PointerSink pointerSink;
+
     private final GestureDetector gestures;
     private final int dragSlop;
     private final RemoteViewport viewport = new RemoteViewport();
@@ -157,6 +161,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     }
     RemoteVideoView(Context context, NativeSession session) {
         super(context); this.session = session;
+        // 手势滚轮不经过 mouseInput，单独留一个可替换的发送口供 View 测试记录。
+        pointerSink = (px, py, flag, wheel) -> session.pointer(px, py, flag, wheel);
         float density = getResources().getDisplayMetrics().density;
         // 32dp 一格滚轮，比旧的 16dp 更接近桌面滚动的手感。
         scroll = new TwoFingerScroll(32 * density);
@@ -314,6 +320,13 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         if((flag==1||flag==3||flag==5)&&remoteFocusChanged!=null)remoteFocusChanged.run();
         session.pointer(x,y,flag,wheel);
         cursor.invalidate();
+    }
+    /** 滚轮发送目标：显示虚拟鼠标时以屏上指针为准，相对模式保留当前光标。 */
+    private void sendWheel(int flag, int steps) {
+        if (steps == 0) return;
+        // 捏合会重新映射虚拟指针，用缩放前的 x/y 会把滚轮发到另一个区域。
+        boolean bar = virtualMouse != null && !Float.isNaN(virtualX);
+        pointerSink.pointer(bar ? virtualX : x, bar ? virtualY : y, flag, steps);
     }
     @Override protected void onSizeChanged(int w,int h,int oldw,int oldh) {
         twoFingerTap.cancel();
@@ -484,6 +497,11 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             if (dragging) mouseInput.gestureLeft(false);
+            // 抬手时补发不足一格的短滑，整段 30dp 的滑动不再被 32dp 一格吞掉。
+            if (action == MotionEvent.ACTION_UP && multiFinger) {
+                sendWheel(8, scroll.flushHorizontal());
+                sendWheel(7, scroll.flushVertical());
+            }
             dragging = multiFinger = viewportPanActive = false;
             viewport.finishGesture(); applyViewport();
         }
@@ -546,19 +564,21 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         focusX /= count;
         focusY /= count;
         float span = 0;
-        if (count == 2) {
-            for (int i = 0; i < event.getPointerCount(); i++) {
-                if (i == lifted) continue;
-                span += (float) Math.hypot(event.getX(i) - focusX, event.getY(i) - focusY);
-            }
+        int first = -1, second = -1;
+        for (int i = 0; i < event.getPointerCount(); i++) {
+            if (i == lifted) continue;
+            if (first < 0) first = i; else if (second < 0) second = i;
+            if (count == 2) span += (float) Math.hypot(event.getX(i) - focusX, event.getY(i) - focusY);
         }
         span = Math.max(1f, span);
         boolean canMoveViewport = !mouseInput.hasVirtualButton() && viewport.width() > 0;
         if (action == MotionEvent.ACTION_MOVE && canMoveViewport) {
-            moveMultiFingerGesture(focusX, focusY, span);
+            moveMultiFingerGesture(focusX, focusY, span,
+                    event.getX(first), event.getY(first), event.getX(second), event.getY(second));
         } else {
             // 触点变化或输入受阻时重建基线，避免从滚轮切换到平移时画面跳动。
-            twoFingerGesture.begin(count, focusX, focusY, span);
+            twoFingerGesture.begin(count,
+                    event.getX(first), event.getY(first), event.getX(second), event.getY(second));
             pinchSpan = span;
             viewportPanActive = false;
             scroll.reset();
@@ -566,8 +586,9 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             gestureY = focusY;
         }
     }
-    private void moveMultiFingerGesture(float focusX, float focusY, float span) {
-        TwoFingerGesture.Mode mode = twoFingerGesture.update(focusX, focusY, span);
+    private void moveMultiFingerGesture(float focusX, float focusY, float span,
+                                        float x1, float y1, float x2, float y2) {
+        TwoFingerGesture.Mode mode = twoFingerGesture.update(x1, y1, x2, y2);
         // 首次判定时保留此前的净位移，避免滚轮第一格额外延迟。
         if (mode == TwoFingerGesture.Mode.UNDECIDED) return;
         twoFingerTap.cancel();
@@ -581,10 +602,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         if (mode == TwoFingerGesture.Mode.SCROLL) {
             if (inside) {
                 scroll.add(-moveX, moveY);
-                int dx = scroll.takeHorizontal();
-                int dy = scroll.takeVertical();
-                if (dx != 0) session.pointer(x, y, 8, dx);
-                if (dy != 0) session.pointer(x, y, 7, dy);
+                sendWheel(8, scroll.takeHorizontal());
+                sendWheel(7, scroll.takeVertical());
             }
             return;
         }
@@ -595,6 +614,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         float tipY = viewport.top() + virtualY * viewport.height();
         if (mode == TwoFingerGesture.Mode.PINCH) {
             viewport.zoomBy(span / pinchSpan, previousFocalX, previousFocalY);
+            // 一指固定、另一指拉伸时质心会移动；补偿这段位移，固定手指下的内容才不漂。
+            viewport.panBy(moveX, moveY);
             pinchSpan = span;
         } else {
             viewportPanActive = true;
