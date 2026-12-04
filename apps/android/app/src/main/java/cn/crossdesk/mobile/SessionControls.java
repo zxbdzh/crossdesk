@@ -5,6 +5,9 @@ import android.graphics.Color;
 import android.os.Build;
 import android.view.*;
 import android.widget.*;
+import java.io.File;
+import java.util.Collections;
+import java.util.Map;
 import java.util.function.IntConsumer;
 import static cn.crossdesk.mobile.MobileUi.*;
 
@@ -18,7 +21,7 @@ final class SessionControls extends FrameLayout {
         void videoSettings(int field,int value);
         void retryVideoSettings();
         default void displayResolution(RemoteDisplayResolutions.Mode mode) { }
-        void sendFile(); void saveFile(); void secureAttention();
+        void sendFile(); void saveFile(File file); void secureAttention();
         default void togglePrivacy() { }
         // 快捷横屏：仅手机全屏会话可用，状态由会话方向策略提供。
         default boolean landscapeAvailable() { return false; }
@@ -34,7 +37,7 @@ final class SessionControls extends FrameLayout {
     }
     private enum Page {
         PANEL("操作"), DISPLAY("显示"), SAFETY("安全"), MORE("更多"),
-        SYSTEM("系统快捷操作"), VIDEO("画面设置"), NETWORK("网络状态"), ZOOM("本机缩放");
+        SYSTEM("系统快捷操作"), VIDEO("画面设置"), NETWORK("网络状态"), ZOOM("本机缩放"), FILES("收到的文件");
         final String title;
         Page(String title) { this.title = title; }
         Page parent() {
@@ -84,9 +87,10 @@ final class SessionControls extends FrameLayout {
     private View privacyButton;
     private MobileUi.Icon privacyIcon;
     private TextView privacyFeedback,privacyCaption;
-    private TextView transferLabel,saveFileButton;
-    private String transferStatus="";
-    private boolean hasReceivedFile;
+    private TextView sendLabel,receiveLabel;
+    private LinearLayout homeFiles,fileList;
+    private String sendStatus="",receiveStatus="";
+    private Map<File,SessionFiles.SaveState> receivedFiles=Collections.emptyMap();
     private Page menuPage;
     private Page networkParent=Page.PANEL;
     private ScrollView panelScroll;
@@ -336,10 +340,67 @@ final class SessionControls extends FrameLayout {
         }
         return y;
     }
-    void fileStatus(String status,boolean received){transferStatus=status;hasReceivedFile=received;renderFileStatus();}
-    private void renderFileStatus(){
-        if(transferLabel!=null){transferLabel.setText(transferStatus);transferLabel.setVisibility(transferStatus.isEmpty()?GONE:VISIBLE);}
-        if(saveFileButton!=null)saveFileButton.setVisibility(hasReceivedFile?VISIBLE:GONE);
+    void fileStatus(String sending,String receiving,Map<File,SessionFiles.SaveState> files){
+        sendStatus=sending;receiveStatus=receiving;
+        renderTransferLabels();
+        if(receivedFiles==files)return;
+        receivedFiles=files;
+        renderReceivedFiles();
+    }
+    private void renderTransferLabels(){
+        if(sendLabel==null)return;
+        transferLabel(sendLabel,sendStatus);
+        transferLabel(receiveLabel,receiveStatus);
+    }
+    private void transferLabel(TextView label,String status){
+        if(!status.contentEquals(label.getText()))label.setText(status);
+        label.setVisibility(status.isEmpty()?GONE:VISIBLE);
+    }
+    private void renderReceivedFiles(){
+        if(homeFiles!=null){
+            homeFiles.removeAllViews();
+            if(receivedFiles.size()==1){
+                var entry=receivedFiles.entrySet().iterator().next();
+                addReceivedFile(homeFiles,entry.getKey(),entry.getValue(),true);
+            }else if(!receivedFiles.isEmpty()){
+                TextView view=ui.action(L10n.tr("收到的文件")+" ("+receivedFiles.size()+")",0xFF9CC1FF,()->showPage(Page.FILES));
+                view.setTextSize(13);
+                homeFiles.addView(view,ui.size(-1,-2));
+            }
+        }
+        if(fileList==null)return;
+        // 只更新收件区，保留当前页和滚动位置。
+        fileList.removeAllViews();
+        receivedFiles.forEach((file,state)->addReceivedFile(fileList,file,state,false));
+    }
+    private void addReceivedFile(LinearLayout parent,File file,SessionFiles.SaveState state,boolean home){
+        LinearLayout row=ui.row();
+        row.setMinimumHeight(ui.dp(48));
+        row.setPadding(ui.dp(8),0,0,0);
+        LinearLayout info=ui.column();
+        TextView name=panelText(file.getName(),13,true,PANEL_TEXT);
+        name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        info.addView(name);
+        String status=switch(state){
+            case SAVING -> L10n.tr("正在保存…");
+            case SAVED -> L10n.tr("文件已保存");
+            case FAILED -> L10n.tr("文件保存失败，请重试");
+            case READY -> "";
+        };
+        if(!status.isEmpty())info.addView(panelText(status,12,false,state==SessionFiles.SaveState.FAILED?PANEL_DANGER:PANEL_TEXT2));
+        row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+        if(state==SessionFiles.SaveState.READY||state==SessionFiles.SaveState.FAILED){
+            String action=L10n.tr(state==SessionFiles.SaveState.FAILED?"重试":"保存");
+            TextView button=ui.action(action,0xFF9CC1FF,()->actions.saveFile(file));
+            button.setTextSize(13);button.setMinWidth(ui.dp(56));button.setPadding(ui.dp(8),0,ui.dp(8),0);
+            button.setContentDescription(action+" · "+file.getName());
+            row.addView(button,ui.size(-2,-2));
+        }
+        if(!home&&parent.getChildCount()>0){
+            View divider=new View(getContext());divider.setBackgroundColor(CARD);
+            parent.addView(divider,ui.size(-1,1));
+        }
+        parent.addView(row,ui.size(-1,-2));
     }
     private String barReason(int index){
         return gameActive&&index==KEYBOARD_BUTTON?L10n.tr("游戏模式中不可用"):null;
@@ -380,7 +441,8 @@ final class SessionControls extends FrameLayout {
         if(resolutionDialog!=null){resolutionDialog.dismiss();resolutionDialog=null;}
         connectionStats=privacyStatus=null;
         resolutionButton=resolutionFeedback=null;
-        videoFeedback=transferLabel=saveFileButton=null;
+        videoFeedback=sendLabel=receiveLabel=null;
+        homeFiles=fileList=null;
         privacyFeedback=privacyCaption=null;privacyButton=null;privacyIcon=null;
         trafficCells=null;trafficRows=null;networkDetails=null;encryptionLock=encryptionOpen=null;
         settingRows.clear();
@@ -479,6 +541,10 @@ final class SessionControls extends FrameLayout {
                 break;
             case MORE:
                 group(body,Page.NETWORK,"chart");
+                break;
+            case FILES:
+                fileList=body;
+                renderReceivedFiles();
                 break;
             case SAFETY:
                 LinearLayout privacyRow=entry(body,"eye",L10n.tr("隐私屏"),privacy.desktopAvailable?null:L10n.tr("设备不支持"),actions::togglePrivacy);
@@ -579,13 +645,17 @@ final class SessionControls extends FrameLayout {
     }
 
     private void panelTransfer(LinearLayout body){
-        transferLabel=panelText("",12,false,PANEL_TEXT2);
-        transferLabel.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
-        body.addView(transferLabel,ui.size(-1,-2));
-        saveFileButton=ui.action(L10n.tr("保存收到的文件"),0xFF9CC1FF,actions::saveFile);
-        saveFileButton.setMinHeight(ui.dp(48));
-        body.addView(saveFileButton,ui.size(-1,-2));
-        renderFileStatus();
+        sendLabel=panelText("",12,false,PANEL_TEXT2);
+        receiveLabel=panelText("",12,false,PANEL_TEXT2);
+        for(TextView label:new TextView[]{sendLabel,receiveLabel}){
+            label.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+            label.setMaxLines(3);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            body.addView(label,ui.size(-1,-2));
+        }
+        homeFiles=ui.column();
+        body.addView(homeFiles,ui.size(-1,-2));
+        renderTransferLabels();
+        renderReceivedFiles();
     }
 
     private void panelQuickActions(LinearLayout body){

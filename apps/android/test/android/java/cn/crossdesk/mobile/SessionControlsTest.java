@@ -9,6 +9,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
@@ -18,7 +21,8 @@ import static org.junit.Assert.*;
 public class SessionControlsTest {
     private static class Actions implements SessionControls.Actions {
         int disconnects, mouseChanges, mutes, rotations, taskViews, desktops, smallWindows;
-        int filePickers, clipboards, fileSaves;
+        int filePickers, clipboards;
+        final List<File> savedFiles=new ArrayList<>();
         boolean desktop = true, pip = true;
         public void disconnect(){disconnects++;}
         public void display(){}
@@ -41,7 +45,7 @@ public class SessionControlsTest {
         public void enterPictureInPicture(){smallWindows++;}
         public void retryVideoSettings(){}
         public void sendFile(){filePickers++;}
-        public void saveFile(){fileSaves++;}
+        public void saveFile(File file){savedFiles.add(file);}
         public void secureAttention(){}
     }
 
@@ -516,13 +520,17 @@ public class SessionControlsTest {
         onMain(()->{
             Actions actions=new Actions();
             SessionControls controls=controls(actions);
+            SessionFiles files=new SessionFiles(uri->{},feedback->{});
+            File first=new File("/received/first/sample.txt");
             button(controls,3).performClick();
-            TextView save=(TextView)field(controls,"saveFileButton");
-            assertEquals(View.GONE,save.getVisibility());
-            controls.fileStatus("sample.txt · 42%",false);
-            assertEquals("sample.txt · 42%",((TextView)field(controls,"transferLabel")).getText().toString());
-            assertEquals(View.GONE,save.getVisibility());
-            controls.fileStatus("sample.txt · 已完成",true);
+            assertNull(text(drawer(controls),"保存"));
+            files.transfer(first.getName(),.42,false,null);
+            controls.fileStatus(files.sendStatus(),files.receiveStatus(),files.received());
+            assertTrue(panelText(controls,files.receiveStatus()).getText().toString().endsWith(" · 42%"));
+            assertNull(text(drawer(controls),"保存"));
+            files.transfer(first.getName(),1,false,first);
+            controls.fileStatus(files.sendStatus(),files.receiveStatus(),files.received());
+            TextView save=panelText(controls,"保存");
             var visible=new android.graphics.Rect();
             for(int[] size:new int[][]{{680,320},{320,680}}){
                 layout(controls,size[0],size[1]);
@@ -530,9 +538,40 @@ public class SessionControlsTest {
                 assertEquals(save.getHeight(),visible.height());
             }
             save.performClick();
-            assertEquals(1,actions.fileSaves);
+            assertEquals(List.of(first),actions.savedFiles);
             button(controls,3).performClick();button(controls,3).performClick();
-            assertEquals(View.VISIBLE,panelText(controls,"保存收到的文件").getVisibility());
+            assertEquals(View.VISIBLE,panelText(controls,"保存").getVisibility());
+        });
+    }
+
+    @Test public void receivedFilesOpenSeparatelyAndKeepTheirSaveResult(){
+        onMain(()->{
+            Actions actions=new Actions();
+            SessionControls controls=controls(actions);
+            SessionFiles files=new SessionFiles(uri->{},feedback->{});
+            File first=new File("/received/first/same.txt"),second=new File("/received/second/same.txt");
+            files.transfer(first.getName(),1,false,first);
+            files.transfer(second.getName(),1,false,second);
+            controls.fileStatus(files.sendStatus(),files.receiveStatus(),files.received());
+            button(controls,3).performClick();
+            panelText(controls,L10n.tr("收到的文件")+" (2)").performClick();
+            LinearLayout list=(LinearLayout)field(controls,"fileList");
+            text(list.getChildAt(0),"保存").performClick();
+            text(list.getChildAt(2),"保存").performClick();
+            assertEquals(List.of(first,second),actions.savedFiles);
+            assertTrue(files.beginSave(first));
+            assertTrue(files.beginSave(second));
+            files.finishSave(first,false);
+            files.finishSave(second,true);
+            controls.fileStatus("incoming progress",files.receiveStatus(),files.received());
+            assertSame(list,field(controls,"fileList"));
+            assertNotNull(text(list.getChildAt(0),"文件保存失败，请重试"));
+            assertNotNull(text(list.getChildAt(2),"文件已保存"));
+            assertNull(text(list.getChildAt(2),"保存"));
+            text(list.getChildAt(0),"重试").performClick();
+            assertEquals(List.of(first,second,first),actions.savedFiles);
+            assertTrue(controls.back());
+            assertNotNull(panelText(controls,L10n.tr("收到的文件")+" (2)"));
         });
     }
 

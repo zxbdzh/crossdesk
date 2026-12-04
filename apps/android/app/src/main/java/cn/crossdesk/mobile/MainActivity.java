@@ -18,6 +18,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.hardware.input.InputManager;
+import android.net.Uri;
 import android.util.Pair;
 import android.os.Bundle;
 import android.text.*;
@@ -27,7 +28,9 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.io.File;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -109,9 +112,9 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private JSONArray displays=new JSONArray();
     private boolean muted,ready,rememberPassword;
     private boolean remoteServiceAvailable;
-    private static final int PICK_FILE=41,SAVE_FILE=42;
     private NativeSession documentSession;
-    private java.io.File receivedFile,documentToSave;
+    private File documentToSave;
+    private int documentRequest, nextDocumentRequest=1000;
     private final Runnable documentTimeout=()->{if(documentSession!=null&&!foreground)end(L10n.tr("文件选择已超时，会话已结束"));};
     private RemoteVideoSettings videoSettings=new RemoteVideoSettings(1);
     private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper());
@@ -564,7 +567,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if (session != null) return;
         videoWidth=videoHeight=0;enteredPictureInPicture=false;
         pictureInPicture.disconnect();updatePictureInPicture();
-        remoteServiceAvailable=false;receivedFile=null;
+        remoteServiceAvailable=false;
         resetRemoteVersionCheck();
         resetVideoSettings();
         previewCapture=previews.begin(serverKey(),id);previewCopying=false;previewAttempts=0;
@@ -593,7 +596,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         safeArea.addView(videoArea,0,new FrameLayout.LayoutParams(-1,-1));
         controls=new SessionControls(this,ui,video::setKeyboardInset,new SessionControls.Actions(){
             public void disconnect(){confirmDisconnect();}public void display(){selectDisplay();}public void clipboard(){MainActivity.this.clipboard();}
-            public void sendFile(){chooseFile();}public void saveFile(){saveReceivedFile();}public void secureAttention(){MainActivity.this.secureAttention();}
+            public void sendFile(){chooseFile();}public void saveFile(File file){saveReceivedFile(file);}public void secureAttention(){MainActivity.this.secureAttention();}
             public void togglePrivacy(){if(ready&&session!=null)session.togglePrivacy();}
             public boolean landscapeAvailable(){return remoteOrientation.landscapeAvailable();}
             public boolean landscapeLocked(){return remoteOrientation.lockedLandscape();}
@@ -642,7 +645,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         boolean closeWindow=isInPictureInPictureMode();
         pictureInPicture.disconnect();updatePictureInPicture();
         if(controls!=null)controls.cancelMouseInput();if(video!=null)video.releaseMouse();
-        mainHandler.removeCallbacks(documentTimeout);documentSession=null;documentToSave=null;receivedFile=null;remoteServiceAvailable=false;
+        mainHandler.removeCallbacks(documentTimeout);documentSession=null;documentToSave=null;remoteServiceAvailable=false;
         resetRemoteVersionCheck();
         resetVideoSettings();
         previewCapture=null;previewCopying=false;
@@ -891,36 +894,55 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         session.secureAttention();
     }
     private void chooseFile(){
-        if(!ready||session==null)return;
-        openDocument(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),PICK_FILE);
+        openDocument(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),null);
     }
-    private void saveReceivedFile(){
-        if(!ready||session==null||receivedFile==null)return;
-        documentToSave=receivedFile;
-        openDocument(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,receivedFile.getName()),SAVE_FILE);
+    private void saveReceivedFile(File file){
+        if(session==null||!session.files.canSave(file))return;
+        openDocument(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,file.getName()),file);
     }
-    private void openDocument(Intent intent,int request){
-        if(documentSession!=null)return;
-        documentSession=session;releaseKeys();
+    private void openDocument(Intent intent,File toSave){
+        if(!ready||session==null||documentSession!=null)return;
+        documentSession=session;documentToSave=toSave;releaseKeys();
+        // 使用独立请求号，防止旧会话的迟到结果覆盖当前正在选择的文件。
+        documentRequest=nextDocumentRequest++;
         pictureInPicture.choosingDocument(true);updatePictureInPicture();
-        try{startActivityForResult(intent,request);mainHandler.postDelayed(documentTimeout,5*60*1000);}
-        catch(android.content.ActivityNotFoundException error){documentSession=null;documentToSave=null;pictureInPicture.choosingDocument(false);updatePictureInPicture();controlFeedback(L10n.tr("此设备没有可用的文件选择器"));}
+        try{startActivityForResult(intent,documentRequest);mainHandler.postDelayed(documentTimeout,5*60*1000);}
+        catch(ActivityNotFoundException error){documentSession=null;documentToSave=null;pictureInPicture.choosingDocument(false);updatePictureInPicture();controlFeedback(L10n.tr("此设备没有可用的文件选择器"));}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request!=PICK_FILE&&request!=SAVE_FILE)return;
-        NativeSession source=documentSession;java.io.File saved=documentToSave;
+        if(documentSession==null||request!=documentRequest)return;
+        NativeSession source=documentSession;File saved=documentToSave;
         documentSession=null;documentToSave=null;mainHandler.removeCallbacks(documentTimeout);
         pictureInPicture.choosingDocument(false);updatePictureInPicture();
-        if(source==null||source!=session||!ready||result!=RESULT_OK||data==null||data.getData()==null)return;
-        if(request==PICK_FILE)source.sendFile(data.getData());else if(saved!=null)source.saveFile(saved,data.getData());
+        if(source!=session||!ready||result!=RESULT_OK||data==null)return;
+        if(saved==null)source.sendFiles(pickedFiles(data));
+        else if(isDocumentUri(data.getData()))source.saveFile(saved,data.getData());
     }
-    @Override public void fileTransfer(String name,double progress,boolean sending,java.io.File received){
-        if(!ready)return;
-        if(received!=null)receivedFile=received;
-        String fileStatus=progress<0?L10n.format("{0} 传输失败",name):(sending?L10n.tr("发送 "):L10n.tr("接收 "))+name+(progress>=1?L10n.tr(" · 已完成"):" · "+(int)(progress*100)+"%");
-        if(controls!=null)controls.fileStatus(fileStatus,receivedFile!=null);
-        if(progress<0||progress>=1)toast(fileStatus);
+    static Set<Uri> pickedFiles(Intent data){
+        Set<Uri> uris=new LinkedHashSet<>();
+        ClipData clip=data.getClipData();
+        if(clip!=null)for(int i=0;i<clip.getItemCount();i++){
+            Uri uri=clip.getItemAt(i).getUri();
+            if(isDocumentUri(uri))uris.add(uri);
+        }
+        // 单选提供者可能只返回 data，多选时也有提供者在两处返回同一个 URI。
+        if(isDocumentUri(data.getData()))uris.add(data.getData());
+        return uris;
+    }
+    private static boolean isDocumentUri(Uri uri){
+        // 只接受系统文档提供者返回的授权 URI，避免读取或覆盖任意本地路径。
+        return uri!=null&&"content".equals(uri.getScheme())&&uri.getAuthority()!=null;
+    }
+    @Override public void filesChanged(String feedback){
+        if(!ready||session==null)return;
+        if(controls!=null){
+            SessionFiles files=session.files;
+            controls.fileStatus(files.sendStatus(),files.receiveStatus(),files.received());
+        }
+        if(!feedback.isEmpty())toast(feedback);
     }
     @Override public void controlFeedback(String message){
         toast(message);
@@ -1239,7 +1261,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         BackgroundSession retained=backgroundSession;if(retained==null)return;
         retained.identity=localIdentity;retained.signalState=signalState;retained.platform=hostPlatform;retained.displays=displays;
         retained.muted=muted;retained.selectedDisplay=selectedDisplay;retained.remoteServiceAvailable=remoteServiceAvailable;
-        retained.clipboard=remoteClipboard;retained.videoSettings=videoSettings;retained.displayResolutions=displayResolutions;retained.receivedFile=receivedFile;
+        retained.clipboard=remoteClipboard;retained.videoSettings=videoSettings;retained.displayResolutions=displayResolutions;
         retained.width=videoWidth;retained.height=videoHeight;
         retained.autoLandscape=remoteOrientation.autoLandscape();
     }
@@ -1279,12 +1301,13 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         }
         connectedRemote=retained.remote;
         hostPlatform=retained.platform;displays=retained.displays;muted=retained.muted;selectedDisplay=retained.selectedDisplay;
-        remoteServiceAvailable=retained.remoteServiceAvailable;remoteClipboard=retained.clipboard;receivedFile=retained.receivedFile;
+        remoteServiceAvailable=retained.remoteServiceAvailable;remoteClipboard=retained.clipboard;
         videoSettings=retained.videoSettings;displayResolutions=retained.displayResolutions;ready=true;retained.attach(this);
         if(rebuild)sessionScreen(retained.autoLandscape);
         if(videoSettings.supported && videoSettings.requestId == 0) updateVideoSettings(videoSettings.selection, 0);
         if(retained.width>0&&retained.height>0)videoSize(retained.width,retained.height);
-        if(controls!=null){controls.setHostPlatform(hostPlatform);controls.setMuted(muted);controls.videoSettings(videoSettings);controls.displayResolutions(displayResolutions,selectedDisplay);controls.fileStatus(retained.fileStatus,receivedFile!=null);}
+        if(controls!=null){controls.setHostPlatform(hostPlatform);controls.setMuted(muted);controls.videoSettings(videoSettings);controls.displayResolutions(displayResolutions,selectedDisplay);}
+        filesChanged("");
         retained.setBackground(false);signaling(signalState,localIdentity);
         return true;
     }
