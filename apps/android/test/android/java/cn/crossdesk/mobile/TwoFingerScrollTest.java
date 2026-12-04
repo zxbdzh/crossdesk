@@ -8,58 +8,62 @@ import static org.junit.Assert.*;
 /** 双指手势分类、滚动累积与方向锁定的回归检查。 */
 @RunWith(AndroidJUnit4.class)
 public class TwoFingerScrollTest {
-    @Test public void twoFingerTranslationLocksScrollDespiteLaterSpacingChanges() {
+    @Test public void sameDirectionStartIsNotMistakenForPinch() {
         TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(2,0, 0, 100);
-        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(0, 8, 100));
-        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 15, 100));
-        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 30, 130));
-        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 45, 70));
+        gesture.begin(2, 0, 0, 100, 0);
+        // 两指同向起步但不同步：3/22dp。质心只走 12.5dp，指距却变了 19dp。
+        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(3, 0, 122, 0));
+        // 落后手指也给出同向证据后才锁定滚动，并保留此前累积的位移。
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(40, 0, 159, 0));
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(70, 0, 100, 0));
     }
 
-    @Test public void clearSpacingChangeLocksPinchAndNeverScrolls() {
+    @Test public void twoFingersMovingTogetherButUnevenlyScroll() {
         TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(2,0, 0, 100);
-        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(0, 0, 110));
-        assertEquals(TwoFingerGesture.Mode.PINCH, gesture.update(0, 0, 120));
-        assertEquals(TwoFingerGesture.Mode.PINCH, gesture.update(0, 100, 140));
+        gesture.begin(2, 0, 0, 0, 100);
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 40, 0, 140));
+        // 同向滑动中指距变化不改变已锁定的动作。
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 60, 0, 180));
+    }
+
+    @Test public void fingersMovingApartLocksPinchAndNeverScrolls() {
+        TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
+        gesture.begin(2, 0, 0, 100, 0);
+        assertEquals(TwoFingerGesture.Mode.PINCH, gesture.update(10, 0, 90, 0));
+        assertEquals(TwoFingerGesture.Mode.PINCH, gesture.update(0, 0, 120, 0));
+    }
+
+    @Test public void oneFixedFingerNeedsAClearStretchBeforePinch() {
+        TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
+        gesture.begin(2, 0, 0, 100, 0);
+        // 另一指尚未移动，先留在灰区，避免把轻微不同步当成捏合。
+        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(0, 0, 120, 0));
+        assertEquals(TwoFingerGesture.Mode.PINCH, gesture.update(0, 0, 140, 0));
     }
 
     @Test public void movementBelowBothThresholdsStaysUndecided() {
         TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(2,0, 0, 100);
-        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(0, 8, 112));
+        gesture.begin(2, 0, -50, 0, 50);
+        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(0, -42, 0, 58));
     }
 
     @Test public void newContactsResetThePreviousGestureBaseline() {
         TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(2,0, 0, 100);
-        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 20, 100));
-        gesture.begin(2,200, 300, 80);
-        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(200, 308, 92));
-    }
-
-    @Test public void translationWinsWhenItExceedsItsThresholdByMore() {
-        TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(2,0, 0, 100);
-        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 17, 120));
-    }
-
-    @Test public void pinchWinsWhenItExceedsItsThresholdByMore() {
-        TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(2,0, 0, 100);
-        assertEquals(TwoFingerGesture.Mode.PINCH, gesture.update(0, 20, 160));
+        gesture.begin(2, 0, 0, 0, 100);
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 20, 0, 120));
+        gesture.begin(2, 200, 300, 300, 300);
+        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(204, 300, 304, 300));
     }
 
     @Test public void addingAndRemovingThirdFingerKeepsPanningSeparateFromWheelAndPinch() {
         TwoFingerGesture gesture = new TwoFingerGesture(14, 18);
-        gesture.begin(2, 0, 0, 100);
-        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 40, 100));
-        gesture.begin(3, 80, 50, 1);
-        assertEquals(TwoFingerGesture.Mode.PAN, gesture.update(80, 82, 1));
-        gesture.begin(2, 20, 80, 100);
-        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(20, 85, 106));
-        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(20, 112, 106));
+        gesture.begin(2, 0, 0, 0, 100);
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(0, 40, 0, 140));
+        gesture.begin(3, 80, 50, 100, 50);
+        assertEquals(TwoFingerGesture.Mode.PAN, gesture.update(80, 82, 100, 82));
+        gesture.begin(2, 20, 80, 20, 180);
+        assertEquals(TwoFingerGesture.Mode.UNDECIDED, gesture.update(20, 85, 20, 185));
+        assertEquals(TwoFingerGesture.Mode.SCROLL, gesture.update(20, 110, 20, 210));
     }
 
     @Test public void wholeNotchesAreEmittedAndTheRemainderIsKept() {
@@ -82,14 +86,38 @@ public class TwoFingerScrollTest {
         assertEquals(1, horizontal.takeHorizontal());
     }
 
-    @Test public void firstDominantDirectionLocksTheAxisForTheGesture() {
+    @Test public void changingDirectionWithoutLiftingSwitchesTheAxis() {
         TwoFingerScroll scroll = new TwoFingerScroll(32);
         scroll.add(0, 12); // 锁定纵向
         scroll.add(0, 20);
         assertEquals(1, scroll.takeVertical());
-        scroll.add(100, 0); // 已锁纵向，横向位移被忽略
-        assertEquals(0, scroll.takeHorizontal());
+        // 不抬手改滑横向：另一轴明显占优后解除上一个主轴。
+        scroll.add(100, 0);
+        assertEquals(3, scroll.takeHorizontal());
         assertEquals(0, scroll.takeVertical());
+    }
+
+    @Test public void slightCrossAxisMovementKeepsTheLockedAxis() {
+        TwoFingerScroll scroll = new TwoFingerScroll(32);
+        scroll.add(0, 12); // 锁定纵向
+        scroll.add(0, 20);
+        assertEquals(1, scroll.takeVertical());
+        scroll.add(20, 0); // 不足一格，不换向
+        assertEquals(0, scroll.takeHorizontal());
+    }
+
+    @Test public void shortSlideEmitsOneNotchWhenTheFingersLift() {
+        TwoFingerScroll scroll = new TwoFingerScroll(32);
+        scroll.add(0, 30); // 不足一格
+        assertEquals(0, scroll.takeVertical());
+        assertEquals(1, scroll.flushVertical());
+        assertEquals(0, scroll.flushVertical());
+    }
+
+    @Test public void tinyRemainderIsNotFlushed() {
+        TwoFingerScroll scroll = new TwoFingerScroll(32);
+        scroll.add(0, 10);
+        assertEquals(0, scroll.flushVertical());
     }
 
     @Test public void resetClearsAccumulationAndAxis() {

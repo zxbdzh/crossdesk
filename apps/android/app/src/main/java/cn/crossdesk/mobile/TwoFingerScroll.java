@@ -27,9 +27,18 @@ final class TwoFingerScroll {
     void add(float dx, float dy) {
         accumX += dx;
         accumY += dy;
-        if (axis == AXIS_UNKNOWN &&
-                Math.max(Math.abs(accumX), Math.abs(accumY)) >= notch * AXIS_LOCK_FRACTION) {
-            axis = Math.abs(accumX) >= Math.abs(accumY) ? AXIS_HORIZONTAL : AXIS_VERTICAL;
+        float absX = Math.abs(accumX), absY = Math.abs(accumY);
+        if (axis == AXIS_UNKNOWN) {
+            if (Math.max(absX, absY) >= notch * AXIS_LOCK_FRACTION) {
+                axis = absX >= absY ? AXIS_HORIZONTAL : AXIS_VERTICAL;
+            }
+        } else if (axis == AXIS_HORIZONTAL && absY >= notch && absY > absX + notch * AXIS_LOCK_FRACTION) {
+            // 不抬手换向：另一轴明显占优时解除主轴锁定，方向跟随新手势。
+            axis = AXIS_VERTICAL;
+            accumX = 0;
+        } else if (axis == AXIS_VERTICAL && absX >= notch && absX > absY + notch * AXIS_LOCK_FRACTION) {
+            axis = AXIS_HORIZONTAL;
+            accumY = 0;
         }
     }
 
@@ -47,5 +56,20 @@ final class TwoFingerScroll {
         int steps = (int) (accumY / notch);
         accumY -= steps * notch;
         return steps;
+    }
+
+    /** 抬手时把半格以上的余量补成一格，避免短滑整段被吞掉。 */
+    int flushHorizontal() {
+        if (axis != AXIS_HORIZONTAL) return 0;
+        int step = Math.abs(accumX) >= notch * .5f ? (accumX > 0 ? 1 : -1) : 0;
+        accumX = 0;
+        return step;
+    }
+
+    int flushVertical() {
+        if (axis != AXIS_VERTICAL) return 0;
+        int step = Math.abs(accumY) >= notch * .5f ? (accumY > 0 ? 1 : -1) : 0;
+        accumY = 0;
+        return step;
     }
 }

@@ -441,4 +441,48 @@
     <string name="text_67fd1a79584af52f" formatted="false">"Oturum ayarları"</string>
     <string name="text_d0b0efe140f0cc9b" formatted="false">"Genel varsayılanlar"</string>
     <string name="text_4feba0a7897ea788" formatted="false">"Cihaza özel ayarları kullan"</string>
+    <string name="text_2b9c2ab0af23a4b7" formatted="false">"Alınan dosyalar"</string>
+    <string name="text_6bdb4435095e5d28" formatted="false">"Kaydediliyor…"</string>
+    <string name="text_98bf23eaa25755d3" formatted="false">"İşlenen: {0}/{1}"</string>
+    <string name="text_7a8c946f6070b30c" formatted="false">"Başarısız: {0}"</string>
+    <string name="text_318d2d2f701557c7" formatted="false">"Yakınlaştırdıktan sonra görüntüyü üç parmağınızla sürükleyebilirsiniz."</string>
+    <string name="text_aa3a904604cb35cc" formatted="false">"Metin girişi"</string>
+    <string name="text_99e233a5db3f97ef" formatted="false">"Tuş birleşimi modu"</string>
+    <string name="text_f6911c8b654def21" formatted="false">"Uzak masaüstü: tıklamak için dokunun, hareket ettirmek için sürükleyin, sağ tıklamak için basılı tutun veya iki parmakla dokunun, yakınlaştırmak için iki parmağınızı açın veya kapatın, kaydırmak için iki parmak kullanın ve yakınlaştırılmış görüntüyü üç parmağınızla sürükleyin."</string>
+    <string name="text_08b54448fc64e0b5" formatted="false">"Kenar çubuğu konumu"</string>
+    <string name="text_6a24b14f33c72be4" formatted="false">"Sol"</string>
+    <string name="text_1cf1d4d0b24b0b16" formatted="false">"Sağ"</string>
+    <string name="text_d3c7a38bd8d5efaa" formatted="false">"Kontrol paneli"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"Giriş"</string>
+    <string name="text_afd4b783536b8297" formatted="false">"Daralt"</string>
+    <string name="text_8345da97aaadbc3d" formatted="false">"Kontrol panelini aç"</string>
+    <string name="text_c03dc0662f27b5da" formatted="false">"Ses ve aktarım"</string>
+    <string name="text_f93ba1b7e9289659" formatted="false">"Fare"</string>
+    <string name="text_568deb35ed9126c1" formatted="false">"Yerel yakınlaştırma"</string>
+    <string name="text_a73d3c1316d549ab" formatted="false">"Yerel açıklama"</string>
+    <string name="text_e4d66087a959211e" formatted="false">"Yalnızca izleme modu"</string>
+    <string name="text_3a6789e54df20bd4" formatted="false">"Daha sonra desteklenecek"</string>
+    <string name="text_da0204a3adefc9e8" formatted="false">"Oyun modunda kullanılamaz"</string>
+    <string name="text_1bb7cb491ac9fb8c" formatted="false">"Yerel dokunma açıkken kullanılamaz"</string>
+    <string name="text_c5c9d2034b8c6a0a" formatted="false">"Yalnızca Windows ana bilgisayarlarında desteklenir"</string>
+    <string name="text_bb2a6663cbcdd460" formatted="false">"Yalnızca telefonlarda tam ekranda kullanılabilir"</string>
+    <string name="text_80f8fbcfa0117633" formatted="false">"Yakınlaştır"</string>
+    <string name="text_290f68030501cd9c" formatted="false">"Uzaklaştır"</string>
+    <string name="text_faae893f13f5675b" formatted="false">"Ekrana sığdır"</string>
+    <string name="text_055a6b3a3de7a788" formatted="false">"Yatay"</string>
+    <string name="text_c35bd83b94b433f4" formatted="false">"Dikey"</string>
+    <string name="text_3c0d93f66b28da96" formatted="false">"Tüm pencereleri göster"</string>
+    <string name="text_5a767b28ce1b0564" formatted="false">"Uzaktan kontrolden çık"</string>
+    <string name="text_5809b1531fd7298a" formatted="false">"Ekranı döndür"</string>
+    <string name="text_66fa8c7999229c6f" formatted="false">"Yalnızca izleme"</string>
+    <string name="text_c12f385dbcc8ac3c" formatted="false">"Resim içinde resim modu"</string>
+    <string name="text_afb63a620bdcff15" formatted="false">"Güvenlik"</string>
+    <string name="text_949926cfe6197f3c" formatted="false">"Çevre birimleri"</string>
+    <string name="text_38844b135cf70dfc" formatted="false">"Diğer"</string>
+    <string name="text_6c01a96ea61d7b81" formatted="false">"Tuş eşlemeyi etkinleştir"</string>
+    <string name="text_0796c123249cf169" formatted="false">"Sistem kısayolları"</string>
+    <string name="text_906fec90ace905e6" formatted="false">"Dokunmatik ekran kontrolü"</string>
+    <string name="text_a34dc213ad56b0db" formatted="false">"Fare işaretçisi"</string>
+    <string name="text_fd36e8a7b42d8513" formatted="false">"Tablet dokunmatik modu"</string>
+    <string name="text_324e52ddde0ab9d3" formatted="false">"Fare düğmelerini göster"</string>
 </resources>

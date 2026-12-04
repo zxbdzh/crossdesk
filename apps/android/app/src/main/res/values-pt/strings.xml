@@ -441,4 +441,48 @@
     <string name="text_67fd1a79584af52f" formatted="false">"Configurações da sessão"</string>
     <string name="text_d0b0efe140f0cc9b" formatted="false">"Padrões globais"</string>
     <string name="text_4feba0a7897ea788" formatted="false">"Usar configurações específicas do dispositivo"</string>
+    <string name="text_2b9c2ab0af23a4b7" formatted="false">"Arquivos recebidos"</string>
+    <string name="text_6bdb4435095e5d28" formatted="false">"Salvando…"</string>
+    <string name="text_98bf23eaa25755d3" formatted="false">"Processados: {0}/{1}"</string>
+    <string name="text_7a8c946f6070b30c" formatted="false">"Falhas: {0}"</string>
+    <string name="text_318d2d2f701557c7" formatted="false">"Depois de ampliar, arraste com três dedos para mover a imagem."</string>
+    <string name="text_aa3a904604cb35cc" formatted="false">"Entrada de texto"</string>
+    <string name="text_99e233a5db3f97ef" formatted="false">"Modo de combinação"</string>
+    <string name="text_f6911c8b654def21" formatted="false">"Área de trabalho remota: toque para clicar, arraste para mover, mantenha pressionado ou toque com dois dedos para clicar com o botão direito, faça uma pinça para ajustar o zoom, deslize com dois dedos para rolar e arraste com três dedos para mover a imagem ampliada."</string>
+    <string name="text_08b54448fc64e0b5" formatted="false">"Posição da barra lateral"</string>
+    <string name="text_6a24b14f33c72be4" formatted="false">"Esquerda"</string>
+    <string name="text_1cf1d4d0b24b0b16" formatted="false">"Direita"</string>
+    <string name="text_d3c7a38bd8d5efaa" formatted="false">"Painel de controle"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"Controles"</string>
+    <string name="text_afd4b783536b8297" formatted="false">"Recolher"</string>
+    <string name="text_8345da97aaadbc3d" formatted="false">"Abrir painel de controles"</string>
+    <string name="text_c03dc0662f27b5da" formatted="false">"Áudio e transferência"</string>
+    <string name="text_f93ba1b7e9289659" formatted="false">"Mouse"</string>
+    <string name="text_568deb35ed9126c1" formatted="false">"Zoom local"</string>
+    <string name="text_a73d3c1316d549ab" formatted="false">"Anotações locais"</string>
+    <string name="text_e4d66087a959211e" formatted="false">"Modo de visualização"</string>
+    <string name="text_3a6789e54df20bd4" formatted="false">"Disponível futuramente"</string>
+    <string name="text_da0204a3adefc9e8" formatted="false">"Indisponível no modo de jogo"</string>
+    <string name="text_1bb7cb491ac9fb8c" formatted="false">"Indisponível com toque nativo ativado"</string>
+    <string name="text_c5c9d2034b8c6a0a" formatted="false">"Compatível apenas com hosts Windows"</string>
+    <string name="text_bb2a6663cbcdd460" formatted="false">"Disponível apenas em tela cheia no celular"</string>
+    <string name="text_80f8fbcfa0117633" formatted="false">"Ampliar"</string>
+    <string name="text_290f68030501cd9c" formatted="false">"Reduzir"</string>
+    <string name="text_faae893f13f5675b" formatted="false">"Ajustar à tela"</string>
+    <string name="text_055a6b3a3de7a788" formatted="false">"Paisagem"</string>
+    <string name="text_c35bd83b94b433f4" formatted="false">"Retrato"</string>
+    <string name="text_3c0d93f66b28da96" formatted="false">"Mostrar todas as janelas"</string>
+    <string name="text_5a767b28ce1b0564" formatted="false">"Sair do controle remoto"</string>
+    <string name="text_5809b1531fd7298a" formatted="false">"Girar a tela"</string>
+    <string name="text_66fa8c7999229c6f" formatted="false">"Somente visualização"</string>
+    <string name="text_c12f385dbcc8ac3c" formatted="false">"Modo picture-in-picture"</string>
+    <string name="text_afb63a620bdcff15" formatted="false">"Segurança"</string>
+    <string name="text_949926cfe6197f3c" formatted="false">"Periféricos"</string>
+    <string name="text_38844b135cf70dfc" formatted="false">"Mais"</string>
+    <string name="text_6c01a96ea61d7b81" formatted="false">"Ativar mapeamento de teclas"</string>
+    <string name="text_0796c123249cf169" formatted="false">"Atalhos do sistema"</string>
+    <string name="text_906fec90ace905e6" formatted="false">"Controle por toque na tela"</string>
+    <string name="text_a34dc213ad56b0db" formatted="false">"Ponteiro do mouse"</string>
+    <string name="text_fd36e8a7b42d8513" formatted="false">"Modo de toque para tablet"</string>
+    <string name="text_324e52ddde0ab9d3" formatted="false">"Mostrar botões do mouse"</string>
 </resources>

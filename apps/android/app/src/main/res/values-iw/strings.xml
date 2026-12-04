@@ -441,4 +441,48 @@
     <string name="text_67fd1a79584af52f" formatted="false">"הגדרות הפעלה"</string>
     <string name="text_d0b0efe140f0cc9b" formatted="false">"ברירות מחדל כלליות"</string>
     <string name="text_4feba0a7897ea788" formatted="false">"שימוש בהגדרות ייחודיות למכשיר"</string>
+    <string name="text_2b9c2ab0af23a4b7" formatted="false">"קבצים שהתקבלו"</string>
+    <string name="text_6bdb4435095e5d28" formatted="false">"מתבצעת שמירה…"</string>
+    <string name="text_98bf23eaa25755d3" formatted="false">"עובדו {0}/{1}"</string>
+    <string name="text_7a8c946f6070b30c" formatted="false">"נכשלו: {0}"</string>
+    <string name="text_318d2d2f701557c7" formatted="false">"לאחר ההגדלה אפשר לגרור את התמונה בשלוש אצבעות."</string>
+    <string name="text_aa3a904604cb35cc" formatted="false">"הזנת טקסט"</string>
+    <string name="text_99e233a5db3f97ef" formatted="false">"מצב צירופי מקשים"</string>
+    <string name="text_f6911c8b654def21" formatted="false">"שולחן עבודה מרוחק: הקישו ללחיצה, גררו להזזה, לחצו לחיצה ארוכה או הקישו בשתי אצבעות לקליק ימני, צבטו בשתי אצבעות לשינוי הזום, החליקו בשתי אצבעות לגלילה וגררו בשלוש אצבעות להזזת התצוגה המוגדלת."</string>
+    <string name="text_08b54448fc64e0b5" formatted="false">"מיקום סרגל הצד"</string>
+    <string name="text_6a24b14f33c72be4" formatted="false">"שמאל"</string>
+    <string name="text_1cf1d4d0b24b0b16" formatted="false">"ימין"</string>
+    <string name="text_d3c7a38bd8d5efaa" formatted="false">"לוח בקרה"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"קלט"</string>
+    <string name="text_afd4b783536b8297" formatted="false">"כיווץ"</string>
+    <string name="text_8345da97aaadbc3d" formatted="false">"פתיחת לוח הבקרה"</string>
+    <string name="text_c03dc0662f27b5da" formatted="false">"שמע והעברה"</string>
+    <string name="text_f93ba1b7e9289659" formatted="false">"עכבר"</string>
+    <string name="text_568deb35ed9126c1" formatted="false">"זום מקומי"</string>
+    <string name="text_a73d3c1316d549ab" formatted="false">"הערות מקומיות"</string>
+    <string name="text_e4d66087a959211e" formatted="false">"מצב צפייה בלבד"</string>
+    <string name="text_3a6789e54df20bd4" formatted="false">"יתמך בהמשך"</string>
+    <string name="text_da0204a3adefc9e8" formatted="false">"לא זמין במצב משחק"</string>
+    <string name="text_1bb7cb491ac9fb8c" formatted="false">"לא זמין כאשר מגע מקורי מופעל"</string>
+    <string name="text_c5c9d2034b8c6a0a" formatted="false">"נתמך רק במחשב מרוחק עם Windows"</string>
+    <string name="text_bb2a6663cbcdd460" formatted="false">"זמין רק במסך מלא בטלפון"</string>
+    <string name="text_80f8fbcfa0117633" formatted="false">"הגדלה"</string>
+    <string name="text_290f68030501cd9c" formatted="false">"הקטנה"</string>
+    <string name="text_faae893f13f5675b" formatted="false">"התאמה למסך"</string>
+    <string name="text_055a6b3a3de7a788" formatted="false">"לרוחב"</string>
+    <string name="text_c35bd83b94b433f4" formatted="false">"לאורך"</string>
+    <string name="text_3c0d93f66b28da96" formatted="false">"הצגת כל החלונות"</string>
+    <string name="text_5a767b28ce1b0564" formatted="false">"יציאה משליטה מרחוק"</string>
+    <string name="text_5809b1531fd7298a" formatted="false">"סיבוב המסך"</string>
+    <string name="text_66fa8c7999229c6f" formatted="false">"צפייה בלבד"</string>
+    <string name="text_c12f385dbcc8ac3c" formatted="false">"מצב תמונה בתוך תמונה"</string>
+    <string name="text_afb63a620bdcff15" formatted="false">"אבטחה"</string>
+    <string name="text_949926cfe6197f3c" formatted="false">"התקנים היקפיים"</string>
+    <string name="text_38844b135cf70dfc" formatted="false">"עוד"</string>
+    <string name="text_6c01a96ea61d7b81" formatted="false">"הפעלת מיפוי מקשים"</string>
+    <string name="text_0796c123249cf169" formatted="false">"קיצורי דרך של המערכת"</string>
+    <string name="text_906fec90ace905e6" formatted="false">"שליטה במגע במסך"</string>
+    <string name="text_a34dc213ad56b0db" formatted="false">"מצביע העכבר"</string>
+    <string name="text_fd36e8a7b42d8513" formatted="false">"מצב מגע בטאבלט"</string>
+    <string name="text_324e52ddde0ab9d3" formatted="false">"הצגת לחצני העכבר"</string>
 </resources>

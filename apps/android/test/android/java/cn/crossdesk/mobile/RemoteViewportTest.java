@@ -144,6 +144,16 @@ public class RemoteViewportTest {
         assertEquals(targetY,viewport.normalizedY(originalY),EPSILON);
     }
 
+    @Test public void landscapeKeyboardUsesSessionDirectionWhenRightRailMakesVideoNarrow() {
+        RemoteViewport viewport = new RemoteViewport();
+        viewport.fit(340,400,1920,1080,true);
+        float bottom=viewport.top()+viewport.height();
+        viewport.setKeyboardInset(250);
+        assertTrue(viewport.top()+viewport.height()<=150+EPSILON);
+        viewport.setKeyboardInset(0);
+        assertEquals(bottom,viewport.top()+viewport.height(),EPSILON);
+    }
+
     @Test public void keyboardAvoidanceIsLimitedToAnUnpannedLandscapeViewWithoutMouseBar() {
         RemoteViewport viewport = new RemoteViewport();
         viewport.fit(800,400,1920,1080);

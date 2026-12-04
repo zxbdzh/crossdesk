@@ -441,4 +441,48 @@
     <string name="text_67fd1a79584af52f" formatted="false">"セッション設定"</string>
     <string name="text_d0b0efe140f0cc9b" formatted="false">"共通の既定値"</string>
     <string name="text_4feba0a7897ea788" formatted="false">"このデバイス専用の設定を使う"</string>
+    <string name="text_2b9c2ab0af23a4b7" formatted="false">"受信したファイル"</string>
+    <string name="text_6bdb4435095e5d28" formatted="false">"保存中…"</string>
+    <string name="text_98bf23eaa25755d3" formatted="false">"処理済み {0}/{1} 件"</string>
+    <string name="text_7a8c946f6070b30c" formatted="false">"失敗 {0} 件"</string>
+    <string name="text_318d2d2f701557c7" formatted="false">"拡大後は 3 本指でドラッグして画面を移動できます。"</string>
+    <string name="text_aa3a904604cb35cc" formatted="false">"文字入力"</string>
+    <string name="text_99e233a5db3f97ef" formatted="false">"キーコンボモード"</string>
+    <string name="text_f6911c8b654def21" formatted="false">"リモートデスクトップ：タップでクリック、ドラッグで移動、長押しまたは2本指タップで右クリック、ピンチでズーム、2 本指でスクロール、拡大後は 3 本指で画面を移動。"</string>
+    <string name="text_08b54448fc64e0b5" formatted="false">"サイドバーの位置"</string>
+    <string name="text_6a24b14f33c72be4" formatted="false">"左側"</string>
+    <string name="text_1cf1d4d0b24b0b16" formatted="false">"右側"</string>
+    <string name="text_d3c7a38bd8d5efaa" formatted="false">"操作パネル"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"操作"</string>
+    <string name="text_afd4b783536b8297" formatted="false">"折りたたむ"</string>
+    <string name="text_8345da97aaadbc3d" formatted="false">"操作パネルを開く"</string>
+    <string name="text_c03dc0662f27b5da" formatted="false">"音声と転送"</string>
+    <string name="text_f93ba1b7e9289659" formatted="false">"マウス"</string>
+    <string name="text_568deb35ed9126c1" formatted="false">"ローカルズーム"</string>
+    <string name="text_a73d3c1316d549ab" formatted="false">"ローカル注釈"</string>
+    <string name="text_e4d66087a959211e" formatted="false">"閲覧モード"</string>
+    <string name="text_3a6789e54df20bd4" formatted="false">"今後対応予定"</string>
+    <string name="text_da0204a3adefc9e8" formatted="false">"ゲームモードでは利用できません"</string>
+    <string name="text_1bb7cb491ac9fb8c" formatted="false">"ネイティブタッチ有効時は利用できません"</string>
+    <string name="text_c5c9d2034b8c6a0a" formatted="false">"Windows の接続先のみ対応"</string>
+    <string name="text_bb2a6663cbcdd460" formatted="false">"スマートフォンの全画面表示時のみ利用可能"</string>
+    <string name="text_80f8fbcfa0117633" formatted="false">"拡大"</string>
+    <string name="text_290f68030501cd9c" formatted="false">"縮小"</string>
+    <string name="text_faae893f13f5675b" formatted="false">"画面に合わせる"</string>
+    <string name="text_055a6b3a3de7a788" formatted="false">"横向き"</string>
+    <string name="text_c35bd83b94b433f4" formatted="false">"縦向き"</string>
+    <string name="text_3c0d93f66b28da96" formatted="false">"すべてのウィンドウを表示"</string>
+    <string name="text_5a767b28ce1b0564" formatted="false">"リモート操作を終了"</string>
+    <string name="text_5809b1531fd7298a" formatted="false">"画面を回転"</string>
+    <string name="text_66fa8c7999229c6f" formatted="false">"閲覧のみ"</string>
+    <string name="text_c12f385dbcc8ac3c" formatted="false">"ピクチャーインピクチャーモード"</string>
+    <string name="text_afb63a620bdcff15" formatted="false">"セキュリティ"</string>
+    <string name="text_949926cfe6197f3c" formatted="false">"周辺機器"</string>
+    <string name="text_38844b135cf70dfc" formatted="false">"詳細"</string>
+    <string name="text_6c01a96ea61d7b81" formatted="false">"キーマッピングを有効にする"</string>
+    <string name="text_0796c123249cf169" formatted="false">"システムショートカット"</string>
+    <string name="text_906fec90ace905e6" formatted="false">"画面タッチ操作"</string>
+    <string name="text_a34dc213ad56b0db" formatted="false">"マウスポインター"</string>
+    <string name="text_fd36e8a7b42d8513" formatted="false">"タブレットタッチモード"</string>
+    <string name="text_324e52ddde0ab9d3" formatted="false">"マウスボタンを表示"</string>
 </resources>

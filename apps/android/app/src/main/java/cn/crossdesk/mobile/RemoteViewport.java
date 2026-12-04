@@ -6,13 +6,18 @@ final class RemoteViewport {
     private static final float MINIMUM_VISIBLE_HEIGHT_FRACTION = .2f;
     private int baseWidth, baseHeight, baseLeft, baseTop, containerWidth, containerHeight;
     private boolean edgePanned;
-    private boolean fixedPicture, mouseBarVisible;
+    private boolean fixedPicture, mouseBarVisible, landscape;
     private int keyboardInset;
     private float pointerInset;
     private float scale = 1, offsetX, offsetY;
 
     void fit(int width, int height, int videoWidth, int videoHeight) {
+        fit(width, height, videoWidth, videoHeight, width > height);
+    }
+
+    void fit(int width, int height, int videoWidth, int videoHeight, boolean landscape) {
         if (width <= 0 || height <= 0 || videoWidth <= 0 || videoHeight <= 0) return;
+        this.landscape = landscape;
         containerWidth = width;
         containerHeight = height;
         double fitScale = Math.min((double) width / videoWidth, (double) height / videoHeight);
@@ -32,7 +37,7 @@ final class RemoteViewport {
     // 横屏的默认视图临时适配键盘上方，保留原始尺寸和用户的缩放、平移状态。
     private boolean fitsAboveKeyboard() {
         int availableHeight = containerHeight - keyboardInset;
-        return !mouseBarVisible && containerWidth > containerHeight && scale == 1
+        return !mouseBarVisible && landscape && scale == 1
                 && !edgePanned && offsetX == 0 && offsetY == 0 && keyboardInset > 0
                 && availableHeight > 0 && baseTop + baseHeight > availableHeight;
     }
