@@ -28,14 +28,11 @@ final class SessionVideoArea extends FrameLayout {
         requestLayout();
     }
 
-    static int railWidth(MobileUi ui, int width) { return Math.min(ui.dp(62), width / 4); }
-
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
         boolean landscape = width > MeasureSpec.getSize(heightSpec);
-        int rail = landscape && !keyboardOpen && !video.isPictureInPicture() ? railWidth(ui, width) : 0;
-        // 收起工具栏时同步释放占位，让画面和输入区域一起恢复到全宽。
-        if (getPaddingRight() != rail) setPadding(0, 0, rail, 0);
+        // 右侧工具栏移除后画面始终使用全宽。
+        if (getPaddingRight() != 0) setPadding(0, 0, 0, 0);
         video.setLandscapeLayout(landscape);
         super.onMeasure(widthSpec, heightSpec);
     }
