@@ -1,7 +1,5 @@
 package cn.crossdesk.mobile;
 
-import org.json.JSONObject;
-
 /**
  * 远程电源请求的待确认状态；所有访问都属于主线程。
  * 主机回执分两阶段：accepted 只表示已接收并进入处理，最终失败或连接断开前都不能结束等待。
@@ -14,15 +12,6 @@ final class RemotePowerControl {
     private volatile boolean pending;
     private long nextRequestId = 1, requestId, requestedAt;
     private volatile String feedback = "";
-
-    /** 处理控制数据事件；返回 true 表示识别为电源回执且状态有变化。 */
-    static boolean receiveEvent(JSONObject event, RemotePowerControl control, long now) {
-        if (event.optInt("type", -1) != TYPE_POWER_STATUS) return false;
-        // 迟到的回执不会匹配当前请求，避免覆盖新的操作。
-        JSONObject status = event.optJSONObject("power_status");
-        return status != null && control.receive(status.optLong("request_id", 0),
-                status.optBoolean("accepted", false), status.optString("reason", ""), now);
-    }
 
     void setSupported(boolean value) {
         supported = value;

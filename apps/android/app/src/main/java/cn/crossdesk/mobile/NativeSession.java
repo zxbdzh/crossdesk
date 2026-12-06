@@ -273,16 +273,12 @@ final class NativeSession implements AutoCloseable {
                         // 能力协商和回执状态机都切回主线程，避免交接时并发修改待确认状态。
                         if(info!=null)
                             powerControl.setSupported(info.optBoolean("supports_power_control", false));
-                        if(RemotePowerControl.receiveEvent(event,powerControl,android.os.SystemClock.elapsedRealtime()))
+                        int routed = ControlDataDispatch.dispatch(
+                                event, powerControl, privacyScreen, android.os.SystemClock.elapsedRealtime());
+                        if (routed == ControlDataDispatch.POWER_CHANGED)
                             listener.controlFeedback(powerControl.feedback());
-                        else if(event.optInt("type",-1)==10){
-                            privacyScreen.receive(event,android.os.SystemClock.elapsedRealtime());
+                        else if (routed == ControlDataDispatch.PRIVACY || routed == ControlDataDispatch.SERVICE)
                             listener.privacyChanged();
-                        } else if(event.optInt("type",-1)==5){
-                            JSONObject service=event.optJSONObject("service_status");
-                            privacyScreen.setInteractiveStage(service==null?"":service.optString("interactive_stage",""));
-                            listener.privacyChanged();
-                        }
                         listener.data(event);
                     });
                 }
