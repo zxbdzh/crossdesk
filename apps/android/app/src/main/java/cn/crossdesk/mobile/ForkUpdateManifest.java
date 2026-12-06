@@ -14,13 +14,20 @@ final class ForkUpdateManifest {
     static final String PLATFORM = "android-arm64";
     static final String PACKAGE_NAME = "cn.crossdesk.mobile";
     static final int MAX_MANIFEST_BYTES = 256 * 1024;
+    static final int MAX_NOTES_CHARS = 2000;
     private static final long MAX_APK_BYTES = 512L * 1024 * 1024;
 
     interface SignatureVerifier {
         boolean verify(byte[] key, byte[] payload, byte[] signature);
     }
 
-    record Release(String version, long versionCode, String tag, String filename, long size, String sha256) {
+    record Release(String version, long versionCode, String tag, String filename, long size, String sha256,
+                   String notes) {
+        // 旧清单没有更新公告；保留六参数构造，测试与兼容调用按空公告处理。
+        Release(String version, long versionCode, String tag, String filename, long size, String sha256) {
+            this(version, versionCode, tag, filename, size, sha256, "");
+        }
+
         String downloadUrl(String origin) { return origin + "/" + tag + "/" + filename; }
         boolean newerThan(long installedCode) { return versionCode > installedCode; }
     }
@@ -50,7 +57,7 @@ final class ForkUpdateManifest {
         String tag = "android-v" + filename.substring(prefix.length(), filename.length() - 4);
         String sha256 = string(value, "sha256").toLowerCase(java.util.Locale.ROOT);
         hex(sha256, 32);
-        Release release = new Release(version, code, tag, filename, size, sha256);
+        Release release = new Release(version, code, tag, filename, size, sha256, notes(value));
         String url = string(value, "url");
         // 完整匹配可信源 + tag + 文件名，避免前缀碰撞、路径穿越及额外的查询参数。
         require(origins.stream().anyMatch(origin -> release.downloadUrl(origin).equals(url)));
@@ -95,6 +102,15 @@ final class ForkUpdateManifest {
         Object value = json.get(name);
         if (value instanceof String text) return text;
         throw new JSONException("Expected string: " + name);
+    }
+
+    private static String notes(JSONObject json) throws JSONException {
+        Object value = json.opt("notes");
+        if (value == null) return "";
+        if (!(value instanceof String text)) throw new JSONException("Expected string: notes");
+        // 公告只用于展示；异常超长的清单不该撑大弹窗，截断到统一上限。
+        return text.length() > MAX_NOTES_CHARS
+                ? text.substring(0, MAX_NOTES_CHARS - 1) + "…" : text;
     }
 
     private static long integer(JSONObject json, String name) throws JSONException {

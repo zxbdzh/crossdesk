@@ -44,6 +44,8 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private AboutPages aboutPages;
     private AppUpdateChecker appUpdates;
     private ForkUpdateClient forkUpdates;
+    private AlertDialog updateDialog;
+    private boolean pendingForkInstall;
     private View settingsUpdateDot, aboutUpdateDot, settingsUpdateButton, aboutUpdateRow;
     private TextView aboutUpdateLabel;
     private boolean navigatingBack;
@@ -579,6 +581,8 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         session=new NativeSession(this,host,port,id,secret,this);
         // 远程会话开始时取消自用更新任务，让连接优先使用网络。
         if(forkUpdates!=null)forkUpdates.setEnabled(false);
+        // 连接期间不继续下载/安装，避免更新弹窗或系统安装器覆盖会话。
+        pendingForkInstall=false;dismissUpdateDialog();
         session.expectedKey=expectedHostKey;session.savedCredential=saved;
         showProgress();
         session.start();
@@ -626,6 +630,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
                 if (videoSettings.failed) updateVideoSettings(videoSettings.lastRequested, videoSettings.lastSaveFields);
             }
         });controls.setHostPlatform(hostPlatform);controls.setRelative(preferences.getBoolean("relativeMouse",true));controls.setMuted(muted);controls.videoSettings(videoSettings);controls.displayResolutions(displayResolutions,selectedDisplay);root.addView(controls,new LinearLayout.LayoutParams(-1,-1));getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        controls.showPanelByDefault(true);
         controls.attachGamePad(session,video);
         video.videoBottomChanged = controls::videoBottomChanged;
         controls.attachMouseBar(videoArea,new VirtualMouseBar(ui,video.mouseInput));
@@ -834,13 +839,18 @@ public final class MainActivity extends Activity implements NativeSession.Listen
                 ||(retained!=null&&!retained.ended);
     }
     boolean canUseForkUpdateActions(){
-        return foreground&&hasNetworkConsent()&&!hasUpdateBlockingSession()&&page.equals("about");
+        return canRunForkUpdate()&&page.equals("about");
+    }
+    private boolean canRunForkUpdate(){
+        return foreground&&hasNetworkConsent()&&!hasUpdateBlockingSession();
     }
     void downloadForkUpdate(){
         if(canUseForkUpdateActions())forkUpdates.download();
     }
-    void installForkUpdate(){
-        if(!canUseForkUpdateActions())return;
+    void installForkUpdate(){installForkUpdate(false);}
+    private void installForkUpdate(boolean fromUpdateDialog){
+        // 关于页仍要求停在关于页；更新弹窗已在前台且无会话时自行确认过条件。
+        if(!(fromUpdateDialog?canRunForkUpdate():canUseForkUpdateActions()))return;
         java.io.File apk=forkUpdates.installableApk();
         if(apk==null)return;
         try{
@@ -873,6 +883,72 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(settingsUpdateButton!=null)settingsUpdateButton.setContentDescription(available?L10n.tr("设置，有新版本"):L10n.tr("设置"));
         if(aboutUpdateRow!=null)aboutUpdateRow.setContentDescription(available?L10n.tr("关于，有新版本"):L10n.tr("关于"));
         if(aboutPages!=null&&page.equals("about"))aboutPages.renderUpdates();
+        if(forkUpdates!=null)renderForkUpdatePrompt();
+    }
+
+    /** 更新弹窗只在空闲的前台页面出现，会话、小窗和已有对话框期间都不打断。 */
+    private void renderForkUpdatePrompt(){
+        if(pendingForkInstall){
+            if(forkUpdates.ready()){
+                pendingForkInstall=false;
+                installForkUpdate(true);
+                return;
+            }
+            if(forkUpdates.downloadFailed()){
+                pendingForkInstall=false;
+                toast(getString(R.string.fork_update_download_failed));
+                return;
+            }
+        }
+        ForkUpdateClient.Status state=forkUpdates.status;
+        if(state!=ForkUpdateClient.Status.AVAILABLE&&state!=ForkUpdateClient.Status.READY)return;
+        if(!foreground||isFinishing()||isDestroyed()||!hasNetworkConsent()
+                ||hasUpdateBlockingSession()||pictureInPictureUi)return;
+        if(anotherDialogShowing())return;
+        if(!page.equals("home")&&!page.equals("settings"))return;
+        if(updateDialog!=null&&updateDialog.isShowing())return;
+        String version=forkUpdates.availableVersion();
+        if(version.isEmpty()||version.equals(preferences.getString("promptedUpdateVersion","")))return;
+        // 每个版本只自动提示一次；点「稍后」或直接关闭后都不再重复打扰。
+        preferences.edit().putString("promptedUpdateVersion",version).apply();
+        String notes=forkUpdates.availableNotes().trim();
+        if(notes.isEmpty())notes=getString(R.string.fork_update_dialog_no_notes);
+        updateDialog=new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.fork_update_dialog_title,version))
+                .setMessage(notes)
+                .setPositiveButton(R.string.fork_update_dialog_update,(dialog,which)->startUpdateFromDialog())
+                .setNegativeButton(R.string.fork_update_dialog_later,null)
+                .create();
+        updateDialog.show();
+    }
+
+    private void startUpdateFromDialog(){
+        // 弹窗可在首页触发，不要求停在关于页；联网、前台和会话条件由 canRunForkUpdate 单独校验。
+        if(forkUpdates==null||!canRunForkUpdate())return;
+        ForkUpdateClient.Status state=forkUpdates.status;
+        if(state==ForkUpdateClient.Status.READY){
+            installForkUpdate(true);
+            return;
+        }
+        if(state!=ForkUpdateClient.Status.AVAILABLE&&state!=ForkUpdateClient.Status.DOWNLOAD_FAILED)return;
+        // 用户点「立即更新」后复用现有下载校验，下载完成再交给系统安装确认。
+        pendingForkInstall=true;
+        forkUpdates.download();
+        toast(getString(R.string.fork_update_download_started));
+    }
+
+    private void dismissUpdateDialog(){
+        if(updateDialog!=null){updateDialog.dismiss();updateDialog=null;}
+    }
+
+    private boolean anotherDialogShowing(){
+        return privacyDialog!=null&&privacyDialog.isShowing()
+                ||progressDialog!=null&&progressDialog.isShowing()
+                ||passwordDialog!=null&&passwordDialog.isShowing()
+                ||disconnectDialog!=null&&disconnectDialog.isShowing()
+                ||connectionDialog!=null&&connectionDialog.isShowing()
+                ||remoteUpdateDialog!=null&&remoteUpdateDialog.isShowing()
+                ||privacyUnlockDialog!=null&&privacyUnlockDialog.isShowing();
     }
     private void about(){
         if(aboutPages==null)aboutPages=new AboutPages(this,ui,this::settings,appUpdates,forkUpdates);aboutPages.show();
@@ -1358,7 +1434,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     // onStart marks a new visit; focus/resume callbacks must not reopen a refused notice.
     @Override protected void onPause(){releaseKeys();if(controls!=null)controls.cancelMouseInput();if(video!=null)video.releaseMouse();super.onPause();}
     @Override protected void onStart(){super.onStart();foreground=true;restoreBackgroundSession();setAppUpdatesEnabled(hasNetworkConsent());if(!preferences.getBoolean("networkConsent",false))consent(this::renderSignaling);ensureSignaling();showConnectionMessage();}
-    @Override protected void onStop(){dismissPrivacyUnlockDialog();if(controls!=null)controls.closeKeyboard();foreground=false;setAppUpdatesEnabled(false);if(privacyDialog!=null)privacyDialog.dismiss();pageHost.finish();
+    @Override protected void onStop(){dismissPrivacyUnlockDialog();dismissUpdateDialog();pendingForkInstall=false;if(controls!=null)controls.closeKeyboard();foreground=false;setAppUpdatesEnabled(false);if(privacyDialog!=null)privacyDialog.dismiss();pageHost.finish();
         if(connectionDialog!=null)connectionDialog.dismiss();
         // Closing native PiP is an explicit end, not a request for invisible
         // fallback. An unavailable/failed PiP can hand its live session off.

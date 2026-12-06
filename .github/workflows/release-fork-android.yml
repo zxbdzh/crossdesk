@@ -11,6 +11,10 @@ on:
         description: 'Android versionCode, higher than any previous fork APK.'
         required: true
         type: string
+      notes:
+        description: 'Update notes shown in the app. Use \n for line breaks; empty uses the default text.'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -65,6 +69,7 @@ jobs:
           CROSSDESK_ANDROID_VERSION_CODE: ${{ needs.build.outputs.version_code }}
           CROSSDESK_ANDROID_DOWNLOAD_BASE: https://github.com/${{ github.repository }}/releases/download/
           CERTIFICATE_SHA256: ${{ vars.CROSSDESK_ANDROID_CERTIFICATE_SHA256 }}
+          ANDROID_RELEASE_NOTES: ${{ inputs.notes }}
         run: |
           test -n "$CROSSDESK_ANDROID_VERSION_CODE"
           [[ "$CERTIFICATE_SHA256" =~ ^[0-9a-f]{64}$ ]]
@@ -73,15 +78,24 @@ jobs:
           [[ "$desktop_tag" == v* ]]
           gh release download "$desktop_tag" --repo "$GITHUB_REPOSITORY" \
             --pattern version.json --output current-version.json
-          cat > "$RUNNER_TEMP/android-release-notes.md" <<'EOF'
+          if [ -n "$ANDROID_RELEASE_NOTES" ]; then
+            # 公告随签名清单发布；\n 由 printf 转成真实换行。
+            printf '%b\n' "$ANDROID_RELEASE_NOTES" > "$RUNNER_TEMP/android-update-notes.md"
+            cp "$RUNNER_TEMP/android-update-notes.md" "$RUNNER_TEMP/android-release-notes.md"
+          else
+            # 未填写公告时，发布页保留安装说明，但更新弹窗使用客户端兜底文案。
+            : > "$RUNNER_TEMP/android-update-notes.md"
+            cat > "$RUNNER_TEMP/android-release-notes.md" <<'EOF'
           Android 自用版（ARM64）。支持在「关于」页检查和下载更新，下载后由系统确认安装。
 
           首次从官方版切换需先卸载官方版。卸载会清除本地连接凭据和配对记录，安装后需要重新配对。后续自用版可以覆盖更新。
           EOF
+          fi
           python3 .github/scripts/update_version_manifest.py \
             --current current-version.json --output version.json --artifacts release \
             --tag "android-${VERSION}" --name "CrossDesk Android 自用版 ${VERSION}" \
-            --notes "$RUNNER_TEMP/android-release-notes.md"
+            --notes "$RUNNER_TEMP/android-release-notes.md" \
+            --update-notes "$RUNNER_TEMP/android-update-notes.md"
           printf 'desktop_tag=%s\n' "$desktop_tag" >> "$GITHUB_OUTPUT"
 
       - name: Publish APK and update desktop release manifest

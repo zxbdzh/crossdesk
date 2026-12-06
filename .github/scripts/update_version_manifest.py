@@ -31,6 +31,18 @@ ARTIFACTS = {
     "android-arm64": ("android-arm64(?:-unsigned)?", "apk"),
 }
 
+# 与 Android 客户端 ForkUpdateManifest.MAX_NOTES_CHARS 保持一致。
+MAX_UPDATE_NOTES = 2000
+
+
+def update_notes(notes):
+    """规范化应用内显示的更新公告；保留换行并限制长度。"""
+    normalized = notes.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if len(normalized) > MAX_UPDATE_NOTES:
+        normalized = normalized[:MAX_UPDATE_NOTES - 1].rstrip() + "…"
+    return normalized
+
+
 def sign_update(payload, private_key, expected_public_key):
     """Sign exact UTF-8 JSON bytes using a PEM Ed25519 key, never shell text."""
     if not re.fullmatch(r"[0-9a-f]{64}", expected_public_key):
@@ -100,10 +112,12 @@ def release_order(metadata):
     return numbers + (0,) * (4 - len(numbers)) + (patch,)
 
 
-def artifact_downloads(directory):
+def artifact_downloads(directory, notes=""):
     downloads = {}
     private_key = os.environ.get("CROSSDESK_UPDATE_PRIVATE_KEY", "")
     public_key = os.environ.get("CROSSDESK_UPDATE_PUBLIC_KEY", "")
+    # 公告随签名 payload 一起发布，客户端不会展示未经签名的文字。
+    normalized_notes = update_notes(notes)
     for path in sorted(Path(directory).iterdir()):
         if not path.is_file():
             continue
@@ -145,11 +159,15 @@ def artifact_downloads(directory):
                 app_version = match[1]
                 tag = f"android-v{metadata['version']}"
                 url = f"{android_download_base}{tag}/{path.name}"
-                payload = json.dumps({
+                payload = {
                     "schema": 1, "platform": key, "version": app_version,
                     "versionCode": int(fork_version_code), "packageName": "cn.crossdesk.mobile",
                     "url": url, "filename": path.name, "size": path.stat().st_size, "sha256": digest,
-                }, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                }
+                if normalized_notes:
+                    # notes 是可选字段，旧客户端会忽略，新客户端用它显示更新公告。
+                    payload["notes"] = normalized_notes
+                payload = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
                 downloads[key].update(url=url, update=sign_update(payload, private_key, public_key))
             elif private_key and key.startswith(("windows-", "macos-", "linux-")) and "portable" not in key:
                 payload = json.dumps({
@@ -255,6 +273,8 @@ def main():
     parser.add_argument("--name")
     parser.add_argument("--notes", type=Path)
     parser.add_argument("--release-json", type=Path)
+    parser.add_argument("--update-notes", type=Path,
+                        help="User-facing announcement embedded in the Android signed payload")
     args = parser.parse_args()
     if args.release_json:
         release = json.loads(args.release_json.read_text())
@@ -269,7 +289,9 @@ def main():
         published_date = None
     current_text = args.current.read_text()
     current = json.loads(current_text)
-    downloads = artifact_downloads(args.artifacts)
+    # 应用内公告单独传入，避免把仅用于发布页的运维说明带进更新弹窗。
+    update_notes_text = args.update_notes.read_text() if args.update_notes else ""
+    downloads = artifact_downloads(args.artifacts, update_notes_text)
     result = merge_release(current, tag, name, notes, downloads, published_date)
     if args.verify_downloads:
         verify_downloads(downloads)

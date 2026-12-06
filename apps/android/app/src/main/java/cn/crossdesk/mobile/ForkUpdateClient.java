@@ -87,6 +87,9 @@ final class ForkUpdateClient {
     }
 
     String availableVersion() { return release == null ? "" : release.version(); }
+    String availableNotes() { return release == null ? "" : release.notes(); }
+    boolean ready() { return status == Status.READY && release != null; }
+    boolean downloadFailed() { return status == Status.DOWNLOAD_FAILED; }
 
     void setEnabled(boolean value) {
         if (enabled == value) return;
@@ -103,7 +106,8 @@ final class ForkUpdateClient {
             finish(work, () -> {
                 if (result == null) { status = Status.CHECK_FAILED; return; }
                 ForkUpdateManifest.Release latest = result.newerThan(currentVersionCode) ? result : null;
-                if (!result.equals(release)) apk = null;
+                // 只按 APK 摘要判断构建是否变化；公告更新不应丢弃已下载好的安装包。
+                if (release == null || !release.sha256().equals(result.sha256())) apk = null;
                 release = latest;
                 status = idleStatus(Status.UP_TO_DATE);
             });

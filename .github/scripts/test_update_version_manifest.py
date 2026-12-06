@@ -157,10 +157,30 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(payload["filename"], filename)
         self.assertEqual(payload["url"], "https://github.com/owner/project/releases/download/"
                          f"android-v1.7.9-2-20261201/{filename}")
+        self.assertNotIn("notes", payload)
         self.assertEqual(downloads["android-arm64"]["url"], payload["url"])
         self.assertEqual(downloads["android-arm64"]["filename"], filename)
         self.assertEqual(downloads["android-arm64"]["version"], "1.7.9-2-20261201")
         self.assertEqual(downloads["android-arm64"]["update"]["payload"], "signed")
+
+    def test_android_update_payload_includes_normalized_release_notes(self):
+        old_private = os.environ.get("CROSSDESK_UPDATE_PRIVATE_KEY")
+        old_public = os.environ.get("CROSSDESK_UPDATE_PUBLIC_KEY")
+        old_code = os.environ.get("CROSSDESK_ANDROID_VERSION_CODE")
+        old_android_base = os.environ.get("CROSSDESK_ANDROID_DOWNLOAD_BASE")
+        self.addCleanup(self._restore_update_environment, old_private, old_public, old_code, old_android_base)
+        os.environ["CROSSDESK_UPDATE_PRIVATE_KEY"] = "test-private-key"
+        os.environ["CROSSDESK_UPDATE_PUBLIC_KEY"] = "ab" * 32
+        os.environ["CROSSDESK_ANDROID_VERSION_CODE"] = "109"
+        os.environ["CROSSDESK_ANDROID_DOWNLOAD_BASE"] = "https://github.com/owner/project/releases/download/"
+        (self.artifacts / "crossdesk-android-arm64-v1.7.9-3-20261202.apk").write_bytes(b"release fixture")
+        with mock.patch.object(manifest, "sign_update",
+                               return_value={"payload": "signed", "signature": "cd" * 64}) as sign:
+            manifest.artifact_downloads(self.artifacts, "  第一行\r\n第二行\n" + "x" * 2100)
+        payload = json.loads(sign.call_args.args[0])
+        self.assertTrue(payload["notes"].startswith("第一行\n第二行\n"))
+        self.assertEqual(len(payload["notes"]), manifest.MAX_UPDATE_NOTES)
+        self.assertTrue(payload["notes"].endswith("…"))
 
     def test_fork_android_merge_requires_a_new_version_code_for_a_different_apk(self):
         old_tag = "android-v1.7.9-20261201"

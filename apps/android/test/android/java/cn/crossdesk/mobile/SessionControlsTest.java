@@ -227,6 +227,32 @@ public class SessionControlsTest {
         touch(target,MotionEvent.ACTION_UP,x,y);
     }
 
+    @Test public void sessionOpensSidebarByDefaultAndBallRestoresIt(){
+        onMain(()->{
+            Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+            SessionControls controls=new SessionControls(context,new MobileUi(context),ignored->{},new Actions());
+            View ball=(View)field(controls,"panelBall");
+            controls.showPanelByDefault(true);
+            controls.videoSize(1920,1080);
+            layout(controls,800,400);
+            assertNotNull("首次出画面应默认展开侧栏",drawer(controls));
+            assertEquals(View.GONE,ball.getVisibility());
+
+            panelText(controls,"收起").performClick();layout(controls,800,400);
+            assertNull(drawer(controls));
+            assertEquals(View.VISIBLE,ball.getVisibility());
+
+            ball.performClick();layout(controls,800,400);
+            assertNotNull("点悬浮钮应恢复侧栏",drawer(controls));
+            assertEquals(View.GONE,ball.getVisibility());
+
+            // 用户关闭后，后续画面尺寸变化不能再次自动弹出。
+            assertTrue(controls.back());layout(controls,800,400);
+            controls.videoSize(1280,720);
+            assertNull(drawer(controls));
+        });
+    }
+
     @Test public void desktopAndPanelShortcutsRespectAvailability(){
         onMain(()->{
             Actions actions=new Actions();
