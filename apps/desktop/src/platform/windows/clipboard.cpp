@@ -1,21 +1,104 @@
 #include "clipboard.h"
 
 #include <windows.h>
-#include <shellapi.h>
 #include <shlobj.h>
+#include <shellapi.h>
+#include <wincodec.h>
+#include <wrl/client.h>
 
-#include <string>
 #include <cstring>
+#include <optional>
+#include <string>
 
 #include "platform/clipboard_backend.h"
 #include "rd_log.h"
 #include "filesystem_utf8.h"
+
+using Microsoft::WRL::ComPtr;
 
 namespace crossdesk {
 namespace {
 
 HWND g_clipboard_window = nullptr;
 constexpr const char* kClipboardWindowClass = "CrossDeskClipboardMonitor";
+
+// Hard limits so a crafted or huge bitmap cannot freeze the UI thread or
+// exceed the clipboard-files message budget.
+constexpr size_t kMaxImagePngBytes = 16 * 1024 * 1024;
+constexpr UINT kMaxImageDimension = 8192;
+
+// Encode a clipboard bitmap as PNG through WIC. The caller must keep the
+// clipboard open: CF_BITMAP handles become invalid after CloseClipboard().
+bool EncodePngFromBitmap(HBITMAP bitmap, std::string* png) {
+  BITMAP info{};
+  if (!bitmap || GetObjectW(bitmap, sizeof(info), &info) != sizeof(info) ||
+      info.bmWidth <= 0 || info.bmHeight <= 0 ||
+      UINT(info.bmWidth) > kMaxImageDimension || UINT(info.bmHeight) > kMaxImageDimension)
+    return false;
+
+  ComPtr<IWICImagingFactory> factory;
+  if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                              IID_PPV_ARGS(factory.GetAddressOf()))))
+    return false;
+
+  ComPtr<IWICBitmap> source;
+  if (FAILED(factory->CreateBitmapFromHBITMAP(bitmap, nullptr, WICBitmapIgnoreAlpha,
+                                              source.GetAddressOf())))
+    return false;
+
+  ComPtr<IStream> stream;
+  if (FAILED(CreateStreamOnHGlobal(nullptr, TRUE, stream.GetAddressOf()))) return false;
+  ComPtr<IWICBitmapEncoder> encoder;
+  if (FAILED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr,
+                                    encoder.GetAddressOf())) ||
+      FAILED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache)))
+    return false;
+
+  ComPtr<IWICBitmapFrameEncode> frame;
+  ComPtr<IPropertyBag2> properties;
+  if (FAILED(encoder->CreateNewFrame(frame.GetAddressOf(), properties.GetAddressOf())) ||
+      FAILED(frame->Initialize(properties.Get())))
+    return false;
+
+  UINT width = 0, height = 0;
+  if (FAILED(source->GetSize(&width, &height)) || FAILED(frame->SetSize(width, height)))
+    return false;
+  // Screenshots carry no meaningful alpha; 24bpp avoids inventing one.
+  WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;
+  if (FAILED(frame->SetPixelFormat(&format)) ||
+      FAILED(frame->WriteSource(source.Get(), nullptr)) ||
+      FAILED(frame->Commit()) || FAILED(encoder->Commit()))
+    return false;
+
+  STATSTG stat{};
+  if (FAILED(stream->Stat(&stat, STATFLAG_NONAME)) ||
+      stat.cbSize.QuadPart > kMaxImagePngBytes)
+    return false;
+  LARGE_INTEGER start{};
+  ULARGE_INTEGER position{};
+  if (FAILED(stream->Seek(start, STREAM_SEEK_SET, &position))) return false;
+  png->resize(size_t(stat.cbSize.QuadPart));
+  ULONG read = 0;
+  if (!png->empty() &&
+      (FAILED(stream->Read(png->data(), ULONG(png->size()), &read)) ||
+       read != png->size()))
+    return false;
+  return png->size() > 8 && png->compare(0, 8, "\x89PNG\r\n\x1a\n", 8) == 0;
+}
+
+bool ReadClipboardPng(UINT format, std::string* png) {
+  HANDLE data = GetClipboardData(format);
+  if (!data) return false;
+  const SIZE_T size = GlobalSize(data);
+  if (!size || size > kMaxImagePngBytes) return false;
+  const void* bytes = GlobalLock(data);
+  if (!bytes) return false;
+  const bool valid = size > 8 &&
+      std::memcmp(bytes, "\x89PNG\r\n\x1a\n", 8) == 0;
+  if (valid) png->assign(static_cast<const char*>(bytes), size);
+  GlobalUnlock(data);
+  return valid;
+}
 
 LRESULT CALLBACK ClipboardWindowProc(HWND window, UINT message, WPARAM wparam,
                                      LPARAM lparam) {
@@ -98,6 +181,52 @@ bool Clipboard::HasText() {
                       IsClipboardFormatAvailable(CF_TEXT);
   CloseClipboard();
   return result;
+}
+
+bool Clipboard::HasImage() {
+  if (!OpenClipboard(nullptr)) return false;
+  const UINT png = RegisterClipboardFormatW(L"PNG");
+  const UINT image_png = RegisterClipboardFormatW(L"image/png");
+  const bool result =
+      (png && IsClipboardFormatAvailable(png)) ||
+      (image_png && IsClipboardFormatAvailable(image_png)) ||
+      // Windows synthesizes CF_BITMAP from CF_DIB/CF_DIBV5 on demand, which
+      // covers Paint, the Snipping Tool and most screenshot utilities.
+      IsClipboardFormatAvailable(CF_BITMAP) ||
+      IsClipboardFormatAvailable(CF_DIB) ||
+      IsClipboardFormatAvailable(CF_DIBV5);
+  CloseClipboard();
+  return result;
+}
+
+std::optional<std::string> Clipboard::GetImagePng() {
+  if (!OpenClipboard(nullptr)) {
+    LOG_ERROR("Clipboard::GetImagePng: failed to open clipboard");
+    return std::nullopt;
+  }
+  std::string png;
+  const UINT png_format = RegisterClipboardFormatW(L"PNG");
+  const UINT image_png = RegisterClipboardFormatW(L"image/png");
+  // Prefer the source's own PNG bytes: no re-encoding and alpha is preserved.
+  if (!(png_format && ReadClipboardPng(png_format, &png)) &&
+      !(image_png && ReadClipboardPng(image_png, &png))) {
+    const HBITMAP bitmap = static_cast<HBITMAP>(GetClipboardData(CF_BITMAP));
+    if (bitmap) {
+      const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+      // RPC_E_CHANGED_MODE means COM is already initialized with another model;
+      // WIC still works there, we just must not call CoUninitialize.
+      if (SUCCEEDED(initialized) || initialized == RPC_E_CHANGED_MODE) {
+        if (!EncodePngFromBitmap(bitmap, &png)) {
+          LOG_WARN("Clipboard::GetImagePng: WIC encoding failed");
+          png.clear();
+        }
+      }
+      if (SUCCEEDED(initialized)) CoUninitialize();
+    }
+  }
+  CloseClipboard();
+  if (png.empty()) return std::nullopt;
+  return png;
 }
 
 std::optional<std::vector<std::string>> Clipboard::GetFiles() {

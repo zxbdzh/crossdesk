@@ -38,7 +38,9 @@ class ClipboardFileTransfer {
   ClipboardFileTransfer(Send send, Begin begin, Offer offer, Progress progress = {},
                         OnReceiveProgress receive_progress = {});
   ~ClipboardFileTransfer();
-  void Copy(std::vector<std::string> paths);
+  // |mime| is empty for ordinary files. Only "image/png" is accepted and only
+  // with a single path; it marks the offer as a synthesized clipboard image.
+  void Copy(std::vector<std::string> paths, std::string mime = {});
   void Receive(const char* data, size_t size);
   void Paste(uint32_t token);
   void CancelReceive(uint32_t token);
@@ -53,7 +55,7 @@ class ClipboardFileTransfer {
     file_transfer::Status status = file_transfer::Status::Idle;
   };
   void Run();
-  void StartCopy(const std::vector<std::string>& paths);
+  void StartCopy(const std::vector<std::string>& paths, const std::string& mime);
   void Handle(const std::string& packet);
   bool SendPacket(uint8_t type, uint32_t token, const char* data = nullptr, size_t size = 0);
   void ResetIncoming();
@@ -75,6 +77,7 @@ class ClipboardFileTransfer {
   std::deque<std::string> packets_;
   std::deque<uint32_t> cancellations_;
   std::optional<std::vector<std::string>> copy_;
+  std::string copy_mime_;
   uint32_t paste_ = 0;
   std::thread worker_;
   std::atomic<uint32_t> current_receive_token_{0};

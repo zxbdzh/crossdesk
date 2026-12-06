@@ -50,6 +50,7 @@ void ClipboardController::Initialize() {
   last_files_.clear();
   local_files_ = false;
   deferred_file_session_.reset();
+  ClearLocalImage();
 
   events_enabled_.store(true, std::memory_order_release);
 }
@@ -74,6 +75,7 @@ void ClipboardController::SetSyncEnabled(bool enabled) {
   last_text_.clear();
   last_files_.clear();
   local_files_ = false;
+  ClearLocalImage();
 }
 
 void ClipboardController::Shutdown() {
@@ -325,6 +327,7 @@ void ClipboardController::ApplyPendingWrite() {
 
 bool ClipboardController::SetLocalTextWithoutSync(std::string text) {
   ClearFileOffer();
+  ClearLocalImage();
   if (!SDL_SetClipboardText(text.c_str())) {
     LOG_ERROR("Failed to write clipboard text: {}", SDL_GetError());
     return false;
@@ -335,7 +338,7 @@ bool ClipboardController::SetLocalTextWithoutSync(std::string text) {
   ++clipboard_revision_;
   last_files_.clear(); local_files_ = false;
   deferred_file_session_.reset();
-  SendLocalFiles(true);
+  SendLocalCopy(true);
   deferred_local_session_.reset();
   return true;
 }
@@ -345,8 +348,10 @@ bool ClipboardController::HasLocalRecipient() {
     std::shared_lock lock(owner_.remote_sessions_mutex_);
     for (const auto& [_, session] : owner_.remote_sessions_) {
       if (!session || !ConnectedViewer(*session)) continue;
-      // A file offer can still be pasted after focus or control moves away.
-      if (local_files_ || file_offer_ || session->clipboard_allowed_) return true;
+      // A file or image offer can still be pasted after focus or control moves
+      // away.
+      if (local_files_ || file_offer_ || !last_image_path_.empty() ||
+          session->clipboard_allowed_) return true;
       if (session->stream_window_open_ && session->last_focused_stream_ &&
           session->control_mouse_) return true;
     }
@@ -366,7 +371,8 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
       local_files_ = false;
       deferred_file_session_.reset();
       deferred_local_session_.reset();
-      SendLocalFiles(true);
+      ClearLocalImage();
+      SendLocalCopy(true);
     }
     next_poll_ = {};
     return;
@@ -383,7 +389,7 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
   const auto poll_interval = change ? std::chrono::milliseconds(250) : std::chrono::seconds(2);
   next_poll_ = now + poll_interval;
   if (change && sampled_change_ == change) {
-    if (local_files_) SendLocalFiles(false);
+    if (local_files_ || !last_image_path_.empty()) SendLocalCopy(false);
     else SendDeferredLocalText();
     return;
   }
@@ -408,21 +414,25 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
       if (!baseline) ++clipboard_revision_;
       last_files_ = std::move(files); last_text_.clear(); local_files_ = !baseline;
       deferred_local_session_.reset(); deferred_file_session_.reset();
+      ClearLocalImage();
     }
-    if (!baseline) SendLocalFiles(changed);
+    if (!baseline) SendLocalCopy(changed);
     return;
   }
 #endif
   if (!last_files_.empty()) {
     ++clipboard_revision_;
     last_files_.clear(); local_files_ = false; deferred_file_session_.reset();
-    SendLocalFiles(true);
+    SendLocalCopy(true);
   }
   if (!SDL_HasClipboardText()) {
     sampled_change_ = change;
     if (!last_text_.empty()) ++clipboard_revision_;
     last_text_.clear();
     deferred_local_session_.reset();
+    // Files and text keep their existing priority; an image-only clipboard is
+    // the last case, offered through the same lazy file channel as a PNG.
+    HandleLocalImage(baseline);
     return;
   }
 
@@ -442,6 +452,10 @@ void ClipboardController::HandleLocalUpdate(LocalUpdate update) {
 
   // Record the value before sending. Duplicate SDL notifications and a
   // remote write of the same value must not create a clipboard feedback loop.
+  if (!last_image_path_.empty()) {
+    ++clipboard_revision_;
+    ClearLocalImage();
+  }
   last_text_ = std::move(text);
   deferred_local_session_.reset();
   if (baseline) return;

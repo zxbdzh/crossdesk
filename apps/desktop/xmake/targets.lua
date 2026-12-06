@@ -263,6 +263,26 @@ function setup_targets()
         add_files("apps/desktop/tests/windows_mouse_controller_safety_test.cpp")
 
     if is_os("windows") then
+        target("windows_clipboard_image_test")
+            set_kind("binary")
+            set_default(false)
+            add_packages("nlohmann_json")
+            add_deps("rd_log", "crossdesk_wire")
+            add_includedirs("apps/desktop/src", "apps/desktop/src/tools",
+                "apps/desktop/src/common",
+                "apps/desktop/src/gui/features/clipboard",
+                "libs/controller/include", "libs/wire/include")
+            add_files("apps/desktop/tests/windows_clipboard_image_test.cpp",
+                "apps/desktop/src/tools/clipboard.cpp",
+                "apps/desktop/src/tools/clipboard_file_promise.cpp",
+                "apps/desktop/src/gui/features/clipboard/clipboard_file_transfer.cpp",
+                "apps/desktop/src/platform/windows/clipboard.cpp",
+                "apps/desktop/src/platform/windows/clipboard_file_offer.cpp")
+            add_syslinks("ole32", "shlwapi", "uuid", "windowscodecs",
+                "user32", "gdi32", "shell32")
+    end
+
+    if is_os("windows") then
         target("windows_keyboard_capturer_test")
             set_kind("binary")
             set_default(false)
@@ -718,7 +738,7 @@ function setup_targets()
         if is_os("windows") then
             add_files("apps/desktop/src/platform/windows/clipboard.cpp",
                 "apps/desktop/src/platform/windows/clipboard_file_offer.cpp")
-            add_syslinks("ole32", "shlwapi", "uuid", {public = true})
+            add_syslinks("ole32", "shlwapi", "uuid", "windowscodecs", {public = true})
         elseif is_os("macosx") then
             add_files("apps/desktop/src/platform/macos/clipboard.mm",
                 "apps/desktop/src/platform/macos/clipboard_file_offer.mm")

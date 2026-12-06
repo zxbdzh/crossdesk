@@ -22,10 +22,15 @@ namespace crossdesk {
 // Native clipboard providers retain this object, never the GUI or a connection.
 class ClipboardFilePromise {
  public:
+  // Screenshots are offered as one synthetic PNG file. The marker travels in
+  // the existing optional offer field so older peers still receive a PNG file.
+  static constexpr uint64_t kMaxImageBytes = 16 * 1024 * 1024;
+
   struct Entry {
     uint32_t id;
     std::string name;
     uint64_t size;
+    std::string mime;
   };
   struct Files {
     std::filesystem::path directory;
@@ -34,6 +39,13 @@ class ClipboardFilePromise {
   };
   explicit ClipboardFilePromise(std::vector<Entry> entries) : entries_(std::move(entries)) {}
   const std::vector<Entry>& entries() const { return entries_; }
+  // A single PNG that the sender flagged as a clipboard image, not a file the
+  // user copied from a file manager. Only then may a native provider publish
+  // image formats alongside the file description.
+  bool image() const {
+    return entries_.size() == 1 && entries_[0].mime == "image/png" &&
+        entries_[0].size > 0 && entries_[0].size <= kMaxImageBytes;
+  }
   void SetRequest(std::function<void()> request);
   bool Request();
   // Background/native transfer threads only. Cancel always wakes waiters.
