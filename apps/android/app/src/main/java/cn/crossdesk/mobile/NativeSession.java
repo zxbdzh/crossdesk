@@ -273,21 +273,12 @@ final class NativeSession implements AutoCloseable {
                         // 能力协商和回执状态机都切回主线程，避免交接时并发修改待确认状态。
                         if(info!=null)
                             powerControl.setSupported(info.optBoolean("supports_power_control", false));
-                        if(event.optInt("type",-1)==19){
-                            // 迟到的回执不会匹配当前请求，避免覆盖新的操作。
-                            JSONObject powerStatus=event.optJSONObject("power_status");
-                            if(powerStatus!=null&&powerControl.receive(powerStatus.optLong("request_id",0),
-                                    powerStatus.optBoolean("accepted",false),powerStatus.optString("reason",""),
-                                    android.os.SystemClock.elapsedRealtime()))
-                                listener.controlFeedback(powerControl.feedback());
-                        } else if(event.optInt("type",-1)==10){
-                            privacyScreen.receive(event,android.os.SystemClock.elapsedRealtime());
+                        int routed = ControlDataDispatch.dispatch(
+                                event, powerControl, privacyScreen, android.os.SystemClock.elapsedRealtime());
+                        if (routed == ControlDataDispatch.POWER_CHANGED)
+                            listener.controlFeedback(powerControl.feedback());
+                        else if (routed == ControlDataDispatch.PRIVACY || routed == ControlDataDispatch.SERVICE)
                             listener.privacyChanged();
-                        } else if(event.optInt("type",-1)==5){
-                            JSONObject service=event.optJSONObject("service_status");
-                            privacyScreen.setInteractiveStage(service==null?"":service.optString("interactive_stage",""));
-                            listener.privacyChanged();
-                        }
                         listener.data(event);
                     });
                 }
@@ -362,13 +353,17 @@ final class NativeSession implements AutoCloseable {
         });
     }
     void key(int code, boolean down) { execute(() -> { if (connected) nKey(handle, code, down); }); }
-    void chord(int code,int[] modifiers) {
-        if(closed||!connected)return;
-        int[] keys=RemoteShortcuts.normalize(modifiers);
-        execute(()->{
-            if(!connected)return;
-            try{for(int modifier:keys)nKey(handle,modifier,true);nKey(handle,code,true);}
-            finally{nKey(handle,code,false);for(int i=keys.length-1;i>=0;i--)nKey(handle,keys[i],false);}
+    void chord(int code, int[] addedModifiers, boolean releaseKey) {
+        if (closed || !connected) return;
+        execute(() -> {
+            if (!connected) return;
+            try {
+                for (int modifier : addedModifiers) nKey(handle, modifier, true);
+                nKey(handle, code, true);
+            } finally {
+                if (releaseKey) nKey(handle, code, false);
+                for (int i = addedModifiers.length - 1; i >= 0; i--) nKey(handle, addedModifiers[i], false);
+            }
         });
     }
     boolean textEdit(int deletions,String text) {

@@ -13,7 +13,9 @@ import android.util.SparseIntArray;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 /** 系统输入法与电脑键盘共用输入状态，横竖屏分别组织键位。 */
@@ -55,6 +57,15 @@ final class RemoteKeyboard extends LinearLayout {
     private boolean opened,computer,functions,imeVisible,switching,targetComputer;
     private int imeHeight,navigationBottom,layoutWidth,layoutHeight,revision,lastInsetsHeight=-1,lastInsetsKey;
     private CancellationSignal transition;
+    private final Map<String,TextView> keyViews=new HashMap<>();
+    private static final int REPEAT_DELAY_MS=400, REPEAT_INTERVAL_MS=60;
+    private TextView repeatView;
+    private int repeatPointer;
+    private int repeatCode;
+    private boolean repeatSent;
+    private float repeatDownX,repeatDownY;
+    private int[] repeatModifiers=new int[0];
+    private final Runnable repeatAction=this::repeatKey;
 
     RemoteKeyboard(Context context,MobileUi ui,SessionControls.Actions actions,Runnable changed) {
         super(context);this.ui=ui;this.actions=actions;this.changed=changed;setOrientation(VERTICAL);
@@ -133,6 +144,7 @@ final class RemoteKeyboard extends LinearLayout {
             // 键盘使用与 UU 实拍相同的屏高比例，平板上限制高度以保留远端画面。
             return Math.max(0,Math.min(Math.round(sessionHeight*.8f),ui.dp(360))-header);
         }
+        // 没有该尺寸的缓存时先用默认高度，等用户切到系统键盘后再记录实际高度。
         int height=heights.get(sizeKey(),ui.dp(280));
         int available=sessionHeight-header;
         return available>0?Math.min(height,available):height;
@@ -145,7 +157,7 @@ final class RemoteKeyboard extends LinearLayout {
         setVisibility(VISIBLE);render();changed.run();
     }
     boolean close(){
-        shortcutPanel.close();if(!opened)return false;opened=false;switching=false;cancelTransition();modifiers.clear();editor.stop();
+        stopRepeat();shortcutPanel.close();if(!opened)return false;opened=false;switching=false;cancelTransition();modifiers.clear();editor.stop();
         getContext().getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindowToken(),0);
         setVisibility(GONE);changed.run();return true;
     }
@@ -167,7 +179,7 @@ final class RemoteKeyboard extends LinearLayout {
     private void switchKeyboard(boolean showShortcuts){
         if(!opened||switching)return;
         if(!computer&&!prepareShortcut())return;
-        shortcuts=showShortcuts;
+        stopRepeat();shortcuts=showShortcuts;
         combinationMode=false;
         targetComputer=!computer;switching=true;modifiers.clear();
         if(targetComputer){
@@ -204,7 +216,8 @@ final class RemoteKeyboard extends LinearLayout {
     }
     private void sendShortcut(RemoteShortcuts.Item item){
         if(!opened||switching||!item.platform.equals(hostPlatform)||!prepareShortcut())return;
-        modifiers.clear();if(item.service)actions.secureAttention();else actions.chord(item.key,item.modifiers);
+        stopRepeat();clearKeyModifiers();
+        if(item.service)actions.secureAttention();else actions.chord(item.key,item.modifiers);
     }
     private void finishSwitch(){
         if(!switching)return;switching=false;
@@ -294,9 +307,10 @@ final class RemoteKeyboard extends LinearLayout {
     private void renderKeysIfNeeded(int width){
         if(!computer)return;int height=keyAreaHeight();
         if(layoutWidth==width&&layoutHeight==height)return;
+        stopRepeat();
         int scrollY=landscape&&!shortcuts&&keys.getChildCount()==1&&keys.getChildAt(0) instanceof ScrollView old
                 ?old.getScrollY():0;
-        layoutWidth=width;layoutHeight=height;keys.removeAllViews();
+        layoutWidth=width;layoutHeight=height;keyViews.clear();keys.removeAllViews();
         if(shortcuts){keys.addView(shortcutPanel.create(landscape),new LayoutParams(-1,-1));return;}
         if(landscape){
             // 极矮的分屏可滚动到底行，不压缩常用键的触控高度。
@@ -307,7 +321,7 @@ final class RemoteKeyboard extends LinearLayout {
             LinearLayout rows=ui.column();
             scroll.addView(rows,new FrameLayout.LayoutParams(-1,-2));
             keys.addView(scroll,new LayoutParams(-1,-1));
-            LinearLayout modifierRow=landscapeRow(new String[]{"Ctrl","⇧","Alt","Win"},false);
+            LinearLayout modifierRow=landscapeRow(new String[]{"Ctrl","⇧","Alt","Win"});
             CheckBox combination=new CheckBox(getContext());
             combination.setText(L10n.tr("组合键模式"));
             combination.setTextSize(14);
@@ -317,7 +331,7 @@ final class RemoteKeyboard extends LinearLayout {
             combination.setChecked(combinationMode);
             combination.setOnCheckedChangeListener((view,checked)->{
                 combinationMode=checked;
-                if(!checked&&!modifiers.isEmpty()){modifiers.clear();render();}
+                if(!checked){stopRepeat();clearKeyModifiers();}
             });
             modifierRow.addView(combination,0,new LayoutParams(0,-1,.86f));
             rows.addView(modifierRow,new LayoutParams(-1,rowHeight));
@@ -379,10 +393,13 @@ final class RemoteKeyboard extends LinearLayout {
                     :android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD;
         }
         void showPage(boolean functions){
+            stopRepeat();
             landscapeFunctions=functions;
+            // 横滑只换主键面，保留修饰键视图和选中状态。
+            keyViews.keySet().removeIf(value->modifier(value)==0);
             keyFace.removeAllViews();
             String[][] face=functions?LANDSCAPE_FUNCTION_ROWS:LANDSCAPE_ROWS;
-            for(String[] row:face)keyFace.addView(landscapeRow(row,functions),new LinearLayout.LayoutParams(-1,rowHeight));
+            for(String[] row:face)keyFace.addView(landscapeRow(row),new LinearLayout.LayoutParams(-1,rowHeight));
             for(int i=0;i<2;i++)indicators.getChildAt(i).setBackground(ui.background(i==(functions?1:0)?KEY_INK:0xFF7A7A7B,2));
         }
         @Override public boolean onInterceptTouchEvent(MotionEvent event){
@@ -398,12 +415,13 @@ final class RemoteKeyboard extends LinearLayout {
                     if(startedOnKeys&&dx>touchSlop&&dx>dy){
                         // 越过横向阈值即取消子键点击，松手才决定是否跨页。
                         dragging=true;
+                        stopRepeat();
                         return true;
                     }
                 }
             }
             boolean intercepted=super.onInterceptTouchEvent(event);
-            if(intercepted)startedOnKeys=false;
+            if(intercepted){startedOnKeys=false;stopRepeat();}
             return intercepted;
         }
         @Override public boolean onTouchEvent(MotionEvent event){
@@ -421,7 +439,7 @@ final class RemoteKeyboard extends LinearLayout {
             return true;
         }
     }
-    private LinearLayout landscapeRow(String[] values,boolean functionFace){
+    private LinearLayout landscapeRow(String[] values){
         LinearLayout row=ui.row();
         for(String value:values){
             if(value.isEmpty()){
@@ -431,23 +449,10 @@ final class RemoteKeyboard extends LinearLayout {
                 continue;
             }
             int modifier=modifier(value);
-            String label=value;
-            if(modifier!=0)label=RemoteShortcuts.modifierName(modifier,hostPlatform);
-            else if(value.equals("空格"))label="Space";
-            else if(value.equals("⌫"))label="⬅";
-            else if(value.length()==1)label=modifiers.contains(16)?shifted(value):value.toUpperCase(java.util.Locale.ROOT);
-            TextView key=button(label,()->key(value));
+            TextView key=button("",()->key(value));
+            keyViews.put(value,key);updateKeyFace(value,key);
             key.setSingleLine();
             key.setTextSize(modifier!=0||value.length()>1?15:17);
-            if(functionFace&&value.length()==1&&KeyMap.ascii(value.charAt(0))!=0){
-                // 双标键始终显示两种字符，当前 Shift 状态决定实际发送哪一个。
-                String pair=shifted(value)+"  "+value;
-                android.text.SpannableString glyphs=new android.text.SpannableString(pair);
-                int secondary=modifiers.contains(16)?3:0;
-                glyphs.setSpan(new android.text.style.RelativeSizeSpan(.76f),secondary,secondary+1,0);
-                key.setText(glyphs);
-                key.setContentDescription(label);
-            }
             key.setTextColor(KEY_INK);
             key.setPadding(0,0,0,0);
             if(value.equals("⌫"))key.setContentDescription(L10n.tr("退格"));
@@ -456,12 +461,12 @@ final class RemoteKeyboard extends LinearLayout {
                 key.setEnabled(false);
                 key.setAlpha(.5f);
             }
-            boolean selected=modifier!=0&&modifiers.contains(modifier);
-            key.setSelected(selected);
             StateListDrawable background=new StateListDrawable();
             background.addState(new int[]{android.R.attr.state_pressed},ui.background(0xFF494951,6));
-            background.addState(new int[]{},ui.background(selected?KEY_ACCENT:KEY_SURFACE,6));
+            if(modifier!=0)background.addState(new int[]{android.R.attr.state_selected},ui.background(KEY_ACCENT,6));
+            background.addState(new int[]{},ui.background(KEY_SURFACE,6));
             key.setBackground(background);
+            if(value.equals("⌫")||value.equals("Del"))repeatable(key,keyCode(value));
             float weight=value.equals("空格")||value.equals("Enter")?1.5f:1;
             LayoutParams params=new LayoutParams(0,-1,weight);
             params.setMargins(ui.dp(3),ui.dp(3),ui.dp(3),ui.dp(3));
@@ -472,14 +477,18 @@ final class RemoteKeyboard extends LinearLayout {
     private LinearLayout keyRow(String[] values){
         LinearLayout line=ui.row();line.setGravity(Gravity.CENTER);
         for(String value:values){
-            boolean shift=modifiers.contains(16);String shown=shift&&value.length()==1?shifted(value):value;
-            if(value.equals("Win"))shown=RemoteShortcuts.modifierName(91,hostPlatform);else if(value.equals("Alt"))shown=RemoteShortcuts.modifierName(18,hostPlatform);
-            TextView key=button(L10n.tr(shown),()->key(value));key.setPadding(0,0,0,0);
+            TextView key=button("",()->key(value));
+            keyViews.put(value,key);
+            key.setPadding(0,0,0,0);
+            updateKeyFace(value,key);
             key.setTextSize(value.length()>1?12:18);key.setSingleLine(true);
-            int modifier=modifier(value);boolean selected=modifier!=0&&modifiers.contains(modifier);key.setSelected(selected);
-            int color=selected?(dark()?0xFF596D8C:0xFFA8C7FA):value.length()>1||value.equals("⇧")||value.equals("⌫")?(dark()?0xFF30343B:0xFFD0D5DC):(dark()?0xFF3C4043:Color.WHITE);
-            StateListDrawable background=new StateListDrawable();background.addState(new int[]{android.R.attr.state_pressed},ui.background(dark()?0xFF525C6A:0xFFBDC9D8,7));background.addState(new int[]{},ui.background(color,7));key.setBackground(background);
+            int color=value.length()>1||value.equals("⇧")||value.equals("⌫")?(dark()?0xFF30343B:0xFFD0D5DC):(dark()?0xFF3C4043:Color.WHITE);
+            StateListDrawable background=new StateListDrawable();
+            background.addState(new int[]{android.R.attr.state_pressed},ui.background(dark()?0xFF525C6A:0xFFBDC9D8,7));
+            if(modifier(value)!=0)background.addState(new int[]{android.R.attr.state_selected},ui.background((dark()?0xFF596D8C:0xFFA8C7FA),7));
+            background.addState(new int[]{},ui.background(color,7));key.setBackground(background);
             if(value.equals("⇧"))key.setContentDescription("Shift");else if(value.equals("⌫"))key.setContentDescription(L10n.tr("退格"));
+            if(value.equals("⌫")||value.equals("Del"))repeatable(key,keyCode(value));
             // Both penultimate rows allocate exactly 1/8 to Shift and Backspace.
             boolean penultimate=values[0].equals("⇧");float weight=value.equals("空格")?4:1;
             if(penultimate)weight=value.equals("⇧")||value.equals("⌫")?1:(6f/(values.length-2));
@@ -489,14 +498,49 @@ final class RemoteKeyboard extends LinearLayout {
         }
         return line;
     }
+    private void updateKeyFace(String value,TextView key){
+        boolean shift=modifiers.contains(16);
+        int modifier=modifier(value);
+        String label=shift&&value.length()==1?shifted(value):value;
+        if(modifier!=0&&landscape)label=RemoteShortcuts.modifierName(modifier,hostPlatform);
+        else if(value.equals("Win")||value.equals("Alt"))label=RemoteShortcuts.modifierName(modifier,hostPlatform);
+        else if(landscape&&value.equals("空格"))label="Space";
+        else if(landscape&&value.equals("⌫"))label="⬅";
+        else if(landscape&&value.length()==1&&!shift)label=value.toUpperCase(java.util.Locale.ROOT);
+        if(landscape&&landscapeFunctions&&value.length()==1&&KeyMap.ascii(value.charAt(0))!=0&&modifier==0){
+            // 原地刷新双标字符强调，不能重建仍在接收触摸的删键。
+            android.text.SpannableString glyphs=new android.text.SpannableString(shifted(value)+"  "+value);
+            int secondary=shift?3:0;
+            glyphs.setSpan(new android.text.style.RelativeSizeSpan(.76f),secondary,secondary+1,0);
+            key.setText(glyphs);key.setContentDescription(label);
+        }else key.setText(landscape?label:L10n.tr(label));
+        key.setSelected(modifier!=0&&modifiers.contains(modifier));
+    }
+    private void clearKeyModifiers(){
+        if(modifiers.isEmpty())return;
+        modifiers.clear();keyViews.forEach(this::updateKeyFace);
+    }
+    private void consumeKeyModifiers(){
+        // 组合键模式保留面板选择；一次性模式只刷新键面，不中断触摸流。
+        if(!landscape||!combinationMode)clearKeyModifiers();
+    }
     private static int modifier(String value){return switch(value){case "⇧"->16;case "Ctrl"->17;case "Alt"->18;case "Win"->91;default->0;};}
     private static String shifted(String value){
         String plain="1234567890`-=[]\\;',./",shifted="!@#$%^&*()~_+{}|:\"<>?";int index=plain.indexOf(value);
         return index>=0?shifted.substring(index,index+1):value.toUpperCase(java.util.Locale.ROOT);
     }
     private void key(String value){
-        int modifier=modifier(value);if(modifier!=0){if(!modifiers.add(modifier))modifiers.remove(modifier);render();return;}
-        int code=switch(value){
+        stopRepeat();
+        int modifier=modifier(value);
+        if(modifier!=0){
+            if(!modifiers.add(modifier))modifiers.remove(modifier);
+            keyViews.forEach(this::updateKeyFace);return;
+        }
+        actions.chord(keyCode(value),modifiers.stream().mapToInt(Integer::intValue).toArray());
+        consumeKeyModifiers();
+    }
+    private static int keyCode(String value){
+        return switch(value){
             case "空格"->32;case "Enter"->13;case "⌫"->8;case "Esc"->27;case "Tab"->9;case "Caps"->20;
             case "Ins"->45;case "Del"->46;case "Home"->36;case "End"->35;case "PgUp"->33;case "PgDn"->34;
             case "←"->37;case "↑"->38;case "→"->39;case "↓"->40;
@@ -505,12 +549,59 @@ final class RemoteKeyboard extends LinearLayout {
             case "Pause"->KeyMap.windowsCode(KeyEvent.KEYCODE_BREAK);
             default->value.startsWith("F")?111+Integer.parseInt(value.substring(1)):KeyMap.ascii(value.charAt(0))&255;
         };
-        actions.chord(code,modifiers.stream().mapToInt(Integer::intValue).toArray());
-        // 勾选后把修饰键保留为面板状态，每次仍发送完整组合，关闭时不会卡键。
-        if((!landscape||!combinationMode)&&!modifiers.isEmpty()){
-            modifiers.clear();
-            render();
-        }
+    }
+    @android.annotation.SuppressLint("ClickableViewAccessibility") // 点击监听仍处理无障碍和实体键盘激活。
+    private void repeatable(TextView key,int code){
+        key.setOnTouchListener((v,event)->{
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_DOWN -> {
+                    stopRepeat();repeatView=key;repeatPointer=event.getPointerId(0);repeatCode=code;
+                    repeatDownX=event.getX();repeatDownY=event.getY();repeatSent=false;
+                    repeatModifiers=modifiers.stream().mapToInt(Integer::intValue).toArray();
+                    key.setPressed(true);
+                    // 横屏先判定轻点或长按，给横滑翻页与纵滚机会取消，避免起手误删。
+                    if(!landscape)sendRepeat();
+                    key.postDelayed(repeatAction,REPEAT_DELAY_MS);
+                }
+                case MotionEvent.ACTION_MOVE -> {
+                    if(repeatView!=key)return true;
+                    int index=event.findPointerIndex(repeatPointer);
+                    if(index<0){stopRepeat();return true;}
+                    float x=event.getX(index),y=event.getY(index);
+                    int slop=ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                    if(x<0||x>=key.getWidth()||y<0||y>=key.getHeight()
+                            ||landscape&&(Math.abs(x-repeatDownX)>slop||Math.abs(y-repeatDownY)>slop))stopRepeat();
+                }
+                case MotionEvent.ACTION_POINTER_UP -> {
+                    if(repeatView==key&&event.getPointerId(event.getActionIndex())==repeatPointer)stopRepeat();
+                }
+                case MotionEvent.ACTION_UP -> {
+                    if(repeatView==key){
+                        int index=event.findPointerIndex(repeatPointer);
+                        if(!repeatSent&&index>=0&&event.getX(index)>=0&&event.getX(index)<key.getWidth()
+                                &&event.getY(index)>=0&&event.getY(index)<key.getHeight())sendRepeat();
+                        stopRepeat();
+                    }
+                }
+                case MotionEvent.ACTION_CANCEL -> {if(repeatView==key)stopRepeat();}
+            }
+            return true;
+        });
+    }
+    private void sendRepeat(){
+        if(!repeatSent){feedback(repeatView);consumeKeyModifiers();repeatSent=true;}
+        actions.chord(repeatCode,repeatModifiers);
+    }
+    private void repeatKey(){
+        if(repeatView==null)return;
+        sendRepeat();repeatView.postDelayed(repeatAction,REPEAT_INTERVAL_MS);
+    }
+    private void stopRepeat(){
+        if(repeatView==null)return;
+        repeatView.removeCallbacks(repeatAction);repeatView.setPressed(false);repeatView=null;
+    }
+    @Override public void onWindowFocusChanged(boolean hasWindowFocus){
+        super.onWindowFocusChanged(hasWindowFocus);if(!hasWindowFocus)stopRepeat();
     }
     @Override protected void onMeasure(int widthSpec,int heightSpec){
         renderKeysIfNeeded(MeasureSpec.getSize(widthSpec));super.onMeasure(widthSpec,heightSpec);

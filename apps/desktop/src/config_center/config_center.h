@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "privacy/privacy_screen_mode.h"
 
 namespace crossdesk {
 
@@ -60,6 +61,8 @@ class ConfigCenter {
   int SetLanguage(LANGUAGE language);
   int SetConnectionMode(CONNECTION_MODE mode);
   int SetIpDirectEnabled(bool enabled);
+  // The Windows transport host stores this even though it has no LAN listener.
+  int SetIpDirectOnly(bool enabled);
   int SetDesktopRealtimeRateControl(bool enabled);
   int SetVideoEncodeFormat(VIDEO_ENCODE_FORMAT video_encode_format);
   int SetTurnMode(TURN_MODE turn_mode);
@@ -77,12 +80,14 @@ class ConfigCenter {
   int SetDaemon(bool enable_daemon);
   int SetPrivacyScreen(bool enable_privacy_screen);
   int SetPrivacyLocalUnlock(bool allowed);
+  int SetPrivacyScreenMode(PrivacyScreenMode mode);
   int SetRemotePower(bool allowed);
-  int SetPrivacyBlackScreen(bool enabled);
 #ifdef __APPLE__
   int SetAutoVirtualDisplay(bool enabled);
   bool IsAutoVirtualDisplay() const { return auto_virtual_display_.load(); }
 #endif
+  int SetMuteLocalAudio(bool enabled);
+  bool IsMuteLocalAudio() const { return mute_local_audio_.load(); }
   int SetLockOnDisconnect(bool enabled);
   int SetTrustedDevicesOnly(bool enabled);
   int SetSaveRemotePreviews(bool enabled);
@@ -100,6 +105,7 @@ class ConfigCenter {
   LANGUAGE GetLanguage() const;
   CONNECTION_MODE GetConnectionMode() const;
   bool IsIpDirectEnabled() const;
+  bool IsIpDirectOnly() const { return ip_direct_only_.load(); }
   VIDEO_ENCODE_FORMAT GetVideoEncodeFormat() const;
   MiniRtcVideoCodec GetPreferredVideoCodec() const;
   bool IsDesktopRealtimeRateControlEnabled() const { return desktop_realtime_rate_control_.load(); }
@@ -128,9 +134,9 @@ class ConfigCenter {
   bool IsEnableDaemon() const;
   bool IsEnablePrivacyScreen() const;
   bool IsPrivacyLocalUnlockAllowed() const;
+  PrivacyScreenMode GetPrivacyScreenMode() const { return privacy_screen_mode_.load(); }
   // 允许当前交互式会话的已授权控制端重启或关闭本机，默认关闭。
   bool IsRemotePowerAllowed() const;
-  bool IsPrivacyBlackScreen() const { return privacy_black_screen_.load(); }
   bool IsLockOnDisconnect() const;
   bool IsTrustedDevicesOnly() const;
   bool IsSaveRemotePreviews() const;
@@ -147,8 +153,13 @@ class ConfigCenter {
   int Load(LoadMode mode = LoadMode::RepairFile);
   int Save();
   // Only connection/admission preferences cross into the SYSTEM host profile.
-  std::string ExportSharedHostConfig() const;
-  int ApplySharedHostConfig(const std::string& contents, bool* save_failed = nullptr);
+  std::string ExportSharedHostConfig(std::optional<bool> ip_only = {}) const;
+  // The protected machine snapshot is authoritative for the SYSTEM host.
+  // The caller must successfully publish it before changing live policy.
+  void UsePersistedHostIpPolicy(bool only) { ip_direct_only_ = only; }
+  int MirrorHostIpPolicy(bool only);
+  int ApplySharedHostConfig(const std::string& contents, bool* save_failed = nullptr,
+                            bool import_ip_policy = false);
 
  private:
   int CommitIni(bool warn_only = false);
@@ -162,6 +173,7 @@ class ConfigCenter {
   LANGUAGE language_ = LANGUAGE::SYSTEM;
   CONNECTION_MODE connection_mode_ = CONNECTION_MODE::DEVICE_ID;
   bool enable_ip_direct_ = true;
+  std::atomic<bool> ip_direct_only_{false};
   std::atomic<bool> desktop_realtime_rate_control_{true};
   VIDEO_ENCODE_FORMAT video_encode_format_ = VIDEO_ENCODE_FORMAT::H264_H265;
   TURN_MODE turn_mode_ = TURN_MODE::AUTO_UDP_TCP;
@@ -180,11 +192,12 @@ class ConfigCenter {
   bool enable_daemon_ = false;
   std::atomic<bool> enable_privacy_screen_{false};
   std::atomic<bool> privacy_local_unlock_allowed_{true};
+  std::atomic<PrivacyScreenMode> privacy_screen_mode_{kPrivacyScreenModes[0]};
   std::atomic<bool> allow_remote_power_{false};
-  std::atomic<bool> privacy_black_screen_{false};
 #ifdef __APPLE__
   std::atomic<bool> auto_virtual_display_{true};
 #endif
+  std::atomic<bool> mute_local_audio_{false};
   std::atomic<bool> lock_on_disconnect_{false};
   std::atomic<bool> trusted_devices_only_{false};
   std::atomic<bool> save_remote_previews_{true};

@@ -34,8 +34,11 @@ int main() {
                    static_cast<int>(crossdesk::ControlType::cursor_state) == 8 &&
                    static_cast<int>(crossdesk::ControlType::privacy_command) == 9 &&
                    static_cast<int>(crossdesk::ControlType::privacy_status) == 10 &&
-                   static_cast<int>(crossdesk::ControlType::power_command) == 18 &&
-                   static_cast<int>(crossdesk::ControlType::power_status) == 19,
+                   static_cast<int>(crossdesk::ControlType::microphone_request) == 18 &&
+                   static_cast<int>(crossdesk::ControlType::microphone_status) == 19 &&
+                   // fork 已占用 18/19 给麦克风，电源顺延到 20/21。
+                   static_cast<int>(crossdesk::ControlType::power_command) == 20 &&
+                   static_cast<int>(crossdesk::ControlType::power_status) == 21,
                "ControlType wire values changed");
   ok &= Expect(static_cast<int>(crossdesk::RemoteCursorShape::default_cursor) ==
                        0 &&
@@ -138,13 +141,13 @@ int main() {
                "power command JSON round trip failed");
   crossdesk::RemoteAction invalid_power{};
   ok &= Expect(!invalid_power.from_json(
-                   "{\"type\":18,\"power_command\":{\"action\":2,"
+                   "{\"type\":20,\"power_command\":{\"action\":2,"
                    "\"request_id\":1}}") &&
                    !invalid_power.from_json(
-                       "{\"type\":18,\"power_command\":{\"action\":-1,"
+                       "{\"type\":20,\"power_command\":{\"action\":-1,"
                        "\"request_id\":1}}") &&
                    !invalid_power.from_json(
-                       "{\"type\":18,\"power_command\":{\"action\":0,"
+                       "{\"type\":20,\"power_command\":{\"action\":0,"
                        "\"request_id\":0}}"),
                "invalid power command should be rejected");
   crossdesk::RemoteAction zero_power{};
@@ -166,7 +169,7 @@ int main() {
                        "remote power disabled",
                "power status JSON round trip failed");
   ok &= Expect(!invalid_power.from_json(
-                   "{\"type\":19,\"power_status\":{\"request_id\":1,"
+                   "{\"type\":21,\"power_status\":{\"request_id\":1,"
                    "\"accepted\":true,\"reason\":\"" +
                    std::string(128, 'x') + "\"}}"),
                "oversized power status reason should be rejected");

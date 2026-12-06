@@ -199,7 +199,8 @@ jobs:
           # 清单里的下载地址必须与客户端配置的某个镜像前缀完全一致，否则客户端会拒绝。
           CROSSDESK_DOWNLOAD_BASE: https://github.com/${{ github.repository }}/releases/latest/download/
         run: |
-          printf 'Windows 自用版 %s。\n\n可在设置或远程控制栏关闭 PC 间的剪贴板同步。\n' "${VERSION_NUM}" > "$RUNNER_TEMP/release-notes.md"
+          # 更新说明面向使用者，只写可感知的变化。
+          printf 'Windows 自用版 %s。\n\n新增 Windows 电脑之间的剪贴板图片同步；被控 Windows 可在设置中允许已授权控制端远程重启或关机。\n' "${VERSION_NUM}" > "$RUNNER_TEMP/release-notes.md"
           python3 .github/scripts/update_version_manifest.py \
             --current current-version.json --output release/version.json --artifacts release \
             --tag "${VERSION_NUM}" --name "Fork ${VERSION_NUM}" \

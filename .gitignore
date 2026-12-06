@@ -17,6 +17,6 @@ xcuserdata/
 # CLI npm dependencies
 node_modules/
 
-# Python 缓存
+# Python cache
 __pycache__/
 *.pyc

@@ -70,27 +70,16 @@ public class SessionControlsTest {
     }
     private static View row(SessionControls controls,String key){return (View)panelText(controls,key).getParent().getParent();}
     private static View quick(SessionControls controls,String key){return (View)panelText(controls,key).getParent();}
-    private static View button(SessionControls controls,int index){return ((View[])field(controls,"barButtons"))[index];}
+    private static View ball(SessionControls controls){return (View)field(controls,"panelBall");}
+    private static void openPanel(SessionControls controls){ball(controls).performClick();}
+    private static void closePanel(SessionControls controls){((View)field(controls,"shield")).performClick();}
+    private static void openKeyboard(SessionControls controls){openPanel(controls);quick(controls,"键盘").performClick();}
     private static View drawer(SessionControls controls){return (View)field(controls,"drawer");}
     private static void layout(View controls,int widthDp,int heightDp){
         MobileUi ui=new MobileUi(controls.getContext());
         int width=ui.dp(widthDp),height=ui.dp(heightDp);
         controls.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
         controls.layout(0,0,width,height);
-    }
-    private static void assertRailFillsHeight(LinearLayout bar){
-        assertEquals(0,bar.getTop());
-        int edge=0,min=Integer.MAX_VALUE,max=0;
-        for(int i=0;i<bar.getChildCount();i++){
-            View button=bar.getChildAt(i);
-            assertEquals("相邻按钮的触控区不能留空隙",edge,button.getTop());
-            assertEquals(bar.getWidth(),button.getWidth());
-            min=Math.min(min,button.getHeight());max=Math.max(max,button.getHeight());
-            edge=button.getBottom();
-        }
-        assertEquals(bar.getHeight(),edge);
-        assertTrue("均分高度只允许 1px 取整差",max-min<=1);
-        assertTrue(min>=bar.getHeight()/bar.getChildCount());
     }
     private static boolean touch(View target,int action,float x,float y){
         MotionEvent event=MotionEvent.obtain(0,10,action,x,y,0);
@@ -104,46 +93,40 @@ public class SessionControlsTest {
     }
     private static void onMain(Runnable test){InstrumentationRegistry.getInstrumentation().runOnMainSync(test);}
 
-    @Test public void toolbarKeepsPrimaryToolsInReachAfterRotation(){
+    @Test public void floatingBallKeepsPanelEntryInReachAfterRotation(){
         onMain(()->{
             Actions actions=new Actions();actions.desktop=false;
             SessionControls controls=controls(actions);
             controls.setHostPlatform("linux");
+            // 竖屏：小球贴右下角，是操作面板唯一入口。
             layout(controls,400,800);
-            LinearLayout bar=(LinearLayout)field(controls,"bar");
-            String[] labels={"发送文件","剪贴板","键盘","操作"};
-            for(int i=0;i<labels.length;i++)assertEquals(L10n.tr(labels[i]),bar.getChildAt(i).getContentDescription());
-            assertTrue(bar.getChildAt(0).performClick());
-            assertTrue(bar.getChildAt(1).performClick());
-            assertEquals(1,actions.filePickers);assertEquals(1,actions.clipboards);
-            assertEquals(controls.getHeight(),bar.getBottom());
-            button(controls,3).performClick();
-            layout(controls,400,800);
-            assertEquals(bar.getTop(),drawer(controls).getBottom());
+            assertEquals(View.VISIBLE,ball(controls).getVisibility());
+            assertTrue(ball(controls).getRight()<=controls.getWidth());
+            assertTrue(ball(controls).getBottom()<=controls.getHeight());
+            openPanel(controls);layout(controls,400,800);
             assertEquals(controls.getWidth(),drawer(controls).getWidth());
+            assertEquals(View.GONE,ball(controls).getVisibility());
+            quick(controls,"发送文件").performClick();
+            openPanel(controls);quick(controls,"剪贴板").performClick();
+            assertEquals(1,actions.filePickers);assertEquals(1,actions.clipboards);
+            // 横屏：面板收成右侧窄栏，画面和入口都不再为工具栏让位。
             layout(controls,800,400);
-            assertEquals(LinearLayout.VERTICAL,bar.getOrientation());
-            assertEquals(labels.length,bar.getChildCount());
-            for(int i=0;i<labels.length;i++){
-                assertEquals(L10n.tr(labels[labels.length-1-i]),bar.getChildAt(i).getContentDescription());
-            }
-            assertRailFillsHeight(bar);
-            assertEquals(controls.getWidth(),bar.getRight());
-            assertEquals(bar.getLeft(),drawer(controls).getRight());
+            assertEquals(View.VISIBLE,ball(controls).getVisibility());
+            assertTrue(ball(controls).getRight()<=controls.getWidth());
+            assertTrue(ball(controls).getBottom()<=controls.getHeight());
+            openPanel(controls);layout(controls,800,400);
             assertEquals(Math.round(controls.getWidth()*.38f),drawer(controls).getWidth());
-            assertTrue(bar.getChildAt(3).performClick());
+            closePanel(controls);
             assertNull(drawer(controls));
-            assertTrue(bar.getChildAt(2).performClick());
-            assertEquals(2,actions.filePickers);assertEquals(2,actions.clipboards);
-            button(controls,3).performClick();
-            layout(controls,400,800);
-            for(int i=0;i<labels.length;i++)assertEquals(L10n.tr(labels[i]),bar.getChildAt(i).getContentDescription());
-            button(controls,3).performClick();
+            openKeyboard(controls);layout(controls,800,400);
+            assertTrue(((RemoteKeyboard)field(controls,"keyboard")).isOpen());
             assertNull(drawer(controls));
+            controls.closeKeyboard();layout(controls,800,400);
+            assertEquals(View.VISIBLE,ball(controls).getVisibility());
         });
     }
 
-    @Test public void landscapeRightRailReservesVideoBoundsAndPictureInPictureReclaimsThem(){
+    @Test public void videoUsesFullWidthAndPictureInPictureReclaimsBounds(){
         onMain(()->{
             SessionControls controls=controls(new Actions());
             FrameLayout parent=new FrameLayout(controls.getContext());
@@ -153,27 +136,24 @@ public class SessionControlsTest {
             controls.attachMouseBar(area,new VirtualMouseBar(new MobileUi(controls.getContext()),remote.mouseInput));
             parent.addView(area,new FrameLayout.LayoutParams(-1,-1));
             parent.addView(controls,new FrameLayout.LayoutParams(-1,-1));
+            // 右侧栏移除后横屏画面占满整宽，边缘触控直接落到远端。
             layout(parent,440,400);
-            View right=(View)field(controls,"bar");
             assertEquals(0,remote.getLeft());
-            assertEquals(right.getLeft(),remote.getRight());
+            assertEquals(parent.getWidth(),remote.getRight());
 
             var points=new java.util.ArrayList<Float>();
             View cursor=remote.getChildAt(1);
             cursor.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN)points.add(e.getX());return true;});
             tap(parent,parent.getWidth()-2,1);
-            tap(parent,1,1);tap(parent,remote.getRight()-1,1);
-            assertEquals(java.util.List.of(1f,remote.getWidth()-1f),points);
+            assertEquals(java.util.List.of(parent.getWidth()-2f),points);
 
-            button(controls,2).performClick();layout(parent,440,400);
-            assertEquals(View.GONE,right.getVisibility());
+            openKeyboard(controls);layout(parent,440,400);
             assertEquals(parent.getWidth(),remote.getRight());
             points.clear();
             tap(parent,parent.getWidth()-2,1);
             assertEquals(java.util.List.of(parent.getWidth()-2f),points);
             controls.closeKeyboard();layout(parent,440,400);
-            assertEquals(View.VISIBLE,right.getVisibility());
-            assertEquals(right.getLeft(),remote.getRight());
+            assertEquals(parent.getWidth(),remote.getRight());
 
             remote.setPictureInPicture(true);controls.setPictureInPicture(true);layout(parent,440,400);
             assertEquals(0,remote.getLeft());assertEquals(parent.getWidth(),remote.getRight());
@@ -182,43 +162,41 @@ public class SessionControlsTest {
         });
     }
 
-    @Test public void onlyExplicitCollapseLeavesABallAndBothEntrancesRestoreHome(){
+    @Test public void onlyExplicitCollapseLeavesABallAsTheOnlyPanelEntry(){
         onMain(()->{
             Actions actions=new Actions();
             SessionControls controls=controls(actions);
-            View ball=(View)field(controls,"panelBall");
-            View operation=button(controls,3);
             layout(controls,800,400);
-            assertEquals(View.GONE,ball.getVisibility());
-            operation.performClick();panelText(controls,"收起").performClick();layout(controls,800,400);
-            assertNull(drawer(controls));assertEquals(View.VISIBLE,ball.getVisibility());
-            assertTrue(ball.getWidth()>=new MobileUi(controls.getContext()).dp(48));
-            assertTrue(ball.getRight()<=((View)field(controls,"bar")).getLeft());
-            layout(controls,400,800);
-            assertEquals(View.VISIBLE,ball.getVisibility());
-            assertTrue(ball.getBottom()<=((View)field(controls,"bar")).getTop());
-            ball.performClick();
-            panelText(controls,"退出远控");assertEquals(View.GONE,ball.getVisibility());
-            panelText(controls,"收起").performClick();operation.performClick();
-            panelText(controls,"退出远控");assertEquals(View.GONE,ball.getVisibility());
+            // 小球常驻，是操作面板唯一入口。
+            assertEquals(View.VISIBLE,ball(controls).getVisibility());
+            assertTrue(ball(controls).getWidth()>=new MobileUi(controls.getContext()).dp(48));
+            assertTrue(ball(controls).getRight()<=controls.getWidth());
+            assertTrue(ball(controls).getBottom()<=controls.getHeight());
+            openPanel(controls);
+            assertEquals(View.GONE,ball(controls).getVisibility());
+            assertNotNull(drawer(controls));
+            closePanel(controls);
+            assertNull(drawer(controls));
+            assertEquals(View.VISIBLE,ball(controls).getVisibility());
 
-            operation.performClick();assertNull(drawer(controls));assertEquals(View.GONE,ball.getVisibility());
-            operation.performClick();((View)field(controls,"shield")).performClick();
-            assertNull(drawer(controls));assertEquals(View.GONE,ball.getVisibility());
-            operation.performClick();assertTrue(controls.back());
-            assertNull(drawer(controls));assertEquals(View.GONE,ball.getVisibility());
-            operation.performClick();panelText(controls,"收起").performClick();button(controls,2).performClick();
-            assertEquals(View.GONE,ball.getVisibility());assertTrue(((RemoteKeyboard)field(controls,"keyboard")).isOpen());
+            // 退出远控、返回键和点遮罩都只关闭面板，不误触远端。
+            openPanel(controls);quick(controls,"退出远控").performClick();
+            assertEquals(1,actions.disconnects);assertNull(drawer(controls));
+            openPanel(controls);assertTrue(controls.back());assertNull(drawer(controls));
+            openPanel(controls);closePanel(controls);assertNull(drawer(controls));
+
+            // 键盘和文件工具改从面板进入，关闭后小球恢复为入口。
+            openKeyboard(controls);
+            assertTrue(((RemoteKeyboard)field(controls,"keyboard")).isOpen());assertNull(drawer(controls));
             controls.closeKeyboard();
-            for(int localTool:new int[]{0,1}){
-                operation.performClick();panelText(controls,"收起").performClick();
-                assertEquals(View.VISIBLE,ball.getVisibility());
-                assertTrue(button(controls,localTool).performClick());
-                assertEquals(View.GONE,ball.getVisibility());
-            }
+            assertEquals(View.VISIBLE,ball(controls).getVisibility());
+            openPanel(controls);quick(controls,"发送文件").performClick();
+            openPanel(controls);quick(controls,"剪贴板").performClick();
             assertEquals(1,actions.filePickers);assertEquals(1,actions.clipboards);
-            operation.performClick();panelText(controls,"收起").performClick();controls.setPictureInPicture(true);
-            assertEquals(View.GONE,ball.getVisibility());assertNull(drawer(controls));
+            assertEquals(View.VISIBLE,ball(controls).getVisibility());
+
+            openPanel(controls);quick(controls,"小窗模式").performClick();
+            assertEquals(1,actions.smallWindows);assertNull(drawer(controls));
         });
     }
 
@@ -259,25 +237,24 @@ public class SessionControlsTest {
             SessionControls controls=controls(actions);
             actions.desktop=false;
             controls.setHostPlatform("linux");
-            button(controls,3).performClick();
+            openPanel(controls);
             assertNull(text(drawer(controls),"展示所有窗口"));
             assertNull(text(drawer(controls),"显示桌面"));
             actions.desktop=true;
             controls.setHostPlatform("windows");
             quick(controls,"展示所有窗口").performClick();
             assertNull(drawer(controls));
-            button(controls,3).performClick();quick(controls,"显示桌面").performClick();
+            openPanel(controls);quick(controls,"显示桌面").performClick();
             assertEquals(1,actions.taskViews);assertEquals(1,actions.desktops);
             actions.pip=false;
-            button(controls,3).performClick();
-            assertFalse(quick(controls,"仅观看").isEnabled());
+            openPanel(controls);
             assertFalse(quick(controls,"小窗模式").isEnabled());
-            quick(controls,"旋转屏幕").performClick();quick(controls,"声音").performClick();
-            assertEquals(1,actions.rotations);assertEquals(1,actions.mutes);
+            quick(controls,"声音").performClick();
+            assertEquals(1,actions.mutes);
             quick(controls,"退出远控").performClick();
             assertEquals(1,actions.disconnects);assertNull(drawer(controls));
             actions.pip=true;
-            button(controls,3).performClick();quick(controls,"小窗模式").performClick();
+            openPanel(controls);quick(controls,"小窗模式").performClick();
             assertEquals(1,actions.smallWindows);assertNull(drawer(controls));
         });
     }
@@ -286,20 +263,18 @@ public class SessionControlsTest {
         onMain(()->{
             SessionControls controls=controls(new Actions());
             layout(controls,800,400);
-            button(controls,3).performClick();button(controls,2).performClick();
-            layout(controls,800,400);
+            openKeyboard(controls);layout(controls,800,400);
             RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
-            LinearLayout bar=(LinearLayout)field(controls,"bar");
             assertTrue(keyboard.isOpen());assertTrue(keyboard.isComputer());
-            assertNull(drawer(controls));assertEquals(View.GONE,bar.getVisibility());
+            assertNull(drawer(controls));
             var closeButtons=new java.util.ArrayList<View>();
             keyboard.findViewsWithText(closeButtons,L10n.tr("收起键盘"),View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
             closeButtons.stream().filter(v->((View)v.getParent()).getVisibility()==View.VISIBLE)
                     .findFirst().orElseThrow().performClick();
             layout(controls,800,400);
-            assertFalse(keyboard.isOpen());assertEquals(View.VISIBLE,bar.getVisibility());
-            assertRailFillsHeight(bar);
-            button(controls,3).performClick();layout(controls,800,400);
+            assertFalse(keyboard.isOpen());
+            assertEquals(View.VISIBLE,ball(controls).getVisibility());
+            openPanel(controls);layout(controls,800,400);
             assertNotNull(drawer(controls));
         });
     }
@@ -323,7 +298,7 @@ public class SessionControlsTest {
             SessionControls controls=controls(actions);
             controls.setHostPlatform("windows");
             layout(controls,730,410);
-            button(controls,2).performClick();
+            openKeyboard(controls);
             layout(controls,730,410);
             RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
             assertTrue(visibleKey(keyboard,"电脑键盘").isSelected());
@@ -376,7 +351,7 @@ public class SessionControlsTest {
             SessionControls controls=controls(actions);
             controls.setHostPlatform("windows");
             layout(controls,730,410);
-            button(controls,2).performClick();
+            openKeyboard(controls);
             layout(controls,730,410);
             RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
             visibleKey(keyboard,"快捷键").performClick();
@@ -438,7 +413,7 @@ public class SessionControlsTest {
             SessionControls controls=controls(actions);
             controls.setHostPlatform("windows");
             layout(controls,730,410);
-            button(controls,2).performClick();
+            openKeyboard(controls);
             layout(controls,730,410);
             RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
             TextView tab=visibleKey(keyboard,"电脑键盘");
@@ -512,7 +487,7 @@ public class SessionControlsTest {
             touch(parent,MotionEvent.ACTION_MOVE,1,parent.getHeight()-2);
             touch(parent,MotionEvent.ACTION_UP,1,parent.getHeight()-2);
             assertEquals(java.util.List.of(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP),events);
-            button(controls,3).performClick();layout(parent,400,800);events.clear();
+            openPanel(controls);layout(parent,400,800);events.clear();
             assertTrue(touch(parent,MotionEvent.ACTION_DOWN,1,1));
             assertTrue(touch(parent,MotionEvent.ACTION_UP,1,1));
             assertTrue(events.isEmpty());
@@ -524,7 +499,9 @@ public class SessionControlsTest {
     @Test public void panelInputAndSubpagesKeepExistingRoutes(){
         onMain(()->{
             Actions actions=new Actions();SessionControls controls=controls(actions);
-            button(controls,3).performClick();
+            openPanel(controls);
+            // 底部工具栏移除后，发送文件、剪贴板、键盘都从操作首页进入。
+            for(String key:new String[]{"发送文件","剪贴板","键盘"})assertNotNull(text(drawer(controls),key));
             for(String key:new String[]{"显示","安全","更多","系统快捷操作"})assertTrue(row(controls,key).isClickable());
             assertNull(text(drawer(controls),"启用按键映射"));
             assertNull(text(drawer(controls),"外设"));
@@ -538,7 +515,7 @@ public class SessionControlsTest {
             assertTrue(controls.back());assertNotNull(panelText(controls,"退出远控"));
             row(controls,"更多").performClick();
             assertTrue(row(controls,"网络状态").isClickable());
-            for(String key:new String[]{"发送文件","剪贴板","保存收到的文件"})assertNull(text(drawer(controls),key));
+            for(String key:new String[]{"保存收到的文件"})assertNull(text(drawer(controls),key));
         });
     }
 
@@ -548,7 +525,7 @@ public class SessionControlsTest {
             SessionControls controls=controls(actions);
             SessionFiles files=new SessionFiles(uri->{},feedback->{});
             File first=new File("/received/first/sample.txt");
-            button(controls,3).performClick();
+            openPanel(controls);
             assertNull(text(drawer(controls),"保存"));
             files.transfer(first.getName(),.42,false,null);
             controls.fileStatus(files.sendStatus(),files.receiveStatus(),files.received());
@@ -565,7 +542,7 @@ public class SessionControlsTest {
             }
             save.performClick();
             assertEquals(List.of(first),actions.savedFiles);
-            button(controls,3).performClick();button(controls,3).performClick();
+            closePanel(controls);openPanel(controls);
             assertEquals(View.VISIBLE,panelText(controls,"保存").getVisibility());
         });
     }
@@ -579,7 +556,7 @@ public class SessionControlsTest {
             files.transfer(first.getName(),1,false,first);
             files.transfer(second.getName(),1,false,second);
             controls.fileStatus(files.sendStatus(),files.receiveStatus(),files.received());
-            button(controls,3).performClick();
+            openPanel(controls);
             panelText(controls,L10n.tr("收到的文件")+" (2)").performClick();
             LinearLayout list=(LinearLayout)field(controls,"fileList");
             text(list.getChildAt(0),"保存").performClick();
@@ -618,24 +595,24 @@ public class SessionControlsTest {
             layout(parent,400,800);
             assertEquals(View.GONE,mouseBar.getVisibility());
 
-            button(controls,3).performClick();
+            openPanel(controls);
             row(controls,"显示鼠标按键").performClick();
             assertEquals(View.GONE,mouseBar.getVisibility());
-            button(controls,3).performClick();
+            closePanel(controls);
             assertEquals(View.VISIBLE,mouseBar.getVisibility());
             assertEquals(0,actions.mouseChanges);
 
             controls.setRelative(false);
-            button(controls,3).performClick();
+            openPanel(controls);
             row(controls,"虚拟鼠标").performClick();
-            button(controls,3).performClick();
+            closePanel(controls);
             assertEquals(View.GONE,mouseBar.getVisibility());
             controls.setRelative(true);
             assertEquals(View.VISIBLE,mouseBar.getVisibility());
 
-            button(controls,3).performClick();
+            openPanel(controls);
             row(controls,"显示鼠标按键").performClick();
-            button(controls,3).performClick();
+            closePanel(controls);
             layout(parent,800,400);
             assertEquals(View.GONE,mouseBar.getVisibility());
         });
@@ -644,7 +621,7 @@ public class SessionControlsTest {
     @Test public void panelHomeKeepsCompactStatusAndGroupedInput(){
         onMain(()->{
             SessionControls controls=controls(new Actions());
-            button(controls,3).performClick();layout(controls,800,400);
+            openPanel(controls);layout(controls,800,400);
             ViewGroup menu=(ViewGroup)field(controls,"menu");
             assertNull("首页不再占用独立的大标题行",text(menu,"操作"));
             View collapse=panelText(controls,"收起");
@@ -665,7 +642,7 @@ public class SessionControlsTest {
     @Test public void panelStatusUpdatesInPlaceAndOpensNetworkDetails(){
         onMain(()->{
             SessionControls controls=controls(new Actions());
-            button(controls,3).performClick();
+            openPanel(controls);
             controls.statistics(new RemoteNetworkStatistics.Snapshot(null,60,1920,1080,12,20,"",""));
             String shown=((TextView)field(controls,"connectionStats")).getText().toString();
             assertTrue(shown.contains("1920 × 1080"));assertTrue(shown.contains("60 FPS"));assertTrue(shown.contains("12 ms"));
