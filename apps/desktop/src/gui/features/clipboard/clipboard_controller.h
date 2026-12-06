@@ -75,7 +75,12 @@ private:
   struct WebSession;
   struct FileSession;
   bool FileSessionActive(const std::string& remote_id, const std::shared_ptr<FileSession>& session);
-  void SendLocalFiles(bool changed);
+  // Sends the current local payload: files, or one synthetic PNG screenshot.
+  void SendLocalCopy(bool changed);
+  // Detects an image-only clipboard and stages it as a local file offer.
+  void HandleLocalImage(bool baseline);
+  // Removes the staged screenshot file and forgets it. UI thread only.
+  void ClearLocalImage();
   void ApplyPendingFiles();
   void StopFiles();
   void ClearFileOffer();
@@ -114,6 +119,12 @@ private:
   std::unordered_map<std::string, std::shared_ptr<FileSession>> file_sessions_;
   std::atomic<uint64_t> clipboard_revision_{0};
   std::vector<std::string> last_files_;
+  // Image-only clipboards travel through the same lazy file channel as one
+  // synthetic PNG. last_image_path_ is empty unless an image is current.
+  std::string last_image_path_;
+  std::string image_directory_;
+  uint64_t last_image_hash_ = 0;
+  uint32_t next_image_sequence_ = 0;
   // No sample until the first eligible peer establishes a local baseline.
   std::optional<uint64_t> sampled_change_;
   std::chrono::steady_clock::time_point next_poll_{};

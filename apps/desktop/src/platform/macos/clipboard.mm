@@ -50,6 +50,12 @@ bool Clipboard::HasText() {
   }
 }
 
+// Image clipboard sync is implemented for Windows first. Other platforms keep
+// the existing text/file behavior until their native paste path is verified.
+bool Clipboard::HasImage() { return false; }
+
+std::optional<std::string> Clipboard::GetImagePng() { return std::nullopt; }
+
 std::optional<std::vector<std::string>> Clipboard::GetFiles() {
   @autoreleasepool {
     NSArray* urls = [[NSPasteboard generalPasteboard]

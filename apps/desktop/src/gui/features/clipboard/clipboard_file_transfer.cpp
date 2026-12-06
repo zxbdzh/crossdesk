@@ -54,10 +54,11 @@ void ClipboardFileTransfer::Stop() {
   if (worker_.joinable()) worker_.join();
 }
 
-void ClipboardFileTransfer::Copy(std::vector<std::string> paths) {
+void ClipboardFileTransfer::Copy(std::vector<std::string> paths, std::string mime) {
   std::lock_guard lock(mutex_);
   if (stopping_) return;
   copy_ = std::move(paths);
+  copy_mime_ = std::move(mime);
   wake_.notify_all();
 }
 
@@ -121,11 +122,16 @@ void ClipboardFileTransfer::FinishReceive(file_transfer::ReceiveStatus status) {
   receiving_.reset();
 }
 
-void ClipboardFileTransfer::StartCopy(const std::vector<std::string>& paths) {
+void ClipboardFileTransfer::StartCopy(const std::vector<std::string>& paths,
+                                      const std::string& mime) {
   if (offered_send_token_) SendPacket(kCancel, offered_send_token_);
   offered_send_token_ = 0;
   ResetOutgoing();
-  if (paths.empty() || paths.size() > kMaxFiles) return;
+  // Only one entry may carry the image marker; anything else stays a file
+  // offer so old peers and file managers keep working.
+  if (paths.empty() || paths.size() > kMaxFiles ||
+      (!mime.empty() && (mime != "image/png" || paths.size() != 1)))
+    return;
   Json list = Json::array();
   std::vector<Item> items;
   for (const auto& value : paths) {
@@ -136,7 +142,10 @@ void ClipboardFileTransfer::StartCopy(const std::vector<std::string>& paths) {
     const auto name = Utf8(path.filename());
     if (ec || size > INT64_MAX || name.empty() || name.size() > 240) return;
     const auto id = file_transfer::Session::NextFileId();
-    list.push_back({{"id", id}, {"name", name}, {"size", size}});
+    Json entry = {{"id", id}, {"name", name}, {"size", size}};
+    // Optional field: older v2 receivers ignore it and offer the PNG as a file.
+    if (!mime.empty()) entry["mime"] = mime;
+    list.push_back(std::move(entry));
     items.push_back({id, value, name, size});
   }
   const auto offer = list.dump();
@@ -262,7 +271,16 @@ void ClipboardFileTransfer::Handle(const std::string& packet) {
           name.find_first_of("/\\") != std::string::npos || name.find('\0') != std::string::npos) {
         reject(); return;
       }
-      entries.push_back({static_cast<uint32_t>(id), name, bytes});
+      // Optional image marker. Unknown values degrade to a plain file, matching
+      // peers that do not know the field at all.
+      std::string mime;
+      if (entry.contains("mime")) {
+        if (!entry["mime"].is_string()) { reject(); return; }
+        mime = entry["mime"].get<std::string>();
+        if (mime == "image/png" && list.size() != 1) { reject(); return; }
+        if (mime != "image/png") mime.clear();
+      }
+      entries.push_back({static_cast<uint32_t>(id), name, bytes, std::move(mime)});
       order.push_back(static_cast<uint32_t>(id));
       total += bytes;
     }
@@ -330,6 +348,7 @@ void ClipboardFileTransfer::Run() {
     for (;;) {
       std::deque<std::string> packets;
       std::optional<std::vector<std::string>> copy;
+      std::string mime;
       uint32_t paste = 0;
       std::deque<uint32_t> cancellations;
       {
@@ -338,10 +357,11 @@ void ClipboardFileTransfer::Run() {
             [this] { return stopping_ || copy_.has_value() || !packets_.empty() || !cancellations_.empty() || paste_; });
         if (stopping_) break;
         packets.swap(packets_); queued_bytes_ = 0; copy.swap(copy_);
+        mime.swap(copy_mime_);
         cancellations.swap(cancellations_);
         paste = std::exchange(paste_, 0);
       }
-      if (copy) StartCopy(*copy);
+      if (copy) StartCopy(*copy, mime);
       for (auto token : cancellations) {
         SendPacket(kReject, token);
         if (token == offered_token_) {

@@ -3,11 +3,23 @@
 #include <SDL3/SDL_clipboard.h>
 #include <shared_mutex>
 
+#include <fstream>
+#include <random>
+
 #include "clipboard.h"
+#include "filesystem_utf8.h"
 #include "rd_log.h"
 #include "runtime/gui_runtime.h"
 
 namespace crossdesk {
+namespace {
+
+std::string Utf8(const std::filesystem::path& path) {
+  const auto value = path.u8string();
+  return {value.begin(), value.end()};
+}
+
+}  // namespace
 
 struct ClipboardController::FileSession {
   std::weak_ptr<PeerEventHandler> events;
@@ -131,7 +143,12 @@ void ClipboardController::ReceiveFiles(const char* data, size_t size, const std:
     session->transfer->Receive(data, size);
 }
 
-void ClipboardController::SendLocalFiles(bool changed) {
+void ClipboardController::SendLocalCopy(bool changed) {
+  // One payload wins: a synthesized screenshot, real files, or nothing.
+  const bool image = !last_image_path_.empty();
+  const std::vector<std::string> paths =
+      image ? std::vector<std::string>{last_image_path_} : last_files_;
+  const std::string mime = image ? "image/png" : std::string();
   std::vector<std::pair<std::string, std::shared_ptr<FileSession>>> sessions;
   {
     std::lock_guard lock(file_sessions_mutex_);
@@ -148,7 +165,7 @@ void ClipboardController::SendLocalFiles(bool changed) {
       continue;
     }
     if (changed) session->transfer->Copy({});
-    if (!local_files_ || last_files_.empty()) continue;
+    if (paths.empty()) continue;
     if (session->controlling) {
       const auto viewer = session->viewer.lock();
       if (!viewer) continue;
@@ -162,10 +179,81 @@ void ClipboardController::SendLocalFiles(bool changed) {
         continue;
       }
       if (!changed && deferred_file_session_.lock() != viewer) continue;
-      session->transfer->Copy(last_files_);
+      session->transfer->Copy(paths, mime);
       deferred_file_session_.reset();
-    } else if (changed) session->transfer->Copy(last_files_);
+    } else if (changed) session->transfer->Copy(paths, mime);
   }
+}
+
+void ClipboardController::ClearLocalImage() {
+  last_image_path_.clear();
+  last_image_hash_ = 0;
+  if (image_directory_.empty()) return;
+  std::error_code ec;
+  // Best effort: an in-flight paste may still hold the file open on Windows.
+  // The next image creates a fresh directory, and the OS cleans temp leftovers.
+  std::filesystem::remove_all(PathFromUtf8(image_directory_), ec);
+  image_directory_.clear();
+}
+
+void ClipboardController::HandleLocalImage(bool baseline) {
+  if (!Clipboard::HasImage()) {
+    if (last_image_path_.empty()) return;
+    ++clipboard_revision_;
+    ClearLocalImage();
+    if (!baseline) SendLocalCopy(true);
+    return;
+  }
+  const auto png = Clipboard::GetImagePng();
+  if (!png) {
+    LOG_WARN("Failed to read clipboard image; keeping the previous payload");
+    return;
+  }
+  // FNV-1a keeps repeated notifications for the same pixels from re-sending.
+  uint64_t hash = 1469598103934665603ull;
+  for (const unsigned char byte : *png) hash = (hash ^ byte) * 1099511628211ull;
+  if (hash == last_image_hash_ && !last_image_path_.empty()) return;
+
+  if (image_directory_.empty()) {
+    std::error_code ec;
+    const auto root = std::filesystem::temp_directory_path(ec);
+    if (ec) return;
+    std::random_device random;
+    const auto directory = root / ("crossdesk-clipboard-image-" +
+        std::to_string(random()) + "-" + std::to_string(random()));
+    if (!std::filesystem::create_directory(directory, ec) || ec) return;
+    std::filesystem::permissions(directory, std::filesystem::perms::owner_all,
+                                 std::filesystem::perm_options::replace, ec);
+    image_directory_ = Utf8(directory);
+  }
+  // Unique names avoid overwriting a file that a running paste still reads.
+  const std::string name = next_image_sequence_++ == 0
+      ? "Screenshot.png"
+      : "Screenshot " + std::to_string(next_image_sequence_) + ".png";
+  const auto directory = PathFromUtf8(image_directory_);
+  const auto path = directory / PathFromUtf8(name);
+  {
+    std::ofstream output(path, std::ios::binary | std::ios::trunc);
+    if (!output || !output.write(png->data(), std::streamsize(png->size()))) {
+      LOG_WARN("Failed to stage clipboard image at {}", Utf8(path));
+      return;
+    }
+  }
+  const std::string previous = last_image_path_;
+  last_image_path_ = Utf8(path);
+  last_image_hash_ = hash;
+  last_text_.clear();
+  last_files_.clear();
+  local_files_ = false;
+  deferred_local_session_.reset();
+  deferred_file_session_.reset();
+  if (!previous.empty() && previous != last_image_path_) {
+    std::error_code ec;
+    std::filesystem::remove(PathFromUtf8(previous), ec);
+  }
+  if (baseline) return;
+  ++clipboard_revision_;
+  SendLocalCopy(true);
 }
 
 void ClipboardController::ApplyPendingFiles() {
@@ -215,6 +303,8 @@ void ClipboardController::ApplyPendingFiles() {
   last_files_.clear();
   last_text_.clear(); local_files_ = false;
   deferred_file_session_.reset(); deferred_local_session_.reset();
+  // The remote offer now owns the clipboard; never echo our own image back.
+  ClearLocalImage();
   file_offer_ = std::move(pending);
 #endif
 }
@@ -240,6 +330,7 @@ void ClipboardController::ClearFileOffer() {
 
 void ClipboardController::StopFiles() {
   ClearFileOffer();
+  ClearLocalImage();
   std::unordered_map<std::string, std::shared_ptr<FileSession>> sessions;
   { std::lock_guard lock(file_sessions_mutex_); sessions.swap(file_sessions_); }
   for (const auto& [_, session] : sessions) session->transfer->Stop();

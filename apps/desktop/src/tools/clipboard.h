@@ -30,6 +30,14 @@ class Clipboard {
 
   static bool HasText();
 
+  // Pixel image held only in the system clipboard (screenshots, Paint copies).
+  // Files and text still take precedence in the sync path; this is the last
+  // fallback. Windows-only for now; other platforms report no image.
+  static bool HasImage();
+  // Raw PNG bytes. Windows re-encodes CF_BITMAP through WIC when the source
+  // did not publish a PNG format, so callers may run this off the UI thread.
+  static std::optional<std::string> GetImagePng();
+
   // Main/UI thread only. File paths are UTF-8; a nonempty list takes precedence
   // over a file manager's accompanying text representation. No move/delete.
   static std::optional<std::vector<std::string>> GetFiles();
