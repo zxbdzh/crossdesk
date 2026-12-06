@@ -77,6 +77,7 @@ class ConfigCenter {
   int SetDaemon(bool enable_daemon);
   int SetPrivacyScreen(bool enable_privacy_screen);
   int SetPrivacyLocalUnlock(bool allowed);
+  int SetRemotePower(bool allowed);
   int SetPrivacyBlackScreen(bool enabled);
 #ifdef __APPLE__
   int SetAutoVirtualDisplay(bool enabled);
@@ -127,6 +128,8 @@ class ConfigCenter {
   bool IsEnableDaemon() const;
   bool IsEnablePrivacyScreen() const;
   bool IsPrivacyLocalUnlockAllowed() const;
+  // 允许当前交互式会话的已授权控制端重启或关闭本机，默认关闭。
+  bool IsRemotePowerAllowed() const;
   bool IsPrivacyBlackScreen() const { return privacy_black_screen_.load(); }
   bool IsLockOnDisconnect() const;
   bool IsTrustedDevicesOnly() const;
@@ -177,6 +180,7 @@ class ConfigCenter {
   bool enable_daemon_ = false;
   std::atomic<bool> enable_privacy_screen_{false};
   std::atomic<bool> privacy_local_unlock_allowed_{true};
+  std::atomic<bool> allow_remote_power_{false};
   std::atomic<bool> privacy_black_screen_{false};
 #ifdef __APPLE__
   std::atomic<bool> auto_virtual_display_{true};

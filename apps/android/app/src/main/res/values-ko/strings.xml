@@ -473,4 +473,16 @@
     <string name="text_a34dc213ad56b0db" formatted="false">"마우스 포인터"</string>
     <string name="text_fd36e8a7b42d8513" formatted="false">"태블릿 터치 모드"</string>
     <string name="text_324e52ddde0ab9d3" formatted="false">"마우스 버튼 표시"</string>
+    <string name="text_544884199a6d91cf" formatted="false">"제어 중인 컴퓨터를 다시 시작할까요?"</string>
+    <string name="text_01da6bb4f7707ba0" formatted="false">"제어 중인 컴퓨터를 종료할까요?"</string>
+    <string name="text_ecbde2d8e109d701" formatted="false">"현재 연결이 끊어집니다. 컴퓨터에 저장하지 않은 작업이 없는지 확인하세요."</string>
+    <string name="text_562822892865b377" formatted="false">"다시 시작"</string>
+    <string name="text_5acf2082d7fd4f9e" formatted="false">"종료"</string>
+    <string name="text_2c4ab3eb61d9f432" formatted="false">"전원 요청을 보냈습니다. 컴퓨터의 확인을 기다리는 중…"</string>
+    <string name="text_8068f2ea34e8dfa1" formatted="false">"컴퓨터가 요청을 수락했습니다. 곧 연결이 끊어집니다."</string>
+    <string name="text_e14da8f1027ec017" formatted="false">"전원 요청 시간이 초과되었습니다. 컴퓨터의 실행 여부가 확인되지 않았습니다."</string>
+    <string name="text_f414de1debd0594d" formatted="false">"전원 명령을 보내지 못했습니다. 다시 시도하세요."</string>
+    <string name="text_623290ddcbfe5641" formatted="false">"컴퓨터에서 원격 전원 작업이 허용되지 않았습니다."</string>
+    <string name="text_64ceeb74417074dd" formatted="false">"연결이 승인되지 않았습니다."</string>
+    <string name="text_dcee1d12ace9b297" formatted="false">"컴퓨터가 전원 요청을 거부했거나 실행할 수 없습니다({0})."</string>
 </resources>

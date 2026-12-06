@@ -479,6 +479,18 @@ final class LocalizationKeys {
         IDS.put("鼠标指针", R.string.text_a34dc213ad56b0db);
         IDS.put("平板触控模式", R.string.text_fd36e8a7b42d8513);
         IDS.put("显示鼠标按键", R.string.text_324e52ddde0ab9d3);
+        IDS.put("重启被控电脑？", R.string.text_544884199a6d91cf);
+        IDS.put("关闭被控电脑？", R.string.text_01da6bb4f7707ba0);
+        IDS.put("当前连接会断开，请确认电脑上没有未保存的工作。", R.string.text_ecbde2d8e109d701);
+        IDS.put("重启", R.string.text_562822892865b377);
+        IDS.put("关机", R.string.text_5acf2082d7fd4f9e);
+        IDS.put("已发送电源请求，等待电脑确认…", R.string.text_2c4ab3eb61d9f432);
+        IDS.put("电脑已接受请求，连接即将断开", R.string.text_8068f2ea34e8dfa1);
+        IDS.put("电源请求超时，未确认电脑是否执行", R.string.text_e14da8f1027ec017);
+        IDS.put("电源指令发送失败，请重试", R.string.text_f414de1debd0594d);
+        IDS.put("电脑未允许远程电源操作", R.string.text_623290ddcbfe5641);
+        IDS.put("连接未获授权", R.string.text_64ceeb74417074dd);
+        IDS.put("电脑拒绝或无法执行电源请求（{0}）", R.string.text_dcee1d12ace9b297);
     }
     private LocalizationKeys() {}
 }

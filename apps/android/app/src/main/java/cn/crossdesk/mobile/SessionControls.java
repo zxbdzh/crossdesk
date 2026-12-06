@@ -22,6 +22,7 @@ final class SessionControls extends FrameLayout {
         void retryVideoSettings();
         default void displayResolution(RemoteDisplayResolutions.Mode mode) { }
         void sendFile(); void saveFile(File file); void secureAttention();
+        default void power(boolean reboot) { }
         default void togglePrivacy() { }
         // 快捷横屏：仅手机全屏会话可用，状态由会话方向策略提供。
         default boolean landscapeAvailable() { return false; }
@@ -103,7 +104,7 @@ final class SessionControls extends FrameLayout {
     private TextView[] networkDetails;
     private boolean endpointsExpanded;
     private View encryptionLock,encryptionOpen;
-    private boolean muted,relative=true,secureAttentionVisible;
+    private boolean muted,relative=true,secureAttentionVisible,powerAvailable;
     // 默认展开一次操作面板；收起后由悬浮钮恢复，不在每次画面变化时重复弹出。
     private boolean defaultPanel,defaultPanelShown;
     // 旋转时只重排同一组按钮，保留焦点与点击状态。
@@ -201,6 +202,11 @@ final class SessionControls extends FrameLayout {
         action.run();
     }
     void setRelative(boolean value){relative=value;positionMouse();refreshMenu(Page.PANEL);}
+    void setPowerAvailable(boolean value){
+        if(powerAvailable==value)return;
+        powerAvailable=value;
+        refreshMenu(Page.SAFETY);
+    }
     void setHostPlatform(String platform){
         keyboard.setPlatform(platform);
         boolean visible="windows".equals(platform);
@@ -562,6 +568,12 @@ final class SessionControls extends FrameLayout {
                     privacyCaption=(TextView)((LinearLayout)privacyRow.getChildAt(1)).getChildAt(0);
                     privacyFeedback=ui.text("",12,false);privacyFeedback.setTextColor(PANEL_TEXT2);
                     privacyFeedback.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(privacyFeedback);renderPrivacy();
+                }
+                // 仅在被控端声明并开启远程电源时显示，旧版电脑端不会出现入口。
+                if(powerAvailable){
+                    ui.gap(body,7);
+                    entry(body,"refresh",L10n.tr("重启"),null,()->actions.power(true));
+                    entry(body,"exit",L10n.tr("关机"),null,()->actions.power(false));
                 }
                 break;
             case SYSTEM:

@@ -168,6 +168,7 @@ export global UiStrings {
     in-out property <string> swap-macos-ctrl-cmd-hint: "When controlling macOS, Ctrl sends Command and Win or Super sends Control.";
     in-out property <string> privacy-black-screen: "Use a black privacy screen";
     in-out property <string> privacy-on-connect: "Privacy screen on connect";
+    in-out property <string> remote-power: "Allow authorized controllers to restart or shut down this device";
     in-out property <string> lock-on-disconnect: "Lock screen on disconnect";
     in-out property <string> file-save-path: "File save path";
     in-out property <string> default-desktop: "Desktop";
@@ -919,6 +920,10 @@ export component MainWindow inherits Window {
     // Show the preference on every platform; only adapted hosts can change it.
     in property <bool> privacy-setting-available: false;
     in-out property <bool> privacy-on-connect-enabled: false;
+    in property <bool> remote-power-available: false;
+    // 服务托管模式下不可用的说明文本；为空时不显示该说明。
+    in property <string> remote-power-note: "";
+    in-out property <bool> remote-power-enabled: false;
     in-out property <bool> privacy-local-unlock-allowed: true;
     in property <bool> auto-virtual-display-available: false;
     in-out property <bool> auto-virtual-display: true;
@@ -3480,12 +3485,13 @@ export component MainWindow inherits Window {
                         }
                         SettingsGroup {
                             title: GalleryStrings.texts[120];
-                            rows: 5 + (root.privacy-black-screen-available ? 1 : 0)
+                            rows: 6 + (root.privacy-black-screen-available ? 1 : 0)
                                 + (root.mac-permission-settings-visible ? 1 : 0)
                                 + (root.portable-service-settings-visible ? 1 : 0);
                             SettingsToggleRow { label: UiStrings.privacy-on-connect; checked <=> root.privacy-on-connect-enabled; enabled: root.privacy-setting-available; }
                             if root.privacy-black-screen-available: SettingsToggleRow { label: UiStrings.privacy-black-screen; checked <=> root.privacy-black-screen; }
                             SettingsToggleRow { label: UiStrings.privacy-local-unlock; checked <=> root.privacy-local-unlock-allowed; enabled: root.privacy-setting-available; }
+                            SettingsToggleRow { label: UiStrings.remote-power; checked <=> root.remote-power-enabled; enabled: root.remote-power-available; }
                             SettingsToggleRow { label: UiStrings.lock-on-disconnect; checked <=> root.lock-on-disconnect-enabled; enabled: root.lock-on-disconnect-available; }
                             SettingsToggleRow { label: TrustStrings.only; checked <=> root.trusted-devices-only; }
                             SettingsRow {
@@ -3519,6 +3525,11 @@ export component MainWindow inherits Window {
                                     clicked => { root.open-portable-service(); }
                                 }
                             }
+                        }
+                        // 服务托管时远程电源开关不可用，固定说明原因，避免只靠悬停提示。
+                        if root.remote-power-note != "": Text {
+                            text: root.remote-power-note; wrap: word-wrap;
+                            font-size: 11px; color: WorkbenchStyle.muted;
                         }
                         SettingsGroup {
                             title: GalleryStrings.texts[122]; rows: 2;

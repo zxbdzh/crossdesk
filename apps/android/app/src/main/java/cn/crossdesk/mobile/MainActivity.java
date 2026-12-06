@@ -601,6 +601,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         controls=new SessionControls(this,ui,video::setKeyboardInset,new SessionControls.Actions(){
             public void disconnect(){confirmDisconnect();}public void display(){selectDisplay();}public void clipboard(){MainActivity.this.clipboard();}
             public void sendFile(){chooseFile();}public void saveFile(File file){saveReceivedFile(file);}public void secureAttention(){MainActivity.this.secureAttention();}
+            public void power(boolean reboot){confirmPower(reboot);}
             public void togglePrivacy(){if(ready&&session!=null)session.togglePrivacy();}
             public boolean landscapeAvailable(){return remoteOrientation.landscapeAvailable();}
             public boolean landscapeLocked(){return remoteOrientation.lockedLandscape();}
@@ -629,7 +630,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             public void retryVideoSettings() {
                 if (videoSettings.failed) updateVideoSettings(videoSettings.lastRequested, videoSettings.lastSaveFields);
             }
-        });controls.setHostPlatform(hostPlatform);controls.setRelative(preferences.getBoolean("relativeMouse",true));controls.setMuted(muted);controls.videoSettings(videoSettings);controls.displayResolutions(displayResolutions,selectedDisplay);root.addView(controls,new LinearLayout.LayoutParams(-1,-1));getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });controls.setHostPlatform(hostPlatform);controls.setPowerAvailable(session.powerControl.supported());controls.setRelative(preferences.getBoolean("relativeMouse",true));controls.setMuted(muted);controls.videoSettings(videoSettings);controls.displayResolutions(displayResolutions,selectedDisplay);root.addView(controls,new LinearLayout.LayoutParams(-1,-1));getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         controls.showPanelByDefault(true);
         controls.attachGamePad(session,video);
         video.videoBottomChanged = controls::videoBottomChanged;
@@ -969,6 +970,18 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(!remoteServiceAvailable){controlFeedback(L10n.tr("请在远端启用 CrossDesk 系统服务后重试"));return;}
         session.secureAttention();
     }
+    private void confirmPower(boolean reboot){
+        if(!ready||session==null||!session.powerControl.supported())return;
+        // 电源操作会立即中断会话，每次都必须由用户明确确认目标和动作。
+        new AlertDialog.Builder(this)
+                .setTitle(L10n.tr(reboot?"重启被控电脑？":"关闭被控电脑？"))
+                .setMessage(L10n.tr("当前连接会断开，请确认电脑上没有未保存的工作。"))
+                .setNegativeButton(L10n.tr("取消"),null)
+                .setPositiveButton(L10n.tr(reboot?"重启":"关机"),(dialog,which)->{
+                    if(ready&&session!=null)session.power(reboot);
+                })
+                .show();
+    }
     private void chooseFile(){
         openDocument(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),null);
@@ -1219,6 +1232,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(info!=null){
             hostPlatform=info.optString("platform","");JSONArray list=info.optJSONArray("displays");if(list!=null)displays=list;history.metadata(serverKey(),connectedRemote,info.optString("host_name"),hostPlatform);
             if(controls!=null)controls.setHostPlatform(hostPlatform);
+            if(controls!=null)controls.setPowerAvailable(session.powerControl.supported());
             if(video!=null)video.refreshCursorVisibility();
             if(controls!=null)controls.refreshTouchCapability();
             boolean wasSupported=videoSettings.supported;videoSettings.setSupported(info.optBoolean("supports_video_settings", false), info.optBoolean("supports_high_frame_rate", false));
@@ -1382,7 +1396,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(rebuild)sessionScreen(retained.autoLandscape);
         if(videoSettings.supported && videoSettings.requestId == 0) updateVideoSettings(videoSettings.selection, 0);
         if(retained.width>0&&retained.height>0)videoSize(retained.width,retained.height);
-        if(controls!=null){controls.setHostPlatform(hostPlatform);controls.setMuted(muted);controls.videoSettings(videoSettings);controls.displayResolutions(displayResolutions,selectedDisplay);}
+        if(controls!=null){controls.setHostPlatform(hostPlatform);controls.setPowerAvailable(session.powerControl.supported());controls.setMuted(muted);controls.videoSettings(videoSettings);controls.displayResolutions(displayResolutions,selectedDisplay);}
         filesChanged("");
         retained.setBackground(false);signaling(signalState,localIdentity);
         return true;

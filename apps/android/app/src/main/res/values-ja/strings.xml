@@ -473,4 +473,16 @@
     <string name="text_a34dc213ad56b0db" formatted="false">"マウスポインター"</string>
     <string name="text_fd36e8a7b42d8513" formatted="false">"タブレットタッチモード"</string>
     <string name="text_324e52ddde0ab9d3" formatted="false">"マウスボタンを表示"</string>
+    <string name="text_544884199a6d91cf" formatted="false">"制御対象のコンピューターを再起動しますか？"</string>
+    <string name="text_01da6bb4f7707ba0" formatted="false">"制御対象のコンピューターをシャットダウンしますか？"</string>
+    <string name="text_ecbde2d8e109d701" formatted="false">"現在の接続は切断されます。コンピューターに保存されていない作業がないことを確認してください。"</string>
+    <string name="text_562822892865b377" formatted="false">"再起動"</string>
+    <string name="text_5acf2082d7fd4f9e" formatted="false">"シャットダウン"</string>
+    <string name="text_2c4ab3eb61d9f432" formatted="false">"電源要求を送信しました。コンピューターの確認を待っています…"</string>
+    <string name="text_8068f2ea34e8dfa1" formatted="false">"コンピューターが要求を承認しました。まもなく接続が切断されます。"</string>
+    <string name="text_e14da8f1027ec017" formatted="false">"電源要求がタイムアウトしました。コンピューターの実行は確認されていません。"</string>
+    <string name="text_f414de1debd0594d" formatted="false">"電源コマンドを送信できませんでした。もう一度お試しください。"</string>
+    <string name="text_623290ddcbfe5641" formatted="false">"コンピューターでリモート電源操作が許可されていません。"</string>
+    <string name="text_64ceeb74417074dd" formatted="false">"接続が承認されていません。"</string>
+    <string name="text_dcee1d12ace9b297" formatted="false">"コンピューターが電源要求を拒否したか、実行できませんでした（{0}）。"</string>
 </resources>

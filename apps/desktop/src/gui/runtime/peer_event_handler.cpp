@@ -22,6 +22,7 @@
 #include "localization.h"
 #include "platform.h"
 #include "platform/video_renderer.h"
+#include "power_action.h"
 #include "rd_log.h"
 #include "rendering/video_frame_diagnostics.h"
 #include "runtime/gui_runtime.h"
@@ -691,6 +692,10 @@ std::string GuiRuntime::BuildHostInformation(bool advertise_trust,
       UserSessionFeaturesAvailable(), CROSSDESK_VERSION, kClientPlatform);
   action.display_resolutions = QueryHostDisplayResolutions();
   action.preferred_display_resolutions = preferences;
+  // 服务托管（服务进程或托管前端）不执行电源操作，不能向控制端声明能力。
+  action.i.supports_power_control = PowerControlAdvertised(
+      unattended_host_ || managed_host_frontend_,
+      config_center_->IsRemotePowerAllowed(), HostPowerActionAvailable());
   action.i.supports_video_settings = true;
   action.i.supports_high_frame_rate = ScreenCapturer::kSupportsHighFrameRate;
   action.i.supports_video_codec_status = true;

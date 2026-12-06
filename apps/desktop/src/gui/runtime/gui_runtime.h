@@ -129,6 +129,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   void HandleWindowsServiceIntegration();
   void ProcessAutomationRequests();
   void HandlePrivacy();
+  void HandlePower();
   void SyncPrivacyScreenSettings();
   void HandleScreenLock();
   bool IsAuthorizedController(const std::string& remote_id);
@@ -168,6 +169,9 @@ class GuiRuntime : protected gui_detail::GuiState {
   // any connected controller lacks support, or on for the first automatic one.
   void ApplyPrivacyAdmission(bool automatic_enable);
   void QueuePrivacyCommand(const std::string& remote_id, const PrivacyCommand& command);
+  void QueuePowerCommand(const std::string& remote_id, const PowerCommand& command);
+  void SendPowerStatus(const std::string& remote_id, const PowerCommand& command,
+                       bool accepted, const char* reason);
   std::vector<DisplayResolutionInfo> QueryHostDisplayResolutions();
   void QueueDisplayResolutionChange(const std::string& id,
                                     PeerEventHandler* source,
@@ -282,6 +286,14 @@ class GuiRuntime : protected gui_detail::GuiState {
   DisconnectLockPolicy disconnect_lock_;
   std::mutex privacy_commands_mutex_;
   std::deque<std::pair<std::string, PrivacyCommand>> privacy_commands_;
+  // 电源命令先回执再执行；延迟给可靠回执照留出送达时间。
+  struct PendingPowerCommand {
+    std::string remote_id;
+    PowerCommand command;
+    uint64_t execute_at;
+  };
+  std::mutex power_commands_mutex_;
+  std::deque<PendingPowerCommand> power_commands_;
   struct PendingDisplayResolution {
     std::string remote_id;
     std::weak_ptr<PeerEventHandler> source;

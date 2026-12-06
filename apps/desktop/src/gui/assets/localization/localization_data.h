@@ -628,6 +628,8 @@ inline constexpr TranslationRow kTranslationRows[] = {
   {"与已连接设备双向同步复制的文本和文件；关闭后不再发送或接收剪贴板内容。", {"与已连接设备双向同步复制的文本和文件；关闭后不再发送或接收剪贴板内容。", "Share copied text and files with the connected device in both directions. When off, nothing is sent or received.", "Двусторонняя синхронизация скопированного текста и файлов с подключённым устройством. При выключении ничего не отправляется и не принимается.", "與已連線裝置雙向同步複製的文字和檔案；關閉後不再傳送或接收剪貼簿內容。", "接続中のデバイスとコピーしたテキストやファイルを双方向に同期します。オフにすると送受信を行いません。", "연결된 기기와 복사한 텍스트와 파일을 양방향으로 동기화합니다. 끄면 아무것도 주고받지 않습니다.", "Synchronisiert kopierten Text und Dateien in beide Richtungen mit dem verbundenen Gerät. Wenn aus, wird nichts gesendet oder empfangen.", "Synchronise dans les deux sens le texte et les fichiers copiés avec l’appareil connecté. Désactivé, rien n’est envoyé ni reçu.", "Sincroniza en ambos sentidos el texto y los archivos copiados con el dispositivo conectado. Si se desactiva, no se envía ni se recibe nada.", "Sincroniza nos dois sentidos o texto e os arquivos copiados com o dispositivo conectado. Quando desativado, nada é enviado ou recebido.", "Kopyalanan metin ve dosyaları bağlı cihazla iki yönlü eşitler. Kapalıyken hiçbir şey gönderilmez veya alınmaz.", "סנכרון דו-כיווני של טקסט וקבצים מועתקים עם המכשיר המחובר. כשכבוי, לא נשלח ולא מתקבל דבר."}},
   {"开启剪贴板同步", {"开启剪贴板同步", "Turn on clipboard sync", "Включить синхронизацию буфера обмена", "開啟剪貼簿同步", "クリップボードの同期をオンにする", "클립보드 동기화 켜기", "Zwischenablage-Synchronisierung einschalten", "Activer la synchronisation du presse-papiers", "Activar la sincronización del portapapeles", "Ativar a sincronização da área de transferência", "Pano eşitlemeyi aç", "הפעלת סנכרון לוח העריכה"}},
   {"关闭剪贴板同步", {"关闭剪贴板同步", "Turn off clipboard sync", "Выключить синхронизацию буфера обмена", "關閉剪貼簿同步", "クリップボードの同期をオフにする", "클립보드 동기화 끄기", "Zwischenablage-Synchronisierung ausschalten", "Désactiver la synchronisation du presse-papiers", "Desactivar la sincronización del portapapeles", "Desativar a sincronização da área de transferência", "Pano eşitlemeyi kapat", "כיבוי סנכרון לוח העריכה"}},
+  {"允许远程重启或关机", {"允许远程重启或关机", "Allow remote restart or shutdown", "Разрешить удалённую перезагрузку и выключение", "允許遠端重新啟動或關閉", "リモートでの再起動とシャットダウンを許可", "원격 다시 시작 및 종료 허용", "Remote-Neustart und -Herunterfahren erlauben", "Autoriser le redémarrage et l’arrêt à distance", "Permitir reiniciar y apagar de forma remota", "Permitir reiniciar e desligar remotamente", "Uzaktan yeniden başlatma ve kapatmaya izin ver", "אפשר הפעלה מחדש וכיבוי מרחוק"}},
+  {"无人值守服务模式下不支持远程电源。", {"无人值守服务模式下不支持远程电源。", "Remote power is not supported in unattended service mode.", "Удалённое управление питанием не поддерживается в режиме службы без сопровождения.", "無人值守服務模式下不支援遠端電源。", "無人サービスモードではリモート電源操作はサポートされません。", "무인 서비스 모드에서는 원격 전원을 지원하지 않습니다.", "Remote-Stromversorgung wird im unbeaufsichtigten Dienstmodus nicht unterstützt.", "L’alimentation à distance n’est pas prise en charge en mode service sans surveillance.", "La alimentación remota no es compatible con el modo de servicio desatendido.", "A energia remota não é compatível com o modo de serviço desassistido.", "Uzaktan güç, gözetimsiz hizmet modunda desteklenmez.", "שליטה מרחוק במתח אינה נתמכת במצב שירות ללא השגחה."}},
 };
 
 struct NamedTranslation { const char* name; const char* literal; };
@@ -952,6 +954,7 @@ inline constexpr NamedTranslation kNamedTranslations[] = {
   {"clipboard_sync_hint", "与已连接设备双向同步复制的文本和文件；关闭后不再发送或接收剪贴板内容。"},
   {"clipboard_enable", "开启剪贴板同步"},
   {"clipboard_disable", "关闭剪贴板同步"},
+  {"remote_power", "允许远程重启或关机"},
 };
 inline constexpr const char* kSlintLiterals[] = {
   "此端口已被占用，",
@@ -1524,7 +1527,8 @@ inline constexpr const char* kSlintLiterals[] = {
   X(clipboard_sync) \
   X(clipboard_sync_hint) \
   X(clipboard_enable) \
-  X(clipboard_disable)
+  X(clipboard_disable) \
+  X(remote_power)
 
 }  // namespace localization
 }  // namespace crossdesk

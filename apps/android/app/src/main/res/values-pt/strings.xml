@@ -473,4 +473,16 @@
     <string name="text_a34dc213ad56b0db" formatted="false">"Ponteiro do mouse"</string>
     <string name="text_fd36e8a7b42d8513" formatted="false">"Modo de toque para tablet"</string>
     <string name="text_324e52ddde0ab9d3" formatted="false">"Mostrar botões do mouse"</string>
+    <string name="text_544884199a6d91cf" formatted="false">"Reiniciar o computador controlado?"</string>
+    <string name="text_01da6bb4f7707ba0" formatted="false">"Desligar o computador controlado?"</string>
+    <string name="text_ecbde2d8e109d701" formatted="false">"A conexão atual será encerrada. Verifique se não há trabalho não salvo no computador."</string>
+    <string name="text_562822892865b377" formatted="false">"Reiniciar"</string>
+    <string name="text_5acf2082d7fd4f9e" formatted="false">"Desligar"</string>
+    <string name="text_2c4ab3eb61d9f432" formatted="false">"Solicitação de energia enviada. Aguardando a confirmação do computador…"</string>
+    <string name="text_8068f2ea34e8dfa1" formatted="false">"O computador aceitou a solicitação. A conexão será encerrada em breve."</string>
+    <string name="text_e14da8f1027ec017" formatted="false">"A solicitação de energia expirou. A execução não foi confirmada."</string>
+    <string name="text_f414de1debd0594d" formatted="false">"Não foi possível enviar o comando de energia. Tente novamente."</string>
+    <string name="text_623290ddcbfe5641" formatted="false">"As operações de energia remota estão desativadas no computador."</string>
+    <string name="text_64ceeb74417074dd" formatted="false">"A conexão não está autorizada."</string>
+    <string name="text_dcee1d12ace9b297" formatted="false">"O computador recusou ou não pôde executar a solicitação de energia ({0})."</string>
 </resources>

@@ -114,6 +114,7 @@ void ResetHostInfo(HostInfo& info) {
   info.supports_file_browser = false;
   info.supports_file_clipboard = false;
   info.file_clipboard_version = 0;
+  info.supports_power_control = false;
 }
 
 void CopyHostName(HostInfo& info, const std::string& host_name) {
@@ -340,6 +341,20 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
     case ControlType::service_command:
       object["service_command"] = {{"flag", action.c.flag}};
       break;
+    case ControlType::power_command:
+      // request_id 为 0 时无从对应回执，直接丢弃而不是让主机猜测。
+      if (action.pw.request_id == 0) return {};
+      object["power_command"] = {
+          {"action", static_cast<int>(action.pw.action)},
+          {"request_id", action.pw.request_id}};
+      break;
+    case ControlType::power_status:
+      if (action.pws.request_id == 0) return {};
+      object["power_status"] = {
+          {"request_id", action.pws.request_id},
+          {"accepted", action.pws.accepted},
+          {"reason", action.pws.reason}};
+      break;
     case ControlType::privacy_command:
       object["privacy_command"] = {{"flag", action.pc.flag},
                                    {"block_local_input", action.pc.block_local_input}};
@@ -384,7 +399,8 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
           {"supports_deskhub_bandwidth", action.i.supports_deskhub_bandwidth},
           {"supports_file_browser", action.i.supports_file_browser},
           {"supports_file_clipboard", action.i.supports_file_clipboard},
-          {"file_clipboard_version", action.i.file_clipboard_version}};
+          {"file_clipboard_version", action.i.file_clipboard_version},
+          {"supports_power_control", action.i.supports_power_control}};
       if (!action.display_resolutions.empty())
         object["host_info"]["display_resolutions"] =
             DisplayResolutionsJson(action.display_resolutions);
@@ -591,6 +607,31 @@ bool RemoteAction::FromJson(const std::string& json_string,
         output.c.flag = static_cast<ServiceCommandFlag>(
             object.at("service_command").at("flag").get<int>());
         break;
+      case ControlType::power_command: {
+        const auto& command = object.at("power_command");
+        const int action = command.at("action").get<int>();
+        if (action < 0 || action > static_cast<int>(PowerAction::reboot) ||
+            !command.at("request_id").is_number_integer() ||
+            command.at("request_id").get<int64_t>() <= 0 ||
+            command.at("request_id").get<uint64_t>() > UINT32_MAX) return false;
+        output.pw.action = static_cast<PowerAction>(action);
+        output.pw.request_id = command.at("request_id").get<uint32_t>();
+        break;
+      }
+      case ControlType::power_status: {
+        const auto& status = object.at("power_status");
+        const auto reason = status.at("reason").get<std::string>();
+        if (!status.at("request_id").is_number_integer() ||
+            status.at("request_id").get<int64_t>() <= 0 ||
+            status.at("request_id").get<uint64_t>() > UINT32_MAX ||
+            reason.size() >= sizeof(output.pws.reason) ||
+            reason.find('\0') != std::string::npos) return false;
+        output.pws.request_id = status.at("request_id").get<uint32_t>();
+        output.pws.accepted = status.at("accepted").get<bool>();
+        std::memset(output.pws.reason, 0, sizeof(output.pws.reason));
+        std::memcpy(output.pws.reason, reason.c_str(), reason.size() + 1);
+        break;
+      }
       case ControlType::privacy_command: {
         const auto& command = object.at("privacy_command");
         const int flag = command.at("flag").get<int>();
@@ -678,6 +719,9 @@ bool RemoteAction::FromJson(const std::string& json_string,
         output.i.supports_file_clipboard =
             host_info_object.value("supports_file_clipboard", false);
         output.i.file_clipboard_version = host_info_object.value("file_clipboard_version", 0);
+        // 能力字段缺失时按不支持处理，旧端不会看到电源入口。
+        output.i.supports_power_control =
+            host_info_object.value("supports_power_control", false);
         const std::string host_name =
             host_info_object.at("host_name").get<std::string>();
         CopyHostName(output.i, host_name);

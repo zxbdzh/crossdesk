@@ -27,6 +27,15 @@ inline std::string SecureAttentionMessage() {
   action.c.flag = send_sas;
   return action.to_json();
 }
+// 远程电源请求必须有非零请求号，主机才能把回执对应到本次操作。
+inline std::string PowerMessage(bool reboot, uint32_t request_id) {
+  if (request_id == 0) return {};
+  RemoteAction action{};
+  action.type = power_command;
+  action.pw = {reboot ? PowerAction::reboot : PowerAction::shutdown,
+               request_id};
+  return action.to_json();
+}
 // A position-free pointer packet. (dx, dy) are host display pixels and only
 // travel with MouseFlag::move. Returns empty for values the host would reject.
 inline std::string RelativeMouseMessage(int flag, float dx, float dy, int wheel) {

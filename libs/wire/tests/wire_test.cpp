@@ -33,7 +33,9 @@ int main() {
                    static_cast<int>(crossdesk::ControlType::keyboard_state) == 7 &&
                    static_cast<int>(crossdesk::ControlType::cursor_state) == 8 &&
                    static_cast<int>(crossdesk::ControlType::privacy_command) == 9 &&
-                   static_cast<int>(crossdesk::ControlType::privacy_status) == 10,
+                   static_cast<int>(crossdesk::ControlType::privacy_status) == 10 &&
+                   static_cast<int>(crossdesk::ControlType::power_command) == 18 &&
+                   static_cast<int>(crossdesk::ControlType::power_status) == 19,
                "ControlType wire values changed");
   ok &= Expect(static_cast<int>(crossdesk::RemoteCursorShape::default_cursor) ==
                        0 &&
@@ -124,6 +126,66 @@ int main() {
                    parsed_command.c.flag ==
                        crossdesk::ServiceCommandFlag::send_sas,
                "service command JSON round trip failed");
+
+  crossdesk::RemoteAction power{};
+  power.type = crossdesk::ControlType::power_command;
+  power.pw = {crossdesk::PowerAction::reboot, 7};
+  crossdesk::RemoteAction parsed_power{};
+  ok &= Expect(parsed_power.from_json(power.to_json()) &&
+                   parsed_power.type == crossdesk::ControlType::power_command &&
+                   parsed_power.pw.action == crossdesk::PowerAction::reboot &&
+                   parsed_power.pw.request_id == 7,
+               "power command JSON round trip failed");
+  crossdesk::RemoteAction invalid_power{};
+  ok &= Expect(!invalid_power.from_json(
+                   "{\"type\":18,\"power_command\":{\"action\":2,"
+                   "\"request_id\":1}}") &&
+                   !invalid_power.from_json(
+                       "{\"type\":18,\"power_command\":{\"action\":-1,"
+                       "\"request_id\":1}}") &&
+                   !invalid_power.from_json(
+                       "{\"type\":18,\"power_command\":{\"action\":0,"
+                       "\"request_id\":0}}"),
+               "invalid power command should be rejected");
+  crossdesk::RemoteAction zero_power{};
+  zero_power.type = crossdesk::ControlType::power_command;
+  zero_power.pw = {crossdesk::PowerAction::shutdown, 0};
+  ok &= Expect(zero_power.to_json().empty(),
+               "power command without a request id should not serialize");
+
+  crossdesk::RemoteAction power_status{};
+  power_status.type = crossdesk::ControlType::power_status;
+  power_status.pws = {7, false, "remote power disabled"};
+  crossdesk::RemoteAction parsed_power_status{};
+  ok &= Expect(parsed_power_status.from_json(power_status.to_json()) &&
+                   parsed_power_status.type ==
+                       crossdesk::ControlType::power_status &&
+                   parsed_power_status.pws.request_id == 7 &&
+                   !parsed_power_status.pws.accepted &&
+                   std::string(parsed_power_status.pws.reason) ==
+                       "remote power disabled",
+               "power status JSON round trip failed");
+  ok &= Expect(!invalid_power.from_json(
+                   "{\"type\":19,\"power_status\":{\"request_id\":1,"
+                   "\"accepted\":true,\"reason\":\"" +
+                   std::string(128, 'x') + "\"}}"),
+               "oversized power status reason should be rejected");
+
+  crossdesk::RemoteAction legacy_host{};
+  ok &= Expect(legacy_host.from_json(
+                   "{\"type\":3,\"host_info\":{\"host_name\":\"Legacy\","
+                   "\"display_num\":0,\"displays\":[]}}") &&
+                   !legacy_host.i.supports_power_control,
+               "legacy host info must not advertise remote power");
+  crossdesk::FreeRemoteAction(legacy_host);
+  crossdesk::RemoteAction capable_host{};
+  ok &= Expect(capable_host.from_json(
+                   "{\"type\":3,\"host_info\":{\"host_name\":\"Host\","
+                   "\"display_num\":0,\"displays\":[],"
+                   "\"supports_power_control\":true}}") &&
+                   capable_host.i.supports_power_control,
+               "host remote power capability should round trip");
+  crossdesk::FreeRemoteAction(capable_host);
 
   char display_name[] = "Built-in Display";
   char* display_names[] = {display_name};
