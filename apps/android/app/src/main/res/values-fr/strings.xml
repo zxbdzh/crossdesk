@@ -479,7 +479,7 @@
     <string name="text_562822892865b377" formatted="false">"Redémarrer"</string>
     <string name="text_5acf2082d7fd4f9e" formatted="false">"Éteindre"</string>
     <string name="text_2c4ab3eb61d9f432" formatted="false">"Demande d’alimentation envoyée. En attente de la confirmation de l’ordinateur…"</string>
-    <string name="text_8068f2ea34e8dfa1" formatted="false">"L’ordinateur a accepté la demande. La connexion va bientôt se fermer."</string>
+    <string name="text_b6c0ce4c013e8995" formatted="false">"L’ordinateur a reçu la demande. La connexion peut se couper pendant le traitement."</string>
     <string name="text_e14da8f1027ec017" formatted="false">"Délai dépassé pour la demande d’alimentation. L’exécution n’a pas été confirmée."</string>
     <string name="text_f414de1debd0594d" formatted="false">"Impossible d’envoyer la commande d’alimentation. Réessayez."</string>
     <string name="text_623290ddcbfe5641" formatted="false">"Les opérations d’alimentation à distance sont désactivées sur l’ordinateur."</string>

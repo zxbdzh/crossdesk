@@ -479,7 +479,7 @@
     <string name="text_562822892865b377" formatted="false">"Restart"</string>
     <string name="text_5acf2082d7fd4f9e" formatted="false">"Shut down"</string>
     <string name="text_2c4ab3eb61d9f432" formatted="false">"Power request sent. Waiting for the computer to confirm…"</string>
-    <string name="text_8068f2ea34e8dfa1" formatted="false">"The computer accepted the request. The connection will close soon."</string>
+    <string name="text_b6c0ce4c013e8995" formatted="false">"The computer received the request. The connection may drop while it is processed."</string>
     <string name="text_e14da8f1027ec017" formatted="false">"Power request timed out. The computer has not confirmed execution."</string>
     <string name="text_f414de1debd0594d" formatted="false">"Could not send the power command. Try again."</string>
     <string name="text_623290ddcbfe5641" formatted="false">"Remote power is disabled on the computer."</string>

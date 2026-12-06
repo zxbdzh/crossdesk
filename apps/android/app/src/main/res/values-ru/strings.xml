@@ -479,7 +479,7 @@
     <string name="text_562822892865b377" formatted="false">"Перезагрузить"</string>
     <string name="text_5acf2082d7fd4f9e" formatted="false">"Выключить"</string>
     <string name="text_2c4ab3eb61d9f432" formatted="false">"Запрос на управление питанием отправлен. Ожидание подтверждения компьютера…"</string>
-    <string name="text_8068f2ea34e8dfa1" formatted="false">"Компьютер принял запрос. Подключение скоро закроется."</string>
+    <string name="text_b6c0ce4c013e8995" formatted="false">"Компьютер получил запрос. Во время обработки подключение может прерваться."</string>
     <string name="text_e14da8f1027ec017" formatted="false">"Время ожидания запроса на управление питанием истекло. Компьютер не подтвердил выполнение."</string>
     <string name="text_f414de1debd0594d" formatted="false">"Не удалось отправить команду питания. Повторите попытку."</string>
     <string name="text_623290ddcbfe5641" formatted="false">"Удалённое управление питанием отключено на компьютере."</string>

@@ -46,20 +46,31 @@ int main() {
   assert(!PowerControlAdvertised(false, true, false));
   assert(!PowerControlAdvertised(true, true, true));
 
-  // 普通模式入队的请求，若执行前切换到服务托管，必须拒绝且不调用执行器。
+  // 执行前复核：GuiRuntime::HandlePower 在队列到点时用当前状态再次调用
+  // EvaluatePowerRequest，只有 accept 才交给真实执行器。下面的替身执行器
+  // 覆盖同一准入函数在“排队后切换到托管”时的结果；GUI 队列、回执发送和
+  // 真实关机调用不在本单测范围内。
   {
-    assert(EvaluatePowerRequest(false, true, true, true) ==
-           PowerRequestDecision::accept);
     int executor_calls = 0;
     // 替身执行器：真实执行会关机/重启，测试中只统计调用次数。
-    auto drain = [&](bool hosted) {
-      if (EvaluatePowerRequest(hosted, true, true, true) ==
-          PowerRequestDecision::accept)
-        ++executor_calls;
+    auto execute_if_allowed = [&](bool hosted) {
+      const PowerRequestDecision decision =
+          EvaluatePowerRequest(hosted, true, true, true);
+      if (decision == PowerRequestDecision::accept) ++executor_calls;
+      return decision;
     };
-    drain(true);  // 模拟排队期间切换到服务托管后到点执行
+
+    // 入队时是普通模式；到点执行前已切换到服务托管，必须拒绝且不执行。
+    assert(EvaluatePowerRequest(false, true, true, true) ==
+           PowerRequestDecision::accept);
+    const PowerRequestDecision switched = execute_if_allowed(true);
+    assert(switched == PowerRequestDecision::unattended);
+    // 拒绝回执使用运行时同一个稳定原因，控制端才能显示正确提示。
+    assert(std::strcmp(PowerRequestReason(switched), "unattended") == 0);
     assert(executor_calls == 0);
-    drain(false);
+
+    // 没有切换到托管时，到点仍可交给执行器。
+    assert(execute_if_allowed(false) == PowerRequestDecision::accept);
     assert(executor_calls == 1);
   }
 
