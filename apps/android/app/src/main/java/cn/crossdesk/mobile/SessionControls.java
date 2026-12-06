@@ -104,6 +104,8 @@ final class SessionControls extends FrameLayout {
     private boolean endpointsExpanded;
     private View encryptionLock,encryptionOpen;
     private boolean muted,relative=true,secureAttentionVisible;
+    // 默认展开一次操作面板；收起后由悬浮钮恢复，不在每次画面变化时重复弹出。
+    private boolean defaultPanel,defaultPanelShown;
     private final View panelBall;
 
     SessionControls(Context context,MobileUi ui,IntConsumer keyboardInsetChanged,Actions actions){
@@ -285,11 +287,18 @@ final class SessionControls extends FrameLayout {
         positionPrivacyNotice();
     }
     void setMuted(boolean value){muted=value;refreshMenu(Page.PANEL);}
+    // 由宿主决定是否在首次出画面时默认展开操作面板；后台恢复和定向测试不传时保持原行为。
+    void showPanelByDefault(boolean value){defaultPanel=value;}
     void videoSize(int width,int height){
         waiting.setVisibility(GONE);
         requestLayout();
         if(gameActive)gamePad.setVisibility(VISIBLE);
         positionMouse();
+        // 首次出画面默认展开操作面板，避免会话一开始只显示悬浮钮。
+        if(defaultPanel&&!defaultPanelShown&&!pictureInPicture&&drawer==null){
+            defaultPanelShown=true;
+            openMenu();
+        }
     }
     void resetVideoStatistics(){statistics(new RemoteNetworkStatistics.Snapshot(network.report,0,0,0,Double.NaN,network.rtt,network.remoteEncoder,network.localDecoder));}
     void statistics(RemoteNetworkStatistics.Snapshot value){network=value;renderNetwork();renderPanelStatus();}

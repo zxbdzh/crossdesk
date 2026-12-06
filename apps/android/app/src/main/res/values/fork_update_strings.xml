@@ -12,4 +12,9 @@
     <string name="fork_update_install_permission">Allow CrossDesk to install apps in Settings, then return and tap Install update again.</string>
     <string name="fork_update_install_failed">Could not open the Android installer. Tap Install update to try again.</string>
     <string name="fork_update_configuration_error">The update signing key or update sources are misconfigured.</string>
+    <string name="fork_update_dialog_title">Update available: v%1$s</string>
+    <string name="fork_update_dialog_no_notes">This update includes improvements and fixes. Updating is recommended.</string>
+    <string name="fork_update_dialog_update">Update now</string>
+    <string name="fork_update_dialog_later">Later</string>
+    <string name="fork_update_download_started">Downloading update…</string>
 </resources>

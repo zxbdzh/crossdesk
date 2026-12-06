@@ -55,6 +55,7 @@ public class ForkUpdateClientTest {
         assertEquals("1.7.9-2", release.version());
         assertEquals(TAG, release.tag());
         assertEquals(HASH, release.sha256());
+        assertEquals("", release.notes());
         assertEquals(MIRROR + "/" + TAG + "/" + FILENAME, release.downloadUrl(MIRROR));
         assertTrue(release.newerThan(41));
         assertFalse(release.newerThan(42));
@@ -73,6 +74,21 @@ public class ForkUpdateClientTest {
         assertRejected(payload().put("filename", "crossdesk-android-arm64-v1.7.9-20261201.apk"));
         assertRejected(payload().put("url", ORIGIN + "/invalid/" + FILENAME));
         assertRejected(payload().put("url", ORIGIN + "/" + TAG + "/" + FILENAME + "?x=1"));
+    }
+
+    @Test public void manifestParsesOptionalReleaseNotesAndBoundsThem() throws Exception {
+        String notes = "更新内容\n- 默认展开侧栏\n- 新增更新弹窗";
+        var release = ForkUpdateManifest.verify(envelope(payload().put("notes", notes).toString()),
+                new byte[32], Collections.singletonList(ORIGIN), (key, bytes, signature) -> true);
+        assertEquals(notes, release.notes());
+
+        String longNotes = String.join("", Collections.nCopies(2500, "a"));
+        release = ForkUpdateManifest.verify(envelope(payload().put("notes", longNotes).toString()),
+                new byte[32], Collections.singletonList(ORIGIN), (key, bytes, signature) -> true);
+        assertEquals(ForkUpdateManifest.MAX_NOTES_CHARS, release.notes().length());
+        assertTrue(release.notes().endsWith("…"));
+
+        assertRejected(payload().put("notes", 42));
     }
 
     @Test public void redirectsAllowConfiguredSourceAndGithubReleaseHosts() {
