@@ -16198,19 +16198,19 @@
       "tr": "Güç isteği gönderildi. Bilgisayarın onayı bekleniyor…",
       "he": "בקשת החשמל נשלחה. ממתינים לאישור המחשב…"
     },
-    "电脑已接受请求，连接即将断开": {
-      "zh-Hans": "电脑已接受请求，连接即将断开",
-      "en": "The computer accepted the request. The connection will close soon.",
-      "ru": "Компьютер принял запрос. Подключение скоро закроется.",
-      "zh-Hant": "電腦已接受請求，連線即將中斷",
-      "ja": "コンピューターが要求を承認しました。まもなく接続が切断されます。",
-      "ko": "컴퓨터가 요청을 수락했습니다. 곧 연결이 끊어집니다.",
-      "de": "Der Computer hat die Anfrage angenommen. Die Verbindung wird bald getrennt.",
-      "fr": "L’ordinateur a accepté la demande. La connexion va bientôt se fermer.",
-      "es": "El equipo aceptó la solicitud. La conexión se cerrará pronto.",
-      "pt-BR": "O computador aceitou a solicitação. A conexão será encerrada em breve.",
-      "tr": "Bilgisayar isteği kabul etti. Bağlantı birazdan kapanacak.",
-      "he": "המחשב אישר את הבקשה. החיבור ייסגר בקרוב."
+    "电脑已接收请求，处理期间连接可能中断": {
+      "zh-Hans": "电脑已接收请求，处理期间连接可能中断",
+      "en": "The computer received the request. The connection may drop while it is processed.",
+      "ru": "Компьютер получил запрос. Во время обработки подключение может прерваться.",
+      "zh-Hant": "電腦已接收請求，處理期間連線可能中斷",
+      "ja": "コンピューターは要求を受け取りました。処理中は接続が切断される可能性があります。",
+      "ko": "컴퓨터가 요청을 받았습니다. 처리하는 동안 연결이 끊어질 수 있습니다.",
+      "de": "Der Computer hat die Anfrage erhalten. Während der Verarbeitung kann die Verbindung unterbrochen werden.",
+      "fr": "L’ordinateur a reçu la demande. La connexion peut se couper pendant le traitement.",
+      "es": "El equipo recibió la solicitud. La conexión puede cortarse mientras se procesa.",
+      "pt-BR": "O computador recebeu a solicitação. A conexão pode cair durante o processamento.",
+      "tr": "Bilgisayar isteği aldı. İşlem sırasında bağlantı kesilebilir.",
+      "he": "המחשב קיבל את הבקשה. החיבור עלול להתנתק במהלך העיבוד."
     },
     "电源请求超时，未确认电脑是否执行": {
       "zh-Hans": "电源请求超时，未确认电脑是否执行",
@@ -18059,7 +18059,7 @@
       "重启",
       "关机",
       "已发送电源请求，等待电脑确认…",
-      "电脑已接受请求，连接即将断开",
+      "电脑已接收请求，处理期间连接可能中断",
       "电源请求超时，未确认电脑是否执行",
       "电源指令发送失败，请重试",
       "电脑未允许远程电源操作",

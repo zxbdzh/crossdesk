@@ -497,7 +497,7 @@ final class LocalizationKeys {
         IDS.put("重启", R.string.text_562822892865b377);
         IDS.put("关机", R.string.text_5acf2082d7fd4f9e);
         IDS.put("已发送电源请求，等待电脑确认…", R.string.text_2c4ab3eb61d9f432);
-        IDS.put("电脑已接受请求，连接即将断开", R.string.text_8068f2ea34e8dfa1);
+        IDS.put("电脑已接收请求，处理期间连接可能中断", R.string.text_b6c0ce4c013e8995);
         IDS.put("电源请求超时，未确认电脑是否执行", R.string.text_e14da8f1027ec017);
         IDS.put("电源指令发送失败，请重试", R.string.text_f414de1debd0594d);
         IDS.put("电脑未允许远程电源操作", R.string.text_623290ddcbfe5641);

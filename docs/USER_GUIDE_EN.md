@@ -260,7 +260,7 @@ Open **☰ → Settings** in the top-right corner, choose **General / DeskHub**,
 | Privacy screen mode | Windows and macOS default to **Privacy notice** and also offer **Black screen**. Linux X11 defaults to **Black screen**. Select **Turn off physical displays** and save to use it the next time privacy starts. Windows uses the CrossDesk virtual display driver, macOS 14 or later uses a virtual display, and Linux X11 keeps the desktop while disabling physical outputs. Ending privacy or disconnecting restores the displays. Wayland sessions currently do not support privacy screens. |
 | Allow privacy screen unlock while controlled | Lets someone at the computer exit the privacy screen with the local keyboard shortcut. Applies to every privacy screen mode. |
 | Lock screen on disconnect | Off by default. When enabled, CrossDesk requests a desktop lock after the last controller disconnects, on desktops that support locking. |
-| Allow remote restart or shutdown | Off by default. When enabled, authorized controllers can restart or shut down this device from the session’s **Safety** page, with a confirmation for every action. Currently supported on Windows hosts only and not in unattended mode. |
+| Allow remote restart or shutdown | Off by default. When enabled, authorized controllers can restart or shut down this device from the session’s **Safety** page, with a confirmation for every action. Currently supported on Windows hosts only. Not supported in unattended mode; the switch is disabled there and shows the reason. |
 | Self-Hosted Config | Click Edit to set the server address and signaling port, then enable the switch on the right |
 | Auto Start | Installed Windows Release builds use the same ID and password before and after sign-in, with the GUI attaching to the background service after login. Unavailable in portable and Debug Windows builds. With Auto Start enabled, CrossDesk starts in the system tray at desktop login. Open the main window from the tray. |
 | Enable Daemon | On Windows / macOS / Linux desktops, saving immediately enables or disables restart after an abnormal exit. Normal exit or logoff does not relaunch the app; headless console mode does not use the built-in daemon |
@@ -381,7 +381,7 @@ The Android client supports Android 8.0+ arm64 phones and tablets. Install the s
 
 Android can receive H.264 and AV1 video. Devices with hardware HEVC decoding can also negotiate H.265. The Android app acts as a controller only. Use **Privacy screen** in the floating menu to toggle the computer’s local cover and block its local keyboard and mouse when supported. The button shows the state confirmed by the computer.
 
-After **Allow remote restart or shutdown** is enabled on the computer, the **Safety** page in the floating menu shows restart and shutdown entries. Every action asks for confirmation and warns that the connection will close. The computer executes only after accepting the request, and the session ends when the computer restarts or shuts down.
+After **Allow remote restart or shutdown** is enabled on the computer, the **Safety** page in the floating menu shows restart and shutdown entries. Every action asks for confirmation and warns that the connection will close. The computer only starts processing after receiving the request; treat the action as performed only if the connection closes as expected. A timeout means the result could not be confirmed.
 
 <a id="harmonyos"></a>
 
