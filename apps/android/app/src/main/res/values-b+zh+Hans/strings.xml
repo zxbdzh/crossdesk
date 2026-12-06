@@ -485,4 +485,16 @@
     <string name="text_a34dc213ad56b0db" formatted="false">"鼠标指针"</string>
     <string name="text_fd36e8a7b42d8513" formatted="false">"平板触控模式"</string>
     <string name="text_324e52ddde0ab9d3" formatted="false">"显示鼠标按键"</string>
+    <string name="text_544884199a6d91cf" formatted="false">"重启被控电脑？"</string>
+    <string name="text_01da6bb4f7707ba0" formatted="false">"关闭被控电脑？"</string>
+    <string name="text_ecbde2d8e109d701" formatted="false">"当前连接会断开，请确认电脑上没有未保存的工作。"</string>
+    <string name="text_562822892865b377" formatted="false">"重启"</string>
+    <string name="text_5acf2082d7fd4f9e" formatted="false">"关机"</string>
+    <string name="text_2c4ab3eb61d9f432" formatted="false">"已发送电源请求，等待电脑确认…"</string>
+    <string name="text_8068f2ea34e8dfa1" formatted="false">"电脑已接受请求，连接即将断开"</string>
+    <string name="text_e14da8f1027ec017" formatted="false">"电源请求超时，未确认电脑是否执行"</string>
+    <string name="text_f414de1debd0594d" formatted="false">"电源指令发送失败，请重试"</string>
+    <string name="text_623290ddcbfe5641" formatted="false">"电脑未允许远程电源操作"</string>
+    <string name="text_64ceeb74417074dd" formatted="false">"连接未获授权"</string>
+    <string name="text_dcee1d12ace9b297" formatted="false">"电脑拒绝或无法执行电源请求（{0}）"</string>
 </resources>

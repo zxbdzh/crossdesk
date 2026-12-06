@@ -485,4 +485,16 @@
     <string name="text_a34dc213ad56b0db" formatted="false">"Fare işaretçisi"</string>
     <string name="text_fd36e8a7b42d8513" formatted="false">"Tablet dokunmatik modu"</string>
     <string name="text_324e52ddde0ab9d3" formatted="false">"Fare düğmelerini göster"</string>
+    <string name="text_544884199a6d91cf" formatted="false">"Denetlenen bilgisayar yeniden başlatılsın mı?"</string>
+    <string name="text_01da6bb4f7707ba0" formatted="false">"Denetlenen bilgisayar kapatılsın mı?"</string>
+    <string name="text_ecbde2d8e109d701" formatted="false">"Bu bağlantı kapatılacak. Bilgisayarda kaydedilmemiş çalışma olmadığından emin olun."</string>
+    <string name="text_562822892865b377" formatted="false">"Yeniden başlat"</string>
+    <string name="text_5acf2082d7fd4f9e" formatted="false">"Kapat"</string>
+    <string name="text_2c4ab3eb61d9f432" formatted="false">"Güç isteği gönderildi. Bilgisayarın onayı bekleniyor…"</string>
+    <string name="text_8068f2ea34e8dfa1" formatted="false">"Bilgisayar isteği kabul etti. Bağlantı birazdan kapanacak."</string>
+    <string name="text_e14da8f1027ec017" formatted="false">"Güç isteği zaman aşımına uğradı. Yürütme onaylanmadı."</string>
+    <string name="text_f414de1debd0594d" formatted="false">"Güç komutu gönderilemedi. Tekrar deneyin."</string>
+    <string name="text_623290ddcbfe5641" formatted="false">"Bilgisayarda uzaktan güç işlemleri devre dışı."</string>
+    <string name="text_64ceeb74417074dd" formatted="false">"Bağlantı yetkili değil."</string>
+    <string name="text_dcee1d12ace9b297" formatted="false">"Bilgisayar güç isteğini reddetti veya gerçekleştiremedi ({0})."</string>
 </resources>

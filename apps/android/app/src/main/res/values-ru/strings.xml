@@ -485,4 +485,16 @@
     <string name="text_a34dc213ad56b0db" formatted="false">"Указатель мыши"</string>
     <string name="text_fd36e8a7b42d8513" formatted="false">"Сенсорный режим планшета"</string>
     <string name="text_324e52ddde0ab9d3" formatted="false">"Показать кнопки мыши"</string>
+    <string name="text_544884199a6d91cf" formatted="false">"Перезагрузить управляемое устройство?"</string>
+    <string name="text_01da6bb4f7707ba0" formatted="false">"Выключить управляемое устройство?"</string>
+    <string name="text_ecbde2d8e109d701" formatted="false">"Текущее подключение будет закрыто. Убедитесь, что на компьютере нет несохранённой работы."</string>
+    <string name="text_562822892865b377" formatted="false">"Перезагрузить"</string>
+    <string name="text_5acf2082d7fd4f9e" formatted="false">"Выключить"</string>
+    <string name="text_2c4ab3eb61d9f432" formatted="false">"Запрос на управление питанием отправлен. Ожидание подтверждения компьютера…"</string>
+    <string name="text_8068f2ea34e8dfa1" formatted="false">"Компьютер принял запрос. Подключение скоро закроется."</string>
+    <string name="text_e14da8f1027ec017" formatted="false">"Время ожидания запроса на управление питанием истекло. Компьютер не подтвердил выполнение."</string>
+    <string name="text_f414de1debd0594d" formatted="false">"Не удалось отправить команду питания. Повторите попытку."</string>
+    <string name="text_623290ddcbfe5641" formatted="false">"Удалённое управление питанием отключено на компьютере."</string>
+    <string name="text_64ceeb74417074dd" formatted="false">"Подключение не авторизовано."</string>
+    <string name="text_dcee1d12ace9b297" formatted="false">"Компьютер отклонил запрос на питание или не смог его выполнить ({0})."</string>
 </resources>

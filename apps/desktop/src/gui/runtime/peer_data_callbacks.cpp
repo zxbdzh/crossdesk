@@ -418,6 +418,13 @@ void PeerEventHandler::OnReceiveDataBuffer(
       runtime->QueuePrivacyCommand(remote_id, remote_action.pc);
     return;
   }
+  if (remote_action.type == ControlType::power_command) {
+    // 服务托管时 QueuePowerCommand 会以 unattended 回执拒绝，与能力声明一致；
+    // 普通模式仍按授权、设置与平台条件处理。
+    if (source_id == runtime->control_data_label_)
+      runtime->QueuePowerCommand(remote_id, remote_action.pw);
+    return;
+  }
   if (RemoteInputDispatcher::Accepts(remote_action)) {
     if (!runtime->IsAuthorizedController(remote_id)) return;
     if (remote_action.type == ControlType::touch_frame && source_id != runtime->mouse_label_) return;

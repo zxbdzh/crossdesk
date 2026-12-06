@@ -660,6 +660,8 @@ inline constexpr TranslationRow kTranslationRows[] = {
   {"隐私提示画面", {"隐私提示画面", "Privacy notice", "Экран с уведомлением", "隱私提示畫面", "プライバシー通知画面", "프라이버시 안내 화면", "Datenschutzhinweis anzeigen", "Avis de confidentialité", "Aviso de privacidad", "Aviso de privacidade", "Gizlilik bildirimi", "הודעת פרטיות"}},
   {"纯黑画面", {"纯黑画面", "Black screen", "Чёрный экран", "純黑畫面", "黒一色の画面", "검은 화면", "Schwarzer Bildschirm", "Écran noir", "Pantalla negra", "Tela preta", "Siyah ekran", "מסך שחור"}},
   {"关闭实体显示器", {"关闭实体显示器", "Turn off physical displays", "Отключить физические мониторы", "關閉實體顯示器", "物理ディスプレイをオフにする", "실제 디스플레이 끄기", "Physische Monitore ausschalten", "Éteindre les écrans physiques", "Apagar las pantallas físicas", "Desligar monitores físicos", "Fiziksel ekranları kapat", "כיבוי הצגים הפיזיים"}},
+  {"允许远程重启或关机", {"允许远程重启或关机", "Allow remote restart or shutdown", "Разрешить удалённую перезагрузку и выключение", "允許遠端重新啟動或關閉", "リモートでの再起動とシャットダウンを許可", "원격 다시 시작 및 종료 허용", "Remote-Neustart und -Herunterfahren erlauben", "Autoriser le redémarrage et l’arrêt à distance", "Permitir reiniciar y apagar de forma remota", "Permitir reiniciar e desligar remotamente", "Uzaktan yeniden başlatma ve kapatmaya izin ver", "אפשר הפעלה מחדש וכיבוי מרחוק"}},
+  {"无人值守服务模式下不支持远程电源。", {"无人值守服务模式下不支持远程电源。", "Remote power is not supported in unattended service mode.", "Удалённое управление питанием не поддерживается в режиме службы без сопровождения.", "無人值守服務模式下不支援遠端電源。", "無人サービスモードではリモート電源操作はサポートされません。", "무인 서비스 모드에서는 원격 전원을 지원하지 않습니다.", "Remote-Stromversorgung wird im unbeaufsichtigten Dienstmodus nicht unterstützt.", "L’alimentation à distance n’est pas prise en charge en mode service sans surveillance.", "La alimentación remota no es compatible con el modo de servicio desatendido.", "A energia remota não é compatível com o modo de serviço desassistido.", "Uzaktan güç, gözetimsiz hizmet modunda desteklenmez.", "שליטה מרחוק במתח אינה נתמכת במצב שירות ללא השגחה."}},
 };
 
 struct NamedTranslation { const char* name; const char* literal; };
@@ -937,6 +939,7 @@ inline constexpr NamedTranslation kNamedTranslations[] = {
   {"wayland_recommendation_message", "为便于持续使用远程桌面，建议注销当前桌面会话，在登录界面选择 X11（Xorg）会话后重新登录。"},
   {"wayland_notice_acknowledge", "我知道了"},
   {"show_main_window", "显示主界面"},
+  {"privacy_black_screen", "隐私屏使用黑屏画面"},
   {"privacy_local_unlock", "允许被控时解锁隐私屏"},
   {"privacy_screen_locked_hint", "隐私屏已开启，本机解锁已禁用"},
   {"privacy_unlocked_title", "隐私屏已被解锁"},
@@ -1012,6 +1015,7 @@ inline constexpr NamedTranslation kNamedTranslations[] = {
   {"swap_remote_ctrl_cmd_hint", "控制 Windows 或 Linux 时，Command 对应 Ctrl，Control 对应 Win 或 Super。"},
   {"mute_local_audio", "仅在控制端播放音频"},
   {"mute_local_audio_failed", "本机音频输出静音失败。请检查输出设备和系统音频录制权限。"},
+  {"remote_power", "允许远程重启或关机"},
 };
 inline constexpr const char* kSlintLiterals[] = {
   "此端口已被占用，",
@@ -1542,6 +1546,7 @@ inline constexpr const char* kSlintLiterals[] = {
   X(wayland_recommendation_message) \
   X(wayland_notice_acknowledge) \
   X(show_main_window) \
+  X(privacy_black_screen) \
   X(privacy_local_unlock) \
   X(privacy_screen_locked_hint) \
   X(privacy_unlocked_title) \
@@ -1616,7 +1621,8 @@ inline constexpr const char* kSlintLiterals[] = {
   X(swap_remote_ctrl_cmd) \
   X(swap_remote_ctrl_cmd_hint) \
   X(mute_local_audio) \
-  X(mute_local_audio_failed)
+  X(mute_local_audio_failed) \
+  X(remote_power)
 
 }  // namespace localization
 }  // namespace crossdesk

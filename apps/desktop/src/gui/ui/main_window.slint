@@ -169,6 +169,7 @@ export global UiStrings {
     in-out property <string> privacy-mode: "Privacy screen mode";
     in-out property <string> mute-local-audio: "Sound on controller only";
     in-out property <string> privacy-on-connect: "Privacy screen on connect";
+    in-out property <string> remote-power: "Allow authorized controllers to restart or shut down this device";
     in-out property <string> lock-on-disconnect: "Lock screen on disconnect";
     in-out property <string> file-save-path: "File save path";
     in-out property <string> default-desktop: "Desktop";
@@ -940,6 +941,10 @@ export component MainWindow inherits Window {
     in-out property <bool> mute-local-audio: false;
     in property <bool> privacy-setting-available: false;
     in-out property <bool> privacy-on-connect-enabled: false;
+    in property <bool> remote-power-available: false;
+    // 服务托管模式下不可用的说明文本；为空时不显示该说明。
+    in property <string> remote-power-note: "";
+    in-out property <bool> remote-power-enabled: false;
     in-out property <bool> privacy-local-unlock-allowed: true;
     in property <bool> auto-virtual-display-available: false;
     in-out property <bool> auto-virtual-display: true;
@@ -3521,7 +3526,7 @@ export component MainWindow inherits Window {
                         }
                         SettingsGroup {
                             title: GalleryStrings.texts[120];
-                            rows: 5 + (root.privacy-setting-available ? 1 : 0) + (root.mute-local-audio-available ? 1 : 0)
+                            rows: 6 + (root.privacy-setting-available ? 1 : 0) + (root.mute-local-audio-available ? 1 : 0)
                                 + (root.mac-permission-settings-visible ? 1 : 0)
                                 + (root.portable-service-settings-visible ? 1 : 0);
                             if root.mute-local-audio-available: SettingsToggleRow { label: UiStrings.mute-local-audio; checked <=> root.mute-local-audio; }
@@ -3537,6 +3542,7 @@ export component MainWindow inherits Window {
                                 }
                             }
                             SettingsToggleRow { label: UiStrings.privacy-local-unlock; checked <=> root.privacy-local-unlock-allowed; enabled: root.privacy-setting-available; }
+                            SettingsToggleRow { label: UiStrings.remote-power; checked <=> root.remote-power-enabled; enabled: root.remote-power-available; }
                             SettingsToggleRow { label: UiStrings.lock-on-disconnect; checked <=> root.lock-on-disconnect-enabled; enabled: root.lock-on-disconnect-available; }
                             SettingsToggleRow { label: TrustStrings.only; checked <=> root.trusted-devices-only; }
                             SettingsRow {
@@ -3570,6 +3576,11 @@ export component MainWindow inherits Window {
                                     clicked => { root.open-portable-service(); }
                                 }
                             }
+                        }
+                        // 服务托管时远程电源开关不可用，固定说明原因，避免只靠悬停提示。
+                        if root.remote-power-note != "": Text {
+                            text: root.remote-power-note; wrap: word-wrap;
+                            font-size: 11px; color: WorkbenchStyle.muted;
                         }
                         SettingsGroup {
                             title: GalleryStrings.texts[122]; rows: 2;

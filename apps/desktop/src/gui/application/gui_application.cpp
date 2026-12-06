@@ -56,6 +56,7 @@
 #include "filesystem_utf8.h"
 #include "localization.h"
 #include "platform.h"
+#include "power_action.h"
 #ifndef __OHOS__
 #include "platform/instance_activation.h"
 #endif
@@ -1879,6 +1880,15 @@ void GuiApplication::ResetSettingsUi(bool gallery_window) {
   main->set_mute_local_audio(config_center_->IsMuteLocalAudio());
   main->set_privacy_on_connect_enabled(
       config_center_->IsEnablePrivacyScreen());
+  // 服务托管（无人值守服务或其前端）不支持远程电源：禁用开关并给出说明。
+  main->set_remote_power_available(HostPowerActionAvailable() &&
+                                   !managed_host_frontend_);
+  main->set_remote_power_note(
+      managed_host_frontend_
+          ? UiText(localization::Literal("无人值守服务模式下不支持远程电源。",
+                                         localization_language_index_))
+          : UiText(""));
+  main->set_remote_power_enabled(config_center_->IsRemotePowerAllowed());
   main->set_privacy_local_unlock_allowed(config_center_->IsPrivacyLocalUnlockAllowed());
 #ifdef __APPLE__
   main->set_auto_virtual_display_available(true);
@@ -3198,6 +3208,7 @@ void GuiApplication::Tick() {
   HandlePendingPresenceProbe();
   HandlePresenceProbeTimeout();
   HandlePrivacy();
+  HandlePower();
   if (privacy_settings_changed_) {
     for (const auto& window : {ui_->main, ui_->wall})
       window->set_privacy_local_unlock_allowed(config_center_->IsPrivacyLocalUnlockAllowed());
@@ -5860,6 +5871,20 @@ bool GuiApplication::PersistSettingsFromUi(bool gallery_window) {
         config_center_->IsEnablePrivacyScreen());
   }
 #endif
+  if (managed_host_frontend_) {
+    // 服务托管模式不支持远程电源，保存时忽略界面值，只回显实际配置。
+    main->set_remote_power_enabled(config_center_->IsRemotePowerAllowed());
+  } else {
+    const bool remote_power_enabled = config_center_->IsRemotePowerAllowed();
+    if (config_center_->SetRemotePower(main->get_remote_power_enabled()) != 0) {
+      // 保存失败时回退开关，避免界面显示与实际配置不一致。
+      main->set_remote_power_enabled(config_center_->IsRemotePowerAllowed());
+    } else if (remote_power_enabled != config_center_->IsRemotePowerAllowed()) {
+      // 已连接控制端立即重新协商电源入口，不必等待重连。
+      for (const auto& controller : ConnectedControllers())
+        AnnounceHostCapabilities(controller);
+    }
+  }
 
   const std::string path(main->get_file_save_path());
   std::memset(file_transfer_save_path_buf_, 0,

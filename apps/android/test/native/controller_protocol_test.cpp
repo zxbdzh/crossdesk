@@ -21,8 +21,18 @@ int main() {
         RemoteAction reply{}; assert(reply.from_json(desktop.to_json()));
         assert(reply.type == video_settings_status && reply.vs.accepted && reply.vs.request_id == UINT32_MAX);
       }
-  MiniRtcNetTrafficStats stats{};
-  stats.video_inbound_stats.bitrate = 8'000'000; stats.video_inbound_stats.loss_rate = .02f;
+  for (uint32_t request : {0u, 1u, UINT32_MAX})
+    for (bool reboot : {false, true}) {
+      const auto message = android_controller::PowerMessage(reboot, request);
+      assert(message.empty() == (request == 0));
+      if (message.empty()) continue;
+      // Android 发出的电源请求必须能被桌面端完整解析。
+      RemoteAction desktop{};
+      assert(desktop.from_json(message) && desktop.type == power_command);
+      assert(desktop.pw.request_id == request);
+      assert(desktop.pw.action == (reboot ? PowerAction::reboot : PowerAction::shutdown));
+    }
+  MiniRtcNetTrafficStats stats{};  stats.video_inbound_stats.bitrate = 8'000'000; stats.video_inbound_stats.loss_rate = .02f;
   stats.audio_inbound_stats.bitrate = 64'000; stats.audio_outbound_stats.bitrate = 128'000;
   stats.data_inbound_stats.bitrate = 2000; stats.data_outbound_stats.bitrate = 3000;
   stats.total_inbound_stats.bitrate = UINT32_MAX; stats.total_outbound_stats.bitrate = 131'000;

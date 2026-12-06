@@ -40,6 +40,9 @@ enum ControlType {
   touch_frame = 17,
   microphone_request = 18,
   microphone_status = 19,
+  // fork 分支已占用 18/19 给麦克风，电源命令顺延，避免与已发布协议冲突。
+  power_command = 20,
+  power_status = 21,
 };
 
 enum class MicrophoneState { off, ready, busy, unavailable };
@@ -62,6 +65,8 @@ enum MouseFlag {
 
 enum KeyFlag { key_down = 0, key_up };
 enum ServiceCommandFlag { send_sas = 0, lock_workstation };
+// 受控端电源操作。仅由被控端显式允许的交互式会话执行。
+enum class PowerAction : uint8_t { shutdown = 0, reboot = 1 };
 
 // Largest relative displacement accepted from one packet, in host pixels.
 inline constexpr float kMaxRelativeMouseDelta = 10000.0f;
@@ -183,6 +188,8 @@ struct HostInfo {
   bool supports_file_browser;
   bool supports_file_clipboard;
   int file_clipboard_version;
+  // 可选能力；旧版被控端和未开启远程电源设置的设备为 false。
+  bool supports_power_control;
 };
 
 struct ServiceStatus {
@@ -225,6 +232,18 @@ struct VideoCodecStatus {
   char encoder[128];
 };
 
+// request_id 由控制端生成，用于把回执与本次操作对应起来。
+struct PowerCommand {
+  PowerAction action;
+  uint32_t request_id;
+};
+// 执行前先回执一次；执行会中断会话，因此 accepted 只表示主机已开始处理。
+struct PowerStatus {
+  uint32_t request_id;
+  bool accepted;
+  char reason[128];
+};
+
 inline bool ValidVideoSettings(const VideoSettings& settings) {
   return settings.quality >= 0 && settings.quality <= 2 &&
          IsVideoFrameRate(settings.frame_rate) &&
@@ -250,6 +269,8 @@ struct RemoteAction {
     PrivacyStatus ps;
     VideoSettings vs;
     VideoCodecStatus vcs;
+    PowerCommand pw;
+    PowerStatus pws;
   };
 
   // Optional order of pointer events across the motion and reliable streams.

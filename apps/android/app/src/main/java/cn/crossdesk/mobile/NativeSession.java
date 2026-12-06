@@ -66,6 +66,7 @@ final class NativeSession implements AutoCloseable {
     private volatile boolean connected, supportsTextInput, supportsRelativeMouse, supportsNativeTouch;
     private int touchDisplay;
     final RemotePrivacyScreen privacyScreen = new RemotePrivacyScreen();
+    final RemotePowerControl powerControl = new RemotePowerControl();
     private int signalState;
     private volatile long signalGeneration;
     private boolean presenceRequested;
@@ -80,8 +81,10 @@ final class NativeSession implements AutoCloseable {
     private final RemoteNetworkStatistics networkStatistics=new RemoteNetworkStatistics();
     private final Runnable statisticsTick=new Runnable(){public void run(){
         if(closed)return;
-        privacyScreen.tick(android.os.SystemClock.elapsedRealtime());
+        long now=android.os.SystemClock.elapsedRealtime();
+        privacyScreen.tick(now);
         listener.privacyChanged();
+        if(powerControl.tick(now))listener.controlFeedback(powerControl.feedback());
         listener.statistics(networkStatistics.snapshot(RemoteNetworkStatistics.now()));
         if(!closed)main.postDelayed(this,1000);
     }};
@@ -179,6 +182,8 @@ final class NativeSession implements AutoCloseable {
     private void ui(Runnable task) { main.post(() -> { if (!closed) task.run(); }); }
     private void fail(String reason) {
         ui(() -> {
+            // 连接结束后不会有最终电源回执，必须清掉待确认状态，避免重连后一直拒绝新请求。
+            powerControl.setSupported(false);
             if (remote.isEmpty()) listener.signalingEnded(reason);
             else listener.ended(reason);
             close();
@@ -265,7 +270,17 @@ final class NativeSession implements AutoCloseable {
                         supportsRelativeMouse = info.optBoolean("supports_relative_mouse", false);
                     }
                     ui(() -> {
-                        if(event.optInt("type",-1)==10){
+                        // 能力协商和回执状态机都切回主线程，避免交接时并发修改待确认状态。
+                        if(info!=null)
+                            powerControl.setSupported(info.optBoolean("supports_power_control", false));
+                        if(event.optInt("type",-1)==19){
+                            // 迟到的回执不会匹配当前请求，避免覆盖新的操作。
+                            JSONObject powerStatus=event.optJSONObject("power_status");
+                            if(powerStatus!=null&&powerControl.receive(powerStatus.optLong("request_id",0),
+                                    powerStatus.optBoolean("accepted",false),powerStatus.optString("reason",""),
+                                    android.os.SystemClock.elapsedRealtime()))
+                                listener.controlFeedback(powerControl.feedback());
+                        } else if(event.optInt("type",-1)==10){
                             privacyScreen.receive(event,android.os.SystemClock.elapsedRealtime());
                             listener.privacyChanged();
                         } else if(event.optInt("type",-1)==5){
@@ -411,6 +426,18 @@ final class NativeSession implements AutoCloseable {
         boolean sent=connected&&nSecureAttention(handle);
         ui(()->listener.controlFeedback(sent?L10n.tr("已发送 Ctrl+Alt+Del"):L10n.tr("指令发送失败，请重试")));
     });}
+    void power(boolean reboot){
+        if(closed||!connected)return;
+        long request=powerControl.begin(reboot,android.os.SystemClock.elapsedRealtime());
+        if(request<0)return;
+        listener.controlFeedback(powerControl.feedback());
+        execute(()->{
+            if(!connected||!nPower(handle,reboot,request))ui(()->{
+                powerControl.failed(request);
+                listener.controlFeedback(powerControl.feedback());
+            });
+        });
+    }
     void sendFiles(Collection<Uri> uris){
         if(!closed&&connected)files.enqueue(uris);
     }
@@ -465,6 +492,7 @@ final class NativeSession implements AutoCloseable {
     private static native boolean nPresenceRequest(long handle,byte[] data);
     private static native boolean nClipboard(long handle, byte[] data);
     private static native boolean nSecureAttention(long handle);
+    private static native boolean nPower(long handle, boolean reboot, long requestId);
     private static native boolean nPrivacy(long handle,int flag,boolean blockLocalInput);
     private static native void nFileDirectory(long handle,String directory);
     private static native boolean nSendFile(long handle,String path,byte[] name);

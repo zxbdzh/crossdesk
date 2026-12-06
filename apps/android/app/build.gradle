@@ -28,6 +28,7 @@ android {
     }
     sourceSets.main.jniLibs.srcDirs = [layout.buildDirectory.dir('native')]
     sourceSets.main.assets.srcDirs += [layout.buildDirectory.dir('generated/notices')]
+    sourceSets.test.java.srcDirs = ['../test/jvm/java']
     sourceSets.androidTest.java.srcDirs = ['../test/android/java']
     sourceSets.androidTest.assets.srcDirs = ['../test/android/assets']
     flavorDimensions += 'distribution'
@@ -42,6 +43,7 @@ android {
 
 dependencies {
     implementation 'androidx.core:core:1.15.0'
+    testImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test:runner:1.7.0'
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'
 }

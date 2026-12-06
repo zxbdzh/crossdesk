@@ -196,6 +196,7 @@ inline int ApplyMainWindowStrings(
       std::make_shared<slint::VectorModel<slint::SharedString>>(std::move(privacy_modes)));
   strings.set_mute_local_audio(Text(localization::mute_local_audio[language]));
   strings.set_privacy_on_connect(Text(localization::privacy_on_connect[language]));
+  strings.set_remote_power(Text(localization::remote_power[language]));
   strings.set_lock_on_disconnect(Text(localization::lock_on_disconnect[language]));
   strings.set_file_save_path(
       Text(localization::file_transfer_save_path[language]));
