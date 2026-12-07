@@ -71,7 +71,14 @@ public class SessionControlsTest {
     private static View row(SessionControls controls,String key){return (View)panelText(controls,key).getParent().getParent();}
     private static View quick(SessionControls controls,String key){return (View)panelText(controls,key).getParent();}
     private static View ball(SessionControls controls){return (View)field(controls,"panelBall");}
-    private static void openPanel(SessionControls controls){ball(controls).performClick();}
+    private static LinearLayout bar(SessionControls controls){return (LinearLayout)field(controls,"bar");}
+    private static View barButton(SessionControls controls,String key){
+        TextView label=text(bar(controls),key);
+        assertNotNull(key,label);
+        return (View)label.getParent();
+    }
+    private static void openPanel(SessionControls controls){barButton(controls,"操作").performClick();}
+    private static void collapseBar(SessionControls controls){((View)field(controls,"barCollapse")).performClick();}
     private static void closePanel(SessionControls controls){((View)field(controls,"shield")).performClick();}
     private static void openKeyboard(SessionControls controls){openPanel(controls);quick(controls,"键盘").performClick();}
     private static View drawer(SessionControls controls){return (View)field(controls,"drawer");}
@@ -93,67 +100,77 @@ public class SessionControlsTest {
     }
     private static void onMain(Runnable test){InstrumentationRegistry.getInstrumentation().runOnMainSync(test);}
 
-    @Test public void floatingBallKeepsPanelEntryInReachAfterRotation(){
+    @Test public void barStaysFixedAndCollapsesIntoBallAfterRotation(){
         onMain(()->{
             Actions actions=new Actions();actions.desktop=false;
             SessionControls controls=controls(actions);
             controls.setHostPlatform("linux");
-            // 竖屏：小球贴右下角，是操作面板唯一入口。
+            MobileUi ui=new MobileUi(controls.getContext());
+            // 竖屏：底部四按钮横栏默认可见，无球、无面板。
             layout(controls,400,800);
-            assertEquals(View.VISIBLE,ball(controls).getVisibility());
-            assertTrue(ball(controls).getRight()<=controls.getWidth());
-            assertTrue(ball(controls).getBottom()<=controls.getHeight());
+            assertEquals(View.VISIBLE,bar(controls).getVisibility());
+            assertEquals(View.GONE,ball(controls).getVisibility());
+            assertEquals(0,bar(controls).getLeft());
+            assertEquals(controls.getHeight()-ui.dp(54),bar(controls).getTop());
             openPanel(controls);layout(controls,400,800);
             assertEquals(controls.getWidth(),drawer(controls).getWidth());
-            assertEquals(View.GONE,ball(controls).getVisibility());
+            assertEquals(bar(controls).getTop(),drawer(controls).getBottom());
             quick(controls,"发送文件").performClick();
             openPanel(controls);quick(controls,"剪贴板").performClick();
             assertEquals(1,actions.filePickers);assertEquals(1,actions.clipboards);
-            // 横屏：面板收成右侧窄栏，画面和入口都不再为工具栏让位。
+
+            // 横屏：竖栏固定在最右侧，面板贴着栏左沿展开，栏不被面板遮住。
             layout(controls,800,400);
-            assertEquals(View.VISIBLE,ball(controls).getVisibility());
-            assertTrue(ball(controls).getRight()<=controls.getWidth());
-            assertTrue(ball(controls).getBottom()<=controls.getHeight());
+            int rail=Math.min(ui.dp(62),controls.getWidth()/4);
+            assertEquals(View.VISIBLE,bar(controls).getVisibility());
+            assertEquals(controls.getWidth()-rail,bar(controls).getLeft());
+            assertEquals(controls.getHeight(),bar(controls).getBottom());
             openPanel(controls);layout(controls,800,400);
+            assertEquals(bar(controls).getLeft(),drawer(controls).getRight());
             assertEquals(Math.round(controls.getWidth()*.38f),drawer(controls).getWidth());
             closePanel(controls);
-            assertNull(drawer(controls));
-            openKeyboard(controls);layout(controls,800,400);
-            assertTrue(((RemoteKeyboard)field(controls,"keyboard")).isOpen());
-            assertNull(drawer(controls));
-            controls.closeKeyboard();layout(controls,800,400);
-            assertEquals(View.VISIBLE,ball(controls).getVisibility());
+            assertEquals(View.VISIBLE,bar(controls).getVisibility());
+            assertEquals(View.GONE,ball(controls).getVisibility());
         });
     }
 
-    @Test public void videoUsesFullWidthAndPictureInPictureReclaimsBounds(){
+    @Test public void videoReservesRailOnlyWhileBarIsShown(){
         onMain(()->{
             SessionControls controls=controls(new Actions());
+            MobileUi ui=new MobileUi(controls.getContext());
             FrameLayout parent=new FrameLayout(controls.getContext());
             RemoteVideoView remote=new RemoteVideoView(controls.getContext(),null);
-            SessionVideoArea area=new SessionVideoArea(remote,new MobileUi(controls.getContext()));
+            SessionVideoArea area=new SessionVideoArea(remote,ui);
             controls.attachGamePad(null,remote);
-            controls.attachMouseBar(area,new VirtualMouseBar(new MobileUi(controls.getContext()),remote.mouseInput));
+            controls.attachMouseBar(area,new VirtualMouseBar(ui,remote.mouseInput));
             parent.addView(area,new FrameLayout.LayoutParams(-1,-1));
             parent.addView(controls,new FrameLayout.LayoutParams(-1,-1));
-            // 右侧栏移除后横屏画面占满整宽，边缘触控直接落到远端。
+            // 横屏栏占位：画面宽度等于屏宽减栏宽，边缘触摸落在栏上而不是远端。
             layout(parent,440,400);
+            int rail=Math.min(ui.dp(62),parent.getWidth()/4);
             assertEquals(0,remote.getLeft());
-            assertEquals(parent.getWidth(),remote.getRight());
+            assertEquals(parent.getWidth()-rail,remote.getRight());
 
             var points=new java.util.ArrayList<Float>();
             View cursor=remote.getChildAt(1);
             cursor.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN)points.add(e.getX());return true;});
             tap(parent,parent.getWidth()-2,1);
-            assertEquals(java.util.List.of(parent.getWidth()-2f),points);
+            assertTrue("栏上的触摸不能穿到远端",points.isEmpty());
+            tap(parent,parent.getWidth()-rail-2,1);
+            assertEquals(java.util.List.of((float)(parent.getWidth()-rail-2)),points);
 
+            // 横屏键盘弹出时栏让位，收起后栏与占位一起回来。
             openKeyboard(controls);layout(parent,440,400);
+            assertEquals(parent.getWidth(),remote.getRight());
+            controls.closeKeyboard();layout(parent,440,400);
+            assertEquals(parent.getWidth()-rail,remote.getRight());
+
+            // 整组收起后画面恢复全宽，右下角触摸重新落到远端。
+            collapseBar(controls);layout(parent,440,400);
             assertEquals(parent.getWidth(),remote.getRight());
             points.clear();
             tap(parent,parent.getWidth()-2,1);
             assertEquals(java.util.List.of(parent.getWidth()-2f),points);
-            controls.closeKeyboard();layout(parent,440,400);
-            assertEquals(parent.getWidth(),remote.getRight());
 
             remote.setPictureInPicture(true);controls.setPictureInPicture(true);layout(parent,440,400);
             assertEquals(0,remote.getLeft());assertEquals(parent.getWidth(),remote.getRight());
@@ -162,38 +179,51 @@ public class SessionControlsTest {
         });
     }
 
-    @Test public void onlyExplicitCollapseLeavesABallAsTheOnlyPanelEntry(){
+    @Test public void onlyBarCollapseLeavesABallAndPanelCollapseKeepsBar(){
         onMain(()->{
             Actions actions=new Actions();
             SessionControls controls=controls(actions);
             layout(controls,800,400);
-            // 小球常驻，是操作面板唯一入口。
-            assertEquals(View.VISIBLE,ball(controls).getVisibility());
-            assertTrue(ball(controls).getWidth()>=new MobileUi(controls.getContext()).dp(48));
-            assertTrue(ball(controls).getRight()<=controls.getWidth());
-            assertTrue(ball(controls).getBottom()<=controls.getHeight());
-            openPanel(controls);
+            // 栏默认可见，此时没有球；面板打开后栏仍在原位。
+            assertEquals(View.VISIBLE,bar(controls).getVisibility());
             assertEquals(View.GONE,ball(controls).getVisibility());
+            openPanel(controls);
             assertNotNull(drawer(controls));
-            closePanel(controls);
+            assertEquals(View.VISIBLE,bar(controls).getVisibility());
+            // 面板自己的「收起」只关面板，栏不折叠、不出现球。
+            panelText(controls,"收起").performClick();layout(controls,800,400);
             assertNull(drawer(controls));
-            assertEquals(View.VISIBLE,ball(controls).getVisibility());
+            assertEquals(View.VISIBLE,bar(controls).getVisibility());
+            assertEquals(View.GONE,ball(controls).getVisibility());
 
-            // 退出远控、返回键和点遮罩都只关闭面板，不误触远端。
+            // 退出远控、返回键和点遮罩同样只关面板。
             openPanel(controls);quick(controls,"退出远控").performClick();
             assertEquals(1,actions.disconnects);assertNull(drawer(controls));
             openPanel(controls);assertTrue(controls.back());assertNull(drawer(controls));
+            assertEquals(View.VISIBLE,bar(controls).getVisibility());
             openPanel(controls);closePanel(controls);assertNull(drawer(controls));
 
-            // 键盘和文件工具改从面板进入，关闭后小球恢复为入口。
+            // 栏上的收起：整组消失，只剩右下角悬浮球。
+            openPanel(controls);collapseBar(controls);layout(controls,800,400);
+            assertNull(drawer(controls));
+            assertEquals(View.GONE,bar(controls).getVisibility());
+            assertEquals(View.VISIBLE,ball(controls).getVisibility());
+            assertTrue(ball(controls).getRight()<=controls.getWidth());
+            assertTrue(ball(controls).getBottom()<=controls.getHeight());
+            // 点球只恢复栏，不默认弹出操作面板。
+            ball(controls).performClick();layout(controls,800,400);
+            assertEquals(View.VISIBLE,bar(controls).getVisibility());
+            assertNull(drawer(controls));
+            assertEquals(View.GONE,ball(controls).getVisibility());
+
+            // 键盘和文件工具从面板进入，关闭后栏仍是入口。
             openKeyboard(controls);
             assertTrue(((RemoteKeyboard)field(controls,"keyboard")).isOpen());assertNull(drawer(controls));
-            controls.closeKeyboard();
-            assertEquals(View.VISIBLE,ball(controls).getVisibility());
+            controls.closeKeyboard();layout(controls,800,400);
+            assertEquals(View.VISIBLE,bar(controls).getVisibility());
             openPanel(controls);quick(controls,"发送文件").performClick();
             openPanel(controls);quick(controls,"剪贴板").performClick();
             assertEquals(1,actions.filePickers);assertEquals(1,actions.clipboards);
-            assertEquals(View.VISIBLE,ball(controls).getVisibility());
 
             openPanel(controls);quick(controls,"小窗模式").performClick();
             assertEquals(1,actions.smallWindows);assertNull(drawer(controls));
@@ -205,27 +235,25 @@ public class SessionControlsTest {
         touch(target,MotionEvent.ACTION_UP,x,y);
     }
 
-    @Test public void sessionOpensSidebarByDefaultAndBallRestoresIt(){
+    @Test public void sessionStartsWithBarAndNeverOpensPanelByItself(){
         onMain(()->{
             Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
             SessionControls controls=new SessionControls(context,new MobileUi(context),ignored->{},new Actions());
-            View ball=(View)field(controls,"panelBall");
-            controls.showPanelByDefault(true);
             controls.videoSize(1920,1080);
             layout(controls,800,400);
-            assertNotNull("首次出画面应默认展开侧栏",drawer(controls));
-            assertEquals(View.GONE,ball.getVisibility());
+            // 首帧只显示栏，不再自动弹出操作面板。
+            assertNotNull(bar(controls));
+            assertEquals(View.VISIBLE,bar(controls).getVisibility());
+            assertNull("首帧不应自动展开面板",drawer(controls));
+            assertEquals(View.GONE,ball(controls).getVisibility());
 
-            panelText(controls,"收起").performClick();layout(controls,800,400);
+            collapseBar(controls);layout(controls,800,400);
+            assertEquals(View.VISIBLE,ball(controls).getVisibility());
+            ball(controls).performClick();layout(controls,800,400);
+            assertEquals(View.VISIBLE,bar(controls).getVisibility());
             assertNull(drawer(controls));
-            assertEquals(View.VISIBLE,ball.getVisibility());
 
-            ball.performClick();layout(controls,800,400);
-            assertNotNull("点悬浮钮应恢复侧栏",drawer(controls));
-            assertEquals(View.GONE,ball.getVisibility());
-
-            // 用户关闭后，后续画面尺寸变化不能再次自动弹出。
-            assertTrue(controls.back());layout(controls,800,400);
+            // 画面尺寸变化不会再次自动弹面板。
             controls.videoSize(1280,720);
             assertNull(drawer(controls));
         });
@@ -273,7 +301,7 @@ public class SessionControlsTest {
                     .findFirst().orElseThrow().performClick();
             layout(controls,800,400);
             assertFalse(keyboard.isOpen());
-            assertEquals(View.VISIBLE,ball(controls).getVisibility());
+            assertEquals(View.VISIBLE,bar(controls).getVisibility());
             openPanel(controls);layout(controls,800,400);
             assertNotNull(drawer(controls));
         });

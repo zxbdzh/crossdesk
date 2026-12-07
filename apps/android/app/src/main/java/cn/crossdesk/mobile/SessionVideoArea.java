@@ -8,7 +8,8 @@ import android.widget.FrameLayout;
 final class SessionVideoArea extends FrameLayout {
     private final RemoteVideoView video;
     private final MobileUi ui;
-    private boolean keyboardOpen;
+    // 栏收起时占位归零，画面和触摸坐标一起恢复全宽。
+    private boolean barVisible = true;
 
     SessionVideoArea(RemoteVideoView video, MobileUi ui) {
         super(video.getContext());
@@ -22,17 +23,20 @@ final class SessionVideoArea extends FrameLayout {
                 Gravity.TOP | Gravity.LEFT));
     }
 
-    void setKeyboardOpen(boolean open) {
-        if (keyboardOpen == open) return;
-        keyboardOpen = open;
+    void setBarVisible(boolean visible) {
+        if (barVisible == visible) return;
+        barVisible = visible;
         requestLayout();
     }
+
+    static int railWidth(MobileUi ui, int width) { return Math.min(ui.dp(62), width / 4); }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
         boolean landscape = width > MeasureSpec.getSize(heightSpec);
-        // 右侧工具栏移除后画面始终使用全宽。
-        if (getPaddingRight() != 0) setPadding(0, 0, 0, 0);
+        // 横屏固定侧栏独立占位，画面宽度等于屏宽减栏宽。
+        int rail = landscape && barVisible && !video.isPictureInPicture() ? railWidth(ui, width) : 0;
+        if (getPaddingRight() != rail) setPadding(0, 0, rail, 0);
         video.setLandscapeLayout(landscape);
         super.onMeasure(widthSpec, heightSpec);
     }
