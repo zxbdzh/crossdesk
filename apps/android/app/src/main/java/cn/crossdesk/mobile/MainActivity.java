@@ -637,7 +637,6 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         });controls.setHostPlatform(hostPlatform);controls.setPowerAvailable(session.powerControl.supported());controls.setRelative(sessionDefaults.getBoolean("relativeMouse",true));controls.setMuted(muted);controls.videoSettings(videoSettings);controls.displayResolutions(displayResolutions,selectedDisplay);root.addView(controls,new LinearLayout.LayoutParams(-1,-1));getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         controls.setVirtualMouseVisible(virtualMousePreference.visible());
         controls.attachGamePad(session,video,sessionDefaults);
-        controls.showPanelByDefault(true);
         video.videoBottomChanged = controls::videoBottomChanged;
         controls.attachMouseBar(videoArea,new VirtualMouseBar(ui,video.mouseInput));
         privacyChanged();
