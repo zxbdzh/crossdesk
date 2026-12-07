@@ -165,7 +165,8 @@ void GuiRuntime::HandlePendingRejoins() {
     // cache (for example, a newly added DeskHub device). A failed presence
     // probe has no auth callback and would leave the prompt validating forever.
     ConnectTo(props->remote_id_, props->remote_password_,
-              props->remember_password_, true, props->wall_managed_.load());
+              props->remember_password_, true, props->wall_managed_.load(),
+              props->power_only_.load());
   }
 }
 
@@ -633,7 +634,7 @@ void GuiRuntime::HandleSessionCleanup() {
   }
   for (const auto& [id, request] : reconnects) {
     ConnectTo(id, request.password.c_str(), request.remember_password, false,
-              request.background);
+              request.background, request.power_only);
   }
 }
 
@@ -718,7 +719,7 @@ std::shared_ptr<GuiRuntime::RemoteSession> GuiRuntime::FindRemoteSession(
 
 int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
                           bool remember_password, bool bypass_presence_check,
-                          bool background) {
+                          bool background, bool power_only) {
   if (!IdConnectionsAllowed()) return -1;
   // Do not recreate a failed peer or send another probe during a server cooldown.
   if (const auto current = FindRemoteSession(remote_id);
@@ -730,7 +731,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
   }
   if (session_cleanup_tasks_.count(remote_id)) {
     pending_reconnects_[remote_id] = {password ? password : "",
-                                      remember_password, background};
+                                      remember_password, background, power_only};
     LOG_INFO("Reconnect queued until previous peer is destroyed");
     return 0;
   }
@@ -788,7 +789,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
         pending_reconnects_[remote_id] = {
             keep_stored_password ? std::string(stale->remote_password_)
                                  : std::string(password),
-            remember_password, background};
+            remember_password, background, power_only};
         CloseRemoteSession(stale);
         LOG_INFO("Reconnecting after terminal peer status {}",
                  static_cast<int>(status));
@@ -818,6 +819,7 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
         props->control_mouse_ = !background;
         props->enable_mouse_control_ = !background;
         props->audio_capture_button_pressed_ = !background;
+        props->power_only_ = power_only;
         memcpy(&props->params_, &params_, sizeof(MiniRtcParams));
         props->params_.user_id = props->local_id_.c_str();
         props->params_.on_receive_video_frame = PeerEventHandler::OnReceiveVideoBuffer;
@@ -834,8 +836,11 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
           return -1;
         }
 
-        MiniRtcAddAudioStream(props->peer_, props->audio_label_.c_str());
-        MiniRtcAddAudioStream(props->peer_, kMicrophoneStream);
+        // 电源专用连接不接收声音；画面由被控端按采集意向跳过，不从本端订阅。
+        if (!power_only) {
+          MiniRtcAddAudioStream(props->peer_, props->audio_label_.c_str());
+          MiniRtcAddAudioStream(props->peer_, kMicrophoneStream);
+        }
         MiniRtcAddDataStream(props->peer_, props->data_label_.c_str(), false);
         MiniRtcAddDataStream(props->peer_, props->mouse_label_.c_str(), true);
         MiniRtcAddDataStream(props->peer_, props->keyboard_label_.c_str(), true);
@@ -863,15 +868,21 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
   int ret = -1;
   auto props = FindRemoteSession(remote_id);
   if (!props || props->closing_) return -1;
+  // 复用一个尚未建连的会话时按本次调用语义设置，避免前台连接沿用电源专用标志。
+  props->power_only_.store(power_only);
   if (background) {
     // This also covers reusing a foreground connection that is awaiting auth.
     props->wall_managed_ = true;
-    MuteRemoteAudio(props);
+    if (!power_only) MuteRemoteAudio(props);
   } else {
     props->stream_window_open_ = true;
   }
   if (!props->connection_established_) {
     if (!background) show_connection_status_window_ = true;
+
+    // 复用手上的会话重试时，上一次尝试的能力快照已经失效。
+    props->remote_supports_power_control_.store(false);
+    props->remote_power_capability_known_.store(false);
 
     props->remember_password_ = remember_password;
     if (password && *password &&

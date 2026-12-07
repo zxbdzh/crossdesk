@@ -34,11 +34,11 @@ int main() {
                    static_cast<int>(crossdesk::ControlType::cursor_state) == 8 &&
                    static_cast<int>(crossdesk::ControlType::privacy_command) == 9 &&
                    static_cast<int>(crossdesk::ControlType::privacy_status) == 10 &&
-                   static_cast<int>(crossdesk::ControlType::microphone_request) == 18 &&
-                   static_cast<int>(crossdesk::ControlType::microphone_status) == 19 &&
-                   // fork 已占用 18/19 给麦克风，电源顺延到 20/21。
-                   static_cast<int>(crossdesk::ControlType::power_command) == 20 &&
-                   static_cast<int>(crossdesk::ControlType::power_status) == 21,
+                   static_cast<int>(crossdesk::ControlType::cursor_image) == 20 &&
+                   static_cast<int>(crossdesk::ControlType::display_windows) == 21 &&
+                   static_cast<int>(crossdesk::ControlType::power_command) == 22 &&
+                   static_cast<int>(crossdesk::ControlType::power_status) == 23 &&
+                   static_cast<int>(crossdesk::ControlType::controller_intent) == 24,
                "ControlType wire values changed");
   ok &= Expect(static_cast<int>(crossdesk::RemoteCursorShape::default_cursor) ==
                        0 &&
@@ -141,13 +141,13 @@ int main() {
                "power command JSON round trip failed");
   crossdesk::RemoteAction invalid_power{};
   ok &= Expect(!invalid_power.from_json(
-                   "{\"type\":20,\"power_command\":{\"action\":2,"
+                   "{\"type\":18,\"power_command\":{\"action\":2,"
                    "\"request_id\":1}}") &&
                    !invalid_power.from_json(
-                       "{\"type\":20,\"power_command\":{\"action\":-1,"
+                       "{\"type\":18,\"power_command\":{\"action\":-1,"
                        "\"request_id\":1}}") &&
                    !invalid_power.from_json(
-                       "{\"type\":20,\"power_command\":{\"action\":0,"
+                       "{\"type\":18,\"power_command\":{\"action\":0,"
                        "\"request_id\":0}}"),
                "invalid power command should be rejected");
   crossdesk::RemoteAction zero_power{};
@@ -169,10 +169,31 @@ int main() {
                        "remote power disabled",
                "power status JSON round trip failed");
   ok &= Expect(!invalid_power.from_json(
-                   "{\"type\":21,\"power_status\":{\"request_id\":1,"
+                   "{\"type\":19,\"power_status\":{\"request_id\":1,"
                    "\"accepted\":true,\"reason\":\"" +
                    std::string(128, 'x') + "\"}}"),
                "oversized power status reason should be rejected");
+
+  crossdesk::RemoteAction intent{};
+  intent.type = crossdesk::ControlType::controller_intent;
+  intent.ci = {true, false};
+  crossdesk::RemoteAction parsed_intent{};
+  ok &= Expect(parsed_intent.from_json(intent.to_json()) &&
+                   parsed_intent.type ==
+                       crossdesk::ControlType::controller_intent &&
+                   parsed_intent.ci.power_only && !parsed_intent.ci.ack,
+               "controller intent JSON round trip failed");
+  crossdesk::RemoteAction intent_ack{};
+  intent_ack.type = crossdesk::ControlType::controller_intent;
+  intent_ack.ci = {true, true};
+  ok &= Expect(parsed_intent.from_json(intent_ack.to_json()) &&
+                   parsed_intent.ci.power_only && parsed_intent.ci.ack,
+               "controller intent acknowledgement round trip failed");
+  // 后加字段缺失时按未确认处理，兼容旧消息。
+  ok &= Expect(parsed_intent.from_json(
+                   "{\"type\":24,\"controller_intent\":{\"power_only\":true}}") &&
+                   parsed_intent.ci.power_only && !parsed_intent.ci.ack,
+               "controller intent without ack must default to unacknowledged");
 
   crossdesk::RemoteAction legacy_host{};
   ok &= Expect(legacy_host.from_json(

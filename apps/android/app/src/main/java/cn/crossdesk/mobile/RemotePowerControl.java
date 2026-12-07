@@ -5,8 +5,8 @@ package cn.crossdesk.mobile;
  * 主机回执分两阶段：accepted 只表示已接收并进入处理，最终失败或连接断开前都不能结束等待。
  */
 final class RemotePowerControl {
-    // 与 libs/wire/include/remote_action.h 的 ControlType 对齐；fork 的 18/19 已用于麦克风，电源顺延到 20/21。
-    static final int TYPE_POWER_STATUS = 21;
+    // 与 libs/wire/include/remote_action.h 的 ControlType 对齐：20/21 用于 cursor_image/display_windows，电源为 22/23。
+    static final int TYPE_POWER_STATUS = 23;
     private static final long TIMEOUT_MS = 15000;
     private volatile boolean supported;
     private volatile boolean pending;
