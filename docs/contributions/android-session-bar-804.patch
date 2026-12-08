@@ -1,0 +1,761 @@
+From 66a4553e7d7019ef4407b83a4ca9ada2cd280266 Mon Sep 17 00:00:00 2001
+From: zxb <1205039851@qq.com>
+Date: Tue, 8 Dec 2026 19:19:33 +0800
+Subject: [PATCH 1/2] [feat] keep Android session tools in a fixed bar
+
+- Landscape shows a fixed rail on the right, portrait a bar along the bottom
+- The bar opens the action panel, keyboard, show desktop and task view directly
+- Collapsing the bar leaves only the orb, and tapping it restores the bar only
+- Landscape video, cursor and touch shrink to the rail edge; PiP keeps full width
+- Unsupported hosts and game mode keep buttons tappable and explain why
+- Adds the four new labels in all 12 languages
+---
+ .../cn/crossdesk/mobile/LocalizationKeys.java |   4 +
+ .../cn/crossdesk/mobile/MainActivity.java     |   8 +
+ .../cn/crossdesk/mobile/SessionControls.java  | 160 +++++++++++++++++-
+ .../src/main/res/values-b+zh+Hans/strings.xml |   4 +
+ .../src/main/res/values-b+zh+Hant/strings.xml |   4 +
+ .../app/src/main/res/values-de/strings.xml    |   4 +
+ .../app/src/main/res/values-es/strings.xml    |   4 +
+ .../app/src/main/res/values-fr/strings.xml    |   4 +
+ .../app/src/main/res/values-iw/strings.xml    |   4 +
+ .../app/src/main/res/values-ja/strings.xml    |   4 +
+ .../app/src/main/res/values-ko/strings.xml    |   4 +
+ .../app/src/main/res/values-pt/strings.xml    |   4 +
+ .../app/src/main/res/values-ru/strings.xml    |   4 +
+ .../app/src/main/res/values-tr/strings.xml    |   4 +
+ .../app/src/main/res/values/strings.xml       |   4 +
+ .../crossdesk/mobile/SessionControlsTest.java | 145 ++++++++++++++++
+ localization/catalog.json                     |  62 ++++++-
+ 17 files changed, 421 insertions(+), 6 deletions(-)
+ create mode 100644 apps/android/test/android/java/cn/crossdesk/mobile/SessionControlsTest.java
+
+diff --git a/apps/android/app/src/main/java/cn/crossdesk/mobile/LocalizationKeys.java b/apps/android/app/src/main/java/cn/crossdesk/mobile/LocalizationKeys.java
+index c373fd56..27452b7d 100644
+--- a/apps/android/app/src/main/java/cn/crossdesk/mobile/LocalizationKeys.java
++++ b/apps/android/app/src/main/java/cn/crossdesk/mobile/LocalizationKeys.java
+@@ -455,6 +455,10 @@ final class LocalizationKeys {
+         IDS.put("留空时直接连接。", R.string.text_77ce4903b926b0cc);
+         IDS.put("代理地址无效。请输入网络管理员提供的 HTTP 代理，例如 proxy.example:8080。", R.string.text_d6c060d1b567d3bd);
+         IDS.put("服务器升级中", R.string.text_9f0b7c7fbade8279);
++        IDS.put("操作", R.string.text_ed31fbb483ee1b0a);
++        IDS.put("展示所有窗口", R.string.text_3c0d93f66b28da96);
++        IDS.put("收起", R.string.text_afd4b783536b8297);
++        IDS.put("游戏模式中不可用", R.string.text_da0204a3adefc9e8);
+     }
+     private LocalizationKeys() {}
+ }
+diff --git a/apps/android/app/src/main/java/cn/crossdesk/mobile/MainActivity.java b/apps/android/app/src/main/java/cn/crossdesk/mobile/MainActivity.java
+index a9095b50..4d1098af 100644
+--- a/apps/android/app/src/main/java/cn/crossdesk/mobile/MainActivity.java
++++ b/apps/android/app/src/main/java/cn/crossdesk/mobile/MainActivity.java
+@@ -626,6 +626,14 @@ public final class MainActivity extends Activity implements NativeSession.Listen
+             public boolean layoutTextEnabled(){return useLayoutText() && !physicalKeyboard.hasShortcutModifier();}
+             public void releasePhysicalKeys(){ releaseKeys(); }
+             public void togglePrivacy(){if(ready&&session!=null)session.togglePrivacy();}
++            /** 横屏竖栏独立占位：视频、光标和触摸一起缩到栏左沿。 */
++            public void railInset(int width){
++                if(video==null)return;
++                FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)video.getLayoutParams();
++                if(p.rightMargin==width)return;
++                p.rightMargin=width;
++                video.setLayoutParams(p);
++            }
+             public void key(int code){sendKeyChord(code);}
+             public boolean textEdit(int count,String value){return sendTextEdit(count,value);}
+             public void chord(int code,int[] modifiers){sendKeyChord(code,modifiers);}public void shortcut(int code){MainActivity.this.shortcut(code);}public void text(String value){sendText(value);}
+diff --git a/apps/android/app/src/main/java/cn/crossdesk/mobile/SessionControls.java b/apps/android/app/src/main/java/cn/crossdesk/mobile/SessionControls.java
+index 61912230..a366510f 100644
+--- a/apps/android/app/src/main/java/cn/crossdesk/mobile/SessionControls.java
++++ b/apps/android/app/src/main/java/cn/crossdesk/mobile/SessionControls.java
+@@ -26,6 +26,8 @@ final class SessionControls extends FrameLayout {
+         void sendFile(); void saveFile(); void secureAttention();
+         default void releasePhysicalKeys() { }
+         default void togglePrivacy() { }
++        /** 横屏常驻竖栏占用的右侧宽度，宿主据此让远端画面让位；0 表示画面回到全宽。 */
++        default void railInset(int width) { }
+     }
+     private final MobileUi ui;
+     private final Actions actions;
+@@ -73,6 +75,19 @@ final class SessionControls extends FrameLayout {
+     private boolean muted,relative=true;
+     private boolean orbDockedLeft, orbDragging, orbPressed, orbHovered, orbIdle;
+     private float orbDragX, orbY;
++    // 常驻栏：横屏右侧竖栏、竖屏底部横栏，四个入口顺序固定，收起后整组折成悬浮球。
++    private static final int BAR_HEIGHT_DP=54, RAIL_MAX_DP=62;
++    // 深色半透明底，压在远端画面上仍能看清栏内文字。
++    private static final int BAR_BG=0xF21D1F24, BAR_TEXT=0xFFF2F3F5, BAR_TEXT_DIM=0xFFB7BDC8;
++    private static final String[] BAR_LABELS={"操作","键盘","显示桌面","展示所有窗口"};
++    private static final String[] BAR_ICONS={"sliders","keyboard","display","grid"};
++    private static final int BAR_OPERATE=0, BAR_KEYBOARD=1, BAR_DESKTOP=2, BAR_TASK_VIEW=3;
++    private LinearLayout bar;
++    private final View[] barButtons=new View[BAR_LABELS.length];
++    private View barCollapse;
++    private boolean barCollapsed, barLandscape;
++    private int railInset;
++    private String hostPlatform="";
+     private final Runnable hideIdleOrb = () -> setOrbIdle(true);
+     SessionControls(Context context,MobileUi ui,IntConsumer keyboardInsetChanged,Actions actions){
+         super(context);this.ui=ui;this.actions=actions;
+@@ -123,7 +138,7 @@ final class SessionControls extends FrameLayout {
+         orb.addView(orbFace, new LayoutParams(-1, -1));
+         ImageView brand=new ImageView(context);brand.setImageResource(R.drawable.mobile_brand);brand.setScaleType(ImageView.ScaleType.CENTER_CROP);brand.setBackground(ui.background(Color.WHITE,23));brand.setClipToOutline(true);brand.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+         orbFace.addView(brand, new LayoutParams(ui.dp(46), ui.dp(46), Gravity.CENTER));
+-        drag(orb,orb,()->{if(menu==null)openMenu("controls");else closeMenu();});
++        drag(orb,orb,this::onOrbTap);
+         orbY = ui.dp(17);
+         orb.setOnHoverListener((v, event) -> {
+             if (event.getActionMasked() == MotionEvent.ACTION_HOVER_ENTER ||
+@@ -133,10 +148,126 @@ final class SessionControls extends FrameLayout {
+             }
+             return false;
+         });
++        createBar();
++        // 栏是默认入口，悬浮球只在整组收起后出现。
++        orb.setVisibility(GONE);
++    }
++    /** 球只负责把栏找回来，不直接弹出面板，避免收起后误触打开整块面板。 */
++    private void onOrbTap(){
++        if(barCollapsed){expandBar();return;}
++        if(menu==null)openMenu("controls");else closeMenu();
++    }
++    private void createBar(){
++        bar=ui.row();
++        bar.setGravity(Gravity.CENTER);
++        bar.setLayoutDirection(LAYOUT_DIRECTION_LTR);
++        bar.setBackgroundColor(BAR_BG);
++        // 栏本身可点击，横屏竖栏空白处的触摸不会穿透到远端画面。
++        bar.setClickable(true);
++        for(int i=0;i<BAR_LABELS.length;i++){
++            String label=L10n.tr(BAR_LABELS[i]);
++            LinearLayout button=ui.column();
++            button.setGravity(Gravity.CENTER);
++            button.setPadding(ui.dp(2),0,ui.dp(2),0);
++            button.addView(ui.icon(BAR_ICONS[i],BAR_TEXT),ui.size(19,19));
++            ui.gap(button,2);
++            TextView caption=ui.text(label,11,false);
++            caption.setTextColor(BAR_TEXT);
++            caption.setGravity(Gravity.CENTER);
++            caption.setSingleLine();
++            caption.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
++            button.addView(caption,ui.size(-1,24));
++            button.setFocusable(true);
++            button.setContentDescription(label);
++            int index=i;
++            // 不可用时仍可点按查看原因，只是不会发送动作。
++            button.setOnClickListener(v->{
++                String reason=barReason(index);
++                if(reason!=null)Toast.makeText(getContext(),reason,Toast.LENGTH_SHORT).show();
++                else barAction(index);
++            });
++            barButtons[i]=button;
++            bar.addView(button);
++        }
++        TextView collapse=ui.action(L10n.tr("收起"),BAR_TEXT_DIM,this::collapseBar);
++        collapse.setTextSize(12);
++        collapse.setMinWidth(0);collapse.setMinHeight(0);
++        collapse.setPadding(ui.dp(4),0,ui.dp(4),0);
++        collapse.setContentDescription(L10n.tr("收起"));
++        barCollapse=collapse;
++        bar.addView(collapse);
++        addView(bar,new LayoutParams(-1,ui.dp(BAR_HEIGHT_DP)));
++        updateBarAvailability();
++    }
++    private void barAction(int index){
++        switch(index){
++            case BAR_OPERATE -> {if(menu==null)openMenu("controls");else closeMenu();}
++            case BAR_KEYBOARD -> {closeMenu();toggleKeyboard();}
++            case BAR_DESKTOP -> {closeMenu();actions.chord(0x44,new int[]{0x5B});}
++            case BAR_TASK_VIEW -> {closeMenu();actions.chord(0x09,new int[]{0x5B});}
++        }
++    }
++    private String barReason(int index){
++        if(index==BAR_OPERATE)return null;
++        // 游戏模式和面板一致：只留「操作」，其余入口先退出游戏模式再用。
++        if(gameActive)return L10n.tr("游戏模式中不可用");
++        if(index>=BAR_DESKTOP&&!"windows".equals(hostPlatform))return L10n.tr("设备不支持");
++        return null;
++    }
++    private void updateBarAvailability(){
++        for(int i=0;i<barButtons.length;i++){
++            String reason=barReason(i);
++            barButtons[i].setAlpha(reason==null?1f:.5f);
++            barButtons[i].setContentDescription(L10n.tr(BAR_LABELS[i])+(reason==null?"":" — "+reason));
++        }
++    }
++    /** 栏上的「收起」：面板和栏一起消失，只剩右下角悬浮球。 */
++    private void collapseBar(){
++        closeMenu();
++        if(barCollapsed)return;
++        barCollapsed=true;
++        bar.setVisibility(GONE);
++        orb.setVisibility(VISIBLE);
++        syncRail();requestLayout();positionMouse();updateOrbIdleTimer();
++    }
++    /** 点球只恢复原来的栏，不默认弹出操作面板。 */
++    private void expandBar(){
++        if(!barCollapsed)return;
++        barCollapsed=false;
++        bar.setVisibility(VISIBLE);
++        orb.setVisibility(GONE);
++        setOrbIdle(false);
++        syncRail();requestLayout();positionMouse();updateOrbIdleTimer();
++    }
++    /** 横屏竖栏独立占位，宿主据此把画面和触摸一起缩到栏左沿。 */
++    private void syncRail(){
++        boolean landscape=getWidth()>getHeight();
++        int inset=!barCollapsed&&landscape&&!pictureInPicture
++                ?Math.min(ui.dp(RAIL_MAX_DP),getWidth()/4):0;
++        railInset=inset;
++        actions.railInset(inset);
++    }
++    /** 横屏为右侧竖栏，竖屏为底部横栏；按钮顺序两边一致。 */
++    private void syncBarLayout(boolean landscape,int width){
++        int rail=Math.min(ui.dp(RAIL_MAX_DP),width/4);
++        LayoutParams p=(LayoutParams)bar.getLayoutParams();
++        int wantedWidth=landscape?rail:-1, wantedHeight=landscape?-1:ui.dp(BAR_HEIGHT_DP);
++        if(barLandscape==landscape&&p.width==wantedWidth&&p.height==wantedHeight)return;
++        barLandscape=landscape;
++        p.width=wantedWidth;p.height=wantedHeight;
++        p.gravity=landscape?(Gravity.END|Gravity.FILL_VERTICAL):(Gravity.BOTTOM|Gravity.FILL_HORIZONTAL);
++        bar.setLayoutParams(p);
++        bar.setOrientation(landscape?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
++        for(View button:barButtons)
++            button.setLayoutParams(landscape?new LinearLayout.LayoutParams(-1,0,1):new LinearLayout.LayoutParams(0,-1,1));
++        barCollapse.setLayoutParams(landscape?new LinearLayout.LayoutParams(-1,ui.dp(40)):new LinearLayout.LayoutParams(ui.dp(52),-1));
+     }
+     void setRelative(boolean value){relative=value;if(menu!=null&&menuPage.equals("controls"))openMenu("controls");}
+     void setHostPlatform(String platform){
+         keyboard.setPlatform(platform);
++        // 栏上的「显示桌面 / 展示所有窗口」只对被控 Windows 有意义。
++        hostPlatform=platform;
++        updateBarAvailability();
+     }
+     private NativeSession gameSession;
+     private RemoteVideoView gameVideo;
+@@ -204,7 +335,7 @@ final class SessionControls extends FrameLayout {
+     void setPictureInPicture(boolean value){
+         pictureInPicture=value;
+         if(value){cancelMouseInput();closeMenu();closeKeyboard();}
+-        setVisibility(value?GONE:VISIBLE);positionMouse();updateOrbIdleTimer();
++        setVisibility(value?GONE:VISIBLE);positionMouse();syncRail();updateOrbIdleTimer();
+     }
+     private void toggleMouse(){cancelMouseInput();closeMenu();actions.virtualMouse();}
+     /** The preference is owned by the activity so the settings page shares it. */
+@@ -221,7 +352,7 @@ final class SessionControls extends FrameLayout {
+         }
+         float height = ui.dp(VirtualMouseBar.HEIGHT_DP);
+         float maxY = getHeight() - height - ui.dp(8);
+-        gameVideo.positionMouseBar(mouseBar, getWidth() - ui.dp(VirtualMouseBar.WIDTH_DP + 8), maxY);
++        gameVideo.positionMouseBar(mouseBar, getWidth() - railInset - ui.dp(VirtualMouseBar.WIDTH_DP + 8), maxY);
+         // Keep the pointer and viewport geometry while the panel temporarily hides the bar.
+         mouseBar.setVisibility(menu == null ? VISIBLE : INVISIBLE);
+     }
+@@ -340,7 +471,10 @@ final class SessionControls extends FrameLayout {
+             settingRows.add(new SettingRow(body,2,L10n.tr("画面偏好"),RemoteVideoSettings.preferences(),new int[]{0,1,2}));renderVideoSettings();
+         }
+         ui.gap(menu,9);TextView disconnect=ui.action(L10n.tr("断开连接"),Color.WHITE,()->{closeMenu();closeKeyboard();actions.disconnect();});disconnect.setMinHeight(ui.dp(34));disconnect.setTextSize(14);disconnect.setBackground(ui.background(RED,8));menu.addView(disconnect,ui.size(-1,34));
+-        addView(menu,new LayoutParams(panelWidth(getWidth()),panelHeight(getHeight())));orb.bringToFront();orb.setContentDescription(L10n.tr("收起远程控制菜单"));
++        addView(menu,new LayoutParams(panelWidth(getWidth()),panelHeight(getHeight())));
++        // 栏与面板同屏，栏压在最上层，不被面板或遮罩盖住。
++        if(bar.getVisibility()==VISIBLE)bar.bringToFront();
++        orb.bringToFront();orb.setContentDescription(L10n.tr("收起远程控制菜单"));
+         positionMouse();
+         updateOrbIdleTimer();
+     }
+@@ -495,7 +629,18 @@ final class SessionControls extends FrameLayout {
+         menu.forceLayout();menuScroll.forceLayout();
+         return Math.min(contentHeight,Math.max(1,height-ui.dp(16)));
+     }
+-    private void positionMenu(){if(menu==null)return;float x=orbDockedLeft?orb.getRight()+ui.dp(12):orb.getLeft()-ui.dp(12)-menu.getWidth();menu.setX(bound(x,ui.dp(8),getWidth()-menu.getWidth()-ui.dp(8)));menu.setY(bound(orb.getY(),ui.dp(8),getHeight()-menu.getHeight()-ui.dp(8)));}
++    private void positionMenu(){
++        if(menu==null)return;
++        int gap=ui.dp(12);
++        if(bar.getVisibility()==VISIBLE){
++            // 面板贴着栏展开：横屏在竖栏左侧，竖屏在横栏上方，栏始终留在原位。
++            float x=barLandscape?bar.getLeft()-gap-menu.getWidth():bar.getLeft()+gap;
++            float y=barLandscape?ui.dp(8):bar.getTop()-gap-menu.getHeight();
++            menu.setX(bound(x,ui.dp(8),getWidth()-menu.getWidth()-ui.dp(8)));
++            menu.setY(bound(y,ui.dp(8),getHeight()-menu.getHeight()-ui.dp(8)));
++            return;
++        }
++        float x=orbDockedLeft?orb.getRight()+ui.dp(12):orb.getLeft()-ui.dp(12)-menu.getWidth();menu.setX(bound(x,ui.dp(8),getWidth()-menu.getWidth()-ui.dp(8)));menu.setY(bound(orb.getY(),ui.dp(8),getHeight()-menu.getHeight()-ui.dp(8)));}
+     private void layoutOrb() {
+         int width = orb.getMeasuredWidth(), height = orb.getMeasuredHeight();
+         int maxX = Math.max(0, getWidth() - width);
+@@ -606,8 +751,12 @@ final class SessionControls extends FrameLayout {
+         layoutOrb();
+         if(menu!=null||keyboard.isOpen())requestLayout();
+         positionMouse();
++        syncRail();
+     }
+     @Override protected void onMeasure(int widthSpec,int heightSpec){
++        // 栏的朝向和占宽要在测量前定下来，横屏竖栏据此拿到右侧占位。
++        int specWidth=MeasureSpec.getSize(widthSpec), specHeight=MeasureSpec.getSize(heightSpec);
++        if(bar!=null)syncBarLayout(specWidth>specHeight,specWidth);
+         super.onMeasure(widthSpec,heightSpec);
+         boolean resized=false;
+         if(menu!=null){
+@@ -631,6 +780,7 @@ final class SessionControls extends FrameLayout {
+         // New/rebuilt menus have real dimensions now; position them in the same frame.
+         positionMenu();
+         positionMouse();
++        syncRail();
+         positionPrivacyNotice();
+     }
+     @Override public void onWindowFocusChanged(boolean focused) {
+diff --git a/apps/android/app/src/main/res/values-b+zh+Hans/strings.xml b/apps/android/app/src/main/res/values-b+zh+Hans/strings.xml
+index 6f452622..3b79447b 100644
+--- a/apps/android/app/src/main/res/values-b+zh+Hans/strings.xml
++++ b/apps/android/app/src/main/res/values-b+zh+Hans/strings.xml
+@@ -449,4 +449,8 @@
+     <string name="text_77ce4903b926b0cc" formatted="false">"留空时直接连接。"</string>
+     <string name="text_d6c060d1b567d3bd" formatted="false">"代理地址无效。请输入网络管理员提供的 HTTP 代理，例如 proxy.example:8080。"</string>
+     <string name="text_9f0b7c7fbade8279" formatted="false">"服务器升级中"</string>
++    <string name="text_ed31fbb483ee1b0a" formatted="false">"操作"</string>
++    <string name="text_3c0d93f66b28da96" formatted="false">"展示所有窗口"</string>
++    <string name="text_afd4b783536b8297" formatted="false">"收起"</string>
++    <string name="text_da0204a3adefc9e8" formatted="false">"游戏模式中不可用"</string>
+ </resources>
+diff --git a/apps/android/app/src/main/res/values-b+zh+Hant/strings.xml b/apps/android/app/src/main/res/values-b+zh+Hant/strings.xml
+index fd6739b6..21379dc9 100644
+--- a/apps/android/app/src/main/res/values-b+zh+Hant/strings.xml
++++ b/apps/android/app/src/main/res/values-b+zh+Hant/strings.xml
+@@ -449,4 +449,8 @@
+     <string name="text_77ce4903b926b0cc" formatted="false">"留空時直接連線。"</string>
+     <string name="text_d6c060d1b567d3bd" formatted="false">"代理位址無效。請輸入 HTTP 代理，例如 proxy.example:8080。"</string>
+     <string name="text_9f0b7c7fbade8279" formatted="false">"伺服器升級中"</string>
++    <string name="text_ed31fbb483ee1b0a" formatted="false">"操作"</string>
++    <string name="text_3c0d93f66b28da96" formatted="false">"展示所有窗口"</string>
++    <string name="text_afd4b783536b8297" formatted="false">"收起"</string>
++    <string name="text_da0204a3adefc9e8" formatted="false">"遊戲模式中不可用"</string>
+ </resources>
+diff --git a/apps/android/app/src/main/res/values-de/strings.xml b/apps/android/app/src/main/res/values-de/strings.xml
+index 8080e952..dbf6ca7b 100644
+--- a/apps/android/app/src/main/res/values-de/strings.xml
++++ b/apps/android/app/src/main/res/values-de/strings.xml
+@@ -449,4 +449,8 @@
+     <string name="text_77ce4903b926b0cc" formatted="false">"Für eine direkte Verbindung leer lassen."</string>
+     <string name="text_d6c060d1b567d3bd" formatted="false">"Ungültige Proxy-Adresse. Geben Sie einen HTTP-Proxy wie proxy.example:8080 ein."</string>
+     <string name="text_9f0b7c7fbade8279" formatted="false">"Server wird aktualisiert"</string>
++    <string name="text_ed31fbb483ee1b0a" formatted="false">"Aktionen"</string>
++    <string name="text_3c0d93f66b28da96" formatted="false">"Alle Fenster anzeigen"</string>
++    <string name="text_afd4b783536b8297" formatted="false">"Ausblenden"</string>
++    <string name="text_da0204a3adefc9e8" formatted="false">"Im Spielmodus nicht verfügbar"</string>
+ </resources>
+diff --git a/apps/android/app/src/main/res/values-es/strings.xml b/apps/android/app/src/main/res/values-es/strings.xml
+index a1f79293..daf658c7 100644
+--- a/apps/android/app/src/main/res/values-es/strings.xml
++++ b/apps/android/app/src/main/res/values-es/strings.xml
+@@ -449,4 +449,8 @@
+     <string name="text_77ce4903b926b0cc" formatted="false">"Deja el campo vacío para conectarte directamente."</string>
+     <string name="text_d6c060d1b567d3bd" formatted="false">"Dirección de proxy no válida. Introduzca un proxy HTTP, como proxy.example:8080."</string>
+     <string name="text_9f0b7c7fbade8279" formatted="false">"Actualización del servidor en curso"</string>
++    <string name="text_ed31fbb483ee1b0a" formatted="false">"Acciones"</string>
++    <string name="text_3c0d93f66b28da96" formatted="false">"Mostrar todas las ventanas"</string>
++    <string name="text_afd4b783536b8297" formatted="false">"Contraer"</string>
++    <string name="text_da0204a3adefc9e8" formatted="false">"No disponible en modo juego"</string>
+ </resources>
+diff --git a/apps/android/app/src/main/res/values-fr/strings.xml b/apps/android/app/src/main/res/values-fr/strings.xml
+index 5b76ac7d..3a8740a0 100644
+--- a/apps/android/app/src/main/res/values-fr/strings.xml
++++ b/apps/android/app/src/main/res/values-fr/strings.xml
+@@ -449,4 +449,8 @@
+     <string name="text_77ce4903b926b0cc" formatted="false">"Laissez ce champ vide pour une connexion directe."</string>
+     <string name="text_d6c060d1b567d3bd" formatted="false">"Adresse de proxy incorrecte. Saisissez un proxy HTTP, par exemple proxy.example:8080."</string>
+     <string name="text_9f0b7c7fbade8279" formatted="false">"Mise à niveau du serveur en cours"</string>
++    <string name="text_ed31fbb483ee1b0a" formatted="false">"Actions"</string>
++    <string name="text_3c0d93f66b28da96" formatted="false">"Afficher toutes les fenêtres"</string>
++    <string name="text_afd4b783536b8297" formatted="false">"Réduire"</string>
++    <string name="text_da0204a3adefc9e8" formatted="false">"Indisponible en mode jeu"</string>
+ </resources>
+diff --git a/apps/android/app/src/main/res/values-iw/strings.xml b/apps/android/app/src/main/res/values-iw/strings.xml
+index 6a9a13eb..986031a3 100644
+--- a/apps/android/app/src/main/res/values-iw/strings.xml
++++ b/apps/android/app/src/main/res/values-iw/strings.xml
+@@ -449,4 +449,8 @@
+     <string name="text_77ce4903b926b0cc" formatted="false">"לחיבור ישיר יש להשאיר את השדה ריק."</string>
+     <string name="text_d6c060d1b567d3bd" formatted="false">"כתובת ה־Proxy אינה תקינה. יש להזין כתובת HTTP Proxy, למשל proxy.example:8080."</string>
+     <string name="text_9f0b7c7fbade8279" formatted="false">"שדרוג השרת מתבצע כעת"</string>
++    <string name="text_ed31fbb483ee1b0a" formatted="false">"פעולות"</string>
++    <string name="text_3c0d93f66b28da96" formatted="false">"הצגת כל החלונות"</string>
++    <string name="text_afd4b783536b8297" formatted="false">"כיווץ"</string>
++    <string name="text_da0204a3adefc9e8" formatted="false">"לא זמין במצב משחק"</string>
+ </resources>
+diff --git a/apps/android/app/src/main/res/values-ja/strings.xml b/apps/android/app/src/main/res/values-ja/strings.xml
+index 9c8fb514..c5b0a068 100644
+--- a/apps/android/app/src/main/res/values-ja/strings.xml
++++ b/apps/android/app/src/main/res/values-ja/strings.xml
+@@ -449,4 +449,8 @@
+     <string name="text_77ce4903b926b0cc" formatted="false">"空欄にすると直接接続します。"</string>
+     <string name="text_d6c060d1b567d3bd" formatted="false">"プロキシのアドレスが無効です。proxy.example:8080 のように HTTP プロキシを入力してください。"</string>
+     <string name="text_9f0b7c7fbade8279" formatted="false">"サーバーをアップグレード中"</string>
++    <string name="text_ed31fbb483ee1b0a" formatted="false">"操作"</string>
++    <string name="text_3c0d93f66b28da96" formatted="false">"すべてのウィンドウを表示"</string>
++    <string name="text_afd4b783536b8297" formatted="false">"折りたたむ"</string>
++    <string name="text_da0204a3adefc9e8" formatted="false">"ゲームモードでは使用できません"</string>
+ </resources>
+diff --git a/apps/android/app/src/main/res/values-ko/strings.xml b/apps/android/app/src/main/res/values-ko/strings.xml
+index d80566a8..3921c51f 100644
+--- a/apps/android/app/src/main/res/values-ko/strings.xml
++++ b/apps/android/app/src/main/res/values-ko/strings.xml
+@@ -449,4 +449,8 @@
+     <string name="text_77ce4903b926b0cc" formatted="false">"비워 두면 직접 연결합니다."</string>
+     <string name="text_d6c060d1b567d3bd" formatted="false">"프록시 주소가 올바르지 않습니다. proxy.example:8080 같은 HTTP 프록시를 입력하세요."</string>
+     <string name="text_9f0b7c7fbade8279" formatted="false">"서버 업그레이드 중"</string>
++    <string name="text_ed31fbb483ee1b0a" formatted="false">"작업"</string>
++    <string name="text_3c0d93f66b28da96" formatted="false">"모든 창 표시"</string>
++    <string name="text_afd4b783536b8297" formatted="false">"접기"</string>
++    <string name="text_da0204a3adefc9e8" formatted="false">"게임 모드에서는 사용할 수 없음"</string>
+ </resources>
+diff --git a/apps/android/app/src/main/res/values-pt/strings.xml b/apps/android/app/src/main/res/values-pt/strings.xml
+index 3ed6686b..4648ad40 100644
+--- a/apps/android/app/src/main/res/values-pt/strings.xml
++++ b/apps/android/app/src/main/res/values-pt/strings.xml
+@@ -449,4 +449,8 @@
+     <string name="text_77ce4903b926b0cc" formatted="false">"Deixe em branco para conectar diretamente."</string>
+     <string name="text_d6c060d1b567d3bd" formatted="false">"Endereço de proxy inválido. Insira um proxy HTTP, como proxy.example:8080."</string>
+     <string name="text_9f0b7c7fbade8279" formatted="false">"Atualização do servidor em andamento"</string>
++    <string name="text_ed31fbb483ee1b0a" formatted="false">"Ações"</string>
++    <string name="text_3c0d93f66b28da96" formatted="false">"Mostrar todas as janelas"</string>
++    <string name="text_afd4b783536b8297" formatted="false">"Recolher"</string>
++    <string name="text_da0204a3adefc9e8" formatted="false">"Indisponível no modo jogo"</string>
+ </resources>
+diff --git a/apps/android/app/src/main/res/values-ru/strings.xml b/apps/android/app/src/main/res/values-ru/strings.xml
+index 339f8a37..97a216ec 100644
+--- a/apps/android/app/src/main/res/values-ru/strings.xml
++++ b/apps/android/app/src/main/res/values-ru/strings.xml
+@@ -449,4 +449,8 @@
+     <string name="text_77ce4903b926b0cc" formatted="false">"Оставьте поле пустым для прямого подключения."</string>
+     <string name="text_d6c060d1b567d3bd" formatted="false">"Недопустимый адрес. Укажите HTTP-прокси, например proxy.example:8080."</string>
+     <string name="text_9f0b7c7fbade8279" formatted="false">"Сервер обновляется"</string>
++    <string name="text_ed31fbb483ee1b0a" formatted="false">"Действия"</string>
++    <string name="text_3c0d93f66b28da96" formatted="false">"Показать все окна"</string>
++    <string name="text_afd4b783536b8297" formatted="false">"Свернуть"</string>
++    <string name="text_da0204a3adefc9e8" formatted="false">"Недоступно в игровом режиме"</string>
+ </resources>
+diff --git a/apps/android/app/src/main/res/values-tr/strings.xml b/apps/android/app/src/main/res/values-tr/strings.xml
+index 1b7fdf35..c8976fac 100644
+--- a/apps/android/app/src/main/res/values-tr/strings.xml
++++ b/apps/android/app/src/main/res/values-tr/strings.xml
+@@ -449,4 +449,8 @@
+     <string name="text_77ce4903b926b0cc" formatted="false">"Doğrudan bağlanmak için boş bırakın."</string>
+     <string name="text_d6c060d1b567d3bd" formatted="false">"Geçersiz proxy adresi. proxy.example:8080 gibi bir HTTP proxy girin."</string>
+     <string name="text_9f0b7c7fbade8279" formatted="false">"Sunucu güncelleniyor"</string>
++    <string name="text_ed31fbb483ee1b0a" formatted="false">"İşlemler"</string>
++    <string name="text_3c0d93f66b28da96" formatted="false">"Tüm pencereleri göster"</string>
++    <string name="text_afd4b783536b8297" formatted="false">"Daralt"</string>
++    <string name="text_da0204a3adefc9e8" formatted="false">"Oyun modunda kullanılamaz"</string>
+ </resources>
+diff --git a/apps/android/app/src/main/res/values/strings.xml b/apps/android/app/src/main/res/values/strings.xml
+index cf4c2d63..f4c20c90 100644
+--- a/apps/android/app/src/main/res/values/strings.xml
++++ b/apps/android/app/src/main/res/values/strings.xml
+@@ -449,4 +449,8 @@
+     <string name="text_77ce4903b926b0cc" formatted="false">"Leave blank to connect directly."</string>
+     <string name="text_d6c060d1b567d3bd" formatted="false">"Invalid proxy address. Enter an HTTP proxy such as proxy.example:8080."</string>
+     <string name="text_9f0b7c7fbade8279" formatted="false">"Server upgrade in progress"</string>
++    <string name="text_ed31fbb483ee1b0a" formatted="false">"Actions"</string>
++    <string name="text_3c0d93f66b28da96" formatted="false">"Show all windows"</string>
++    <string name="text_afd4b783536b8297" formatted="false">"Collapse"</string>
++    <string name="text_da0204a3adefc9e8" formatted="false">"Not available in game mode"</string>
+ </resources>
+diff --git a/apps/android/test/android/java/cn/crossdesk/mobile/SessionControlsTest.java b/apps/android/test/android/java/cn/crossdesk/mobile/SessionControlsTest.java
+new file mode 100644
+index 00000000..eba254b3
+--- /dev/null
++++ b/apps/android/test/android/java/cn/crossdesk/mobile/SessionControlsTest.java
+@@ -0,0 +1,145 @@
++package cn.crossdesk.mobile;
++
++import android.content.Context;
++import android.view.View;
++import androidx.test.ext.junit.runners.AndroidJUnit4;
++import androidx.test.platform.app.InstrumentationRegistry;
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import static org.junit.Assert.*;
++
++/** 只验证常驻栏本机的显示、收起与占位回调，远端动作另做联调。 */
++@RunWith(AndroidJUnit4.class)
++public class SessionControlsTest {
++    private static final class Actions implements SessionControls.Actions {
++        int lastKey,chords,railInset=-1;
++        public void disconnect(){}
++        public void display(){}
++        public void clipboard(){}
++        public void key(int code){lastKey=code;}
++        public void chord(int code,int[] modifiers){chords++;lastKey=code;}
++        public void shortcut(int code){lastKey=code;}
++        public void text(String value){}
++        public void mute(){}
++        public void mouse(){}
++        public void virtualMouse(){}
++        public boolean autoRotate(){return false;}
++        public void setAutoRotate(boolean enabled){}
++        public void videoSettings(int field,int value){}
++        public void retryVideoSettings(){}
++        public void sendFile(){}
++        public void saveFile(){}
++        public void secureAttention(){}
++        public void railInset(int width){railInset=width;}
++    }
++
++    private static Object field(Object target,String name){
++        try{var f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);}
++        catch(ReflectiveOperationException error){throw new AssertionError(error);}
++    }
++    private static View bar(SessionControls controls){return (View)field(controls,"bar");}
++    private static View orb(SessionControls controls){return (View)field(controls,"orb");}
++    private static View barButton(SessionControls controls,String key){
++        View bar=bar(controls);
++        for(int i=0;i<((android.view.ViewGroup)bar).getChildCount();i++){
++            View child=((android.view.ViewGroup)bar).getChildAt(i);
++            CharSequence description=child.getContentDescription();
++            if(description!=null&&description.toString().startsWith(key))return child;
++        }
++        throw new AssertionError(key);
++    }
++    private static void layout(View controls,int widthDp,int heightDp){
++        MobileUi ui=new MobileUi(controls.getContext());
++        int width=ui.dp(widthDp),height=ui.dp(heightDp);
++        controls.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
++                View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
++        controls.layout(0,0,width,height);
++    }
++    private static SessionControls controls(Actions actions){
++        Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
++        SessionControls controls=new SessionControls(context,new MobileUi(context),ignored->{},actions);
++        controls.videoSize(1920,1080);
++        return controls;
++    }
++    private static void onMain(Runnable test){InstrumentationRegistry.getInstrumentation().runOnMainSync(test);}
++
++    @Test public void barIsTheDefaultEntryAndCollapsesIntoTheOrb(){
++        onMain(()->{
++            Actions actions=new Actions();
++            SessionControls controls=controls(actions);
++            MobileUi ui=new MobileUi(controls.getContext());
++            layout(controls,800,400);
++            // 栏是默认入口，球只在整组收起后出现。
++            assertEquals(View.VISIBLE,bar(controls).getVisibility());
++            assertEquals(View.GONE,orb(controls).getVisibility());
++            // 横屏竖栏独立占位：min(62dp, 屏宽/4)。
++            assertEquals(Math.min(ui.dp(62),controls.getWidth()/4),actions.railInset);
++
++            ((View)field(controls,"barCollapse")).performClick();
++            layout(controls,800,400);
++            assertEquals(View.GONE,bar(controls).getVisibility());
++            assertEquals(View.VISIBLE,orb(controls).getVisibility());
++            // 收起后画面回到全宽。
++            assertEquals(0,actions.railInset);
++
++            // 点球只恢复栏，不默认弹出面板。
++            orb(controls).performClick();
++            layout(controls,800,400);
++            assertEquals(View.VISIBLE,bar(controls).getVisibility());
++            assertEquals(View.GONE,orb(controls).getVisibility());
++            assertNull(field(controls,"menu"));
++        });
++    }
++
++    @Test public void portraitBarSitsAtTheBottomWithoutReservingWidth(){
++        onMain(()->{
++            Actions actions=new Actions();
++            SessionControls controls=controls(actions);
++            MobileUi ui=new MobileUi(controls.getContext());
++            layout(controls,400,800);
++            assertEquals(0,actions.railInset);
++            assertEquals(0,bar(controls).getLeft());
++            assertEquals(controls.getWidth(),bar(controls).getRight());
++            assertEquals(controls.getHeight()-ui.dp(54),bar(controls).getTop());
++            // 竖屏即使收起，画面本来就是全宽，占位保持 0。
++            ((View)field(controls,"barCollapse")).performClick();
++            layout(controls,400,800);
++            assertEquals(0,actions.railInset);
++        });
++    }
++
++    @Test public void barShortcutsReuseTheChordPathAndSkipUnsupportedHosts(){
++        onMain(()->{
++            Actions actions=new Actions();
++            SessionControls controls=controls(actions);
++            controls.setHostPlatform("windows");
++            layout(controls,800,400);
++            barButton(controls,"显示桌面").performClick();
++            assertEquals(0x44,actions.lastKey);
++            barButton(controls,"展示所有窗口").performClick();
++            assertEquals(0x09,actions.lastKey);
++            // 非 Windows 被控端按钮仍可点，但不发送按键。
++            controls.setHostPlatform("linux");
++            int chords=actions.chords;
++            barButton(controls,"显示桌面").performClick();
++            assertEquals(chords,actions.chords);
++        });
++    }
++
++    @Test public void operateButtonOpensAndClosesThePanelWithoutTouchingTheBar(){
++        onMain(()->{
++            Actions actions=new Actions();
++            SessionControls controls=controls(actions);
++            layout(controls,800,400);
++            barButton(controls,"操作").performClick();
++            assertNotNull(field(controls,"menu"));
++            assertEquals(View.VISIBLE,bar(controls).getVisibility());
++            // 面板自己的关闭不影响栏。
++            ((View)field(controls,"shield")).performClick();
++            layout(controls,800,400);
++            assertNull(field(controls,"menu"));
++            assertEquals(View.VISIBLE,bar(controls).getVisibility());
++            assertEquals(View.GONE,orb(controls).getVisibility());
++        });
++    }
++}
+diff --git a/localization/catalog.json b/localization/catalog.json
+index b8affe52..032c4cd0 100644
+--- a/localization/catalog.json
++++ b/localization/catalog.json
+@@ -16421,6 +16421,62 @@
+       "pt-BR": "Atualização do servidor em andamento",
+       "tr": "Sunucu güncelleniyor",
+       "he": "שדרוג השרת מתבצע כעת"
++    },
++    "操作": {
++      "zh-Hans": "操作",
++      "en": "Actions",
++      "ru": "Действия",
++      "zh-Hant": "操作",
++      "ja": "操作",
++      "ko": "작업",
++      "de": "Aktionen",
++      "fr": "Actions",
++      "es": "Acciones",
++      "pt-BR": "Ações",
++      "tr": "İşlemler",
++      "he": "פעולות"
++    },
++    "展示所有窗口": {
++      "zh-Hans": "展示所有窗口",
++      "en": "Show all windows",
++      "ru": "Показать все окна",
++      "zh-Hant": "展示所有窗口",
++      "ja": "すべてのウィンドウを表示",
++      "ko": "모든 창 표시",
++      "de": "Alle Fenster anzeigen",
++      "fr": "Afficher toutes les fenêtres",
++      "es": "Mostrar todas las ventanas",
++      "pt-BR": "Mostrar todas as janelas",
++      "tr": "Tüm pencereleri göster",
++      "he": "הצגת כל החלונות"
++    },
++    "收起": {
++      "zh-Hans": "收起",
++      "en": "Collapse",
++      "ru": "Свернуть",
++      "zh-Hant": "收起",
++      "ja": "折りたたむ",
++      "ko": "접기",
++      "de": "Ausblenden",
++      "fr": "Réduire",
++      "es": "Contraer",
++      "pt-BR": "Recolher",
++      "tr": "Daralt",
++      "he": "כיווץ"
++    },
++    "游戏模式中不可用": {
++      "zh-Hans": "游戏模式中不可用",
++      "en": "Not available in game mode",
++      "ru": "Недоступно в игровом режиме",
++      "zh-Hant": "遊戲模式中不可用",
++      "ja": "ゲームモードでは使用できません",
++      "ko": "게임 모드에서는 사용할 수 없음",
++      "de": "Im Spielmodus nicht verfügbar",
++      "fr": "Indisponible en mode jeu",
++      "es": "No disponible en modo juego",
++      "pt-BR": "Indisponível no modo jogo",
++      "tr": "Oyun modunda kullanılamaz",
++      "he": "לא זמין במצב משחק"
+     }
+   },
+   "desktop": {
+@@ -18209,7 +18265,11 @@
+       "HTTP 代理",
+       "留空时直接连接。",
+       "代理地址无效。请输入网络管理员提供的 HTTP 代理，例如 proxy.example:8080。",
+-      "服务器升级中"
++      "服务器升级中",
++      "操作",
++      "展示所有窗口",
++      "收起",
++      "游戏模式中不可用"
+     ],
+     "ios": [
+       "切换应用时进入画中画",
+-- 
+2.45.1.windows.1
+
+
+From c7dacf99483b45bf90ef4d1c80ef13517fbe6bf9 Mon Sep 17 00:00:00 2001
+From: zxb <1205039851@qq.com>
+Date: Tue, 8 Dec 2026 19:19:42 +0800
+Subject: [PATCH 2/2] [docs] describe the Android session bar
+
+---
+ apps/android/README.md                                |  1 +
+ .../java/cn/crossdesk/mobile/SessionControls.java     | 11 +++++++++--
+ 2 files changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/apps/android/README.md b/apps/android/README.md
+index dd5de9e6..4a55c777 100644
+--- a/apps/android/README.md
++++ b/apps/android/README.md
+@@ -48,6 +48,7 @@
+ - 触控指针、虚拟鼠标和外接鼠标会按被控端上报的形态显示文本光标、手形或调整大小箭头。光标已嵌入视频时不再叠加本地指针。被控端提供自定义光标位图时，位图和点击热点按远端桌面适配画面的比例缩放，最多按原始像素大小显示。捏合缩放不改变光标大小。位图尚未到达或无法解码时使用标准形态。
+ - 放大后，相对鼠标靠近屏幕四边时画面会跟随平移，沿对角线移动时两个方向可同时跟随。按住虚拟鼠标键拖动也支持跟随。原始比例下，相对鼠标仍可在画面上下边缘推动画面。松手保留当前位置，捏合缩回 1 倍或切换显示器时恢复居中。上下平移时至少保留显示区域高度的 20%，画面小于此高度时保持整幅可见。
+ - 在「自动平移」模式下，打开键盘会将最近点击的远端位置移到工具栏上方，已经可见时保持原位。捏合结束后按新倍率重新避让，收起键盘会撤销临时上移；手动平移过则保留所选位置。也可以把光标移到工具栏上沿来浏览被遮住的内容，按住虚拟鼠标键拖拽时同样有效。
++- 会话默认显示常驻工具栏：横屏是画面右侧的竖栏，竖屏是底部横栏，从栏上直接打开操作面板、键盘、显示桌面和展示所有窗口。栏上的「收起」把整组折成右下角悬浮球，点球只恢复栏，不默认弹出面板；面板自己的关闭不影响栏。横屏竖栏独立占位，远端画面、光标和触摸一起缩到栏左沿；画中画时恢复全宽。被控端不是 Windows 或处于游戏模式时，「显示桌面 / 展示所有窗口」按不可用显示，点击只说明原因。
+ - 连接成功后，会话自动隐藏 Android 状态栏和导航栏。从屏幕边缘滑动可临时唤出系统栏，断开连接后恢复。分屏和画中画使用系统窗口布局。
+ - 横竖屏等比例显示、远端多显示器切换。与 iOS 一致的画面质量（低/中/高）、采集帧率（30/60/120/144 fps）、画面偏好；支持能力检测、电脑端确认、失败/5 秒超时回退及连续操作的应答排序。
+ - 手机全屏会话默认开启“自动旋转屏幕”，随手机方向旋转；关闭后保持横屏。可在会话控制栏即时切换，也可在“设置 → 会话设置 → 屏幕方向”修改。开启设备专属设置后，选择随被控设备保存，否则使用全局默认值。平板和多窗口沿用系统方向。
+diff --git a/apps/android/app/src/main/java/cn/crossdesk/mobile/SessionControls.java b/apps/android/app/src/main/java/cn/crossdesk/mobile/SessionControls.java
+index a366510f..e090116a 100644
+--- a/apps/android/app/src/main/java/cn/crossdesk/mobile/SessionControls.java
++++ b/apps/android/app/src/main/java/cn/crossdesk/mobile/SessionControls.java
+@@ -323,6 +323,8 @@ final class SessionControls extends FrameLayout {
+         }
+         if (!active) gamePad.setEditing(false);
+         gamePad.setVisibility(gameActive && waiting.getVisibility() == GONE ? VISIBLE : GONE);
++        // 游戏模式只保留「操作」入口，其余栏按钮改为提示不可用。
++        updateBarAvailability();
+     }
+     void attachMouseBar(FrameLayout safeArea, int controlsIndex, VirtualMouseBar bar) {
+         mouseBar=bar;
+@@ -769,7 +771,11 @@ final class SessionControls extends FrameLayout {
+         if(keyboard.isOpen()){
+             LayoutParams p=(LayoutParams)keyboard.getLayoutParams();
+             int height=keyboard.preferredHeight(),inset=keyboard.bottomInset();
+-            if(p.height!=height||p.bottomMargin!=inset){p.height=height;p.bottomMargin=inset;resized=true;}
++            // 横屏竖栏占着右侧一条，全宽键盘要避让它，右下角才不会被栏压住。
++            int sideMargin=railInset;
++            // 竖屏底栏也在屏幕底部，键盘改成落在栏上方。
++            int lift=!barLandscape&&bar.getVisibility()==VISIBLE?ui.dp(BAR_HEIGHT_DP):0;
++            if(p.height!=height||p.bottomMargin!=inset+lift||p.rightMargin!=sideMargin){p.height=height;p.bottomMargin=inset+lift;p.rightMargin=sideMargin;resized=true;}
+         }
+         if(resized)super.onMeasure(widthSpec,heightSpec);
+     }
+@@ -777,10 +783,11 @@ final class SessionControls extends FrameLayout {
+         super.onLayout(changed,left,top,right,bottom);
+         keyboardInsetChanged.accept(keyboard.isOpen() ? getHeight() - keyboard.getTop() : 0);
+         layoutOrb();
++        // 先定栏的占位，面板和鼠标条再按栏的内沿定位。
++        syncRail();
+         // New/rebuilt menus have real dimensions now; position them in the same frame.
+         positionMenu();
+         positionMouse();
+-        syncRail();
+         positionPrivacyNotice();
+     }
+     @Override public void onWindowFocusChanged(boolean focused) {
+-- 
+2.45.1.windows.1
+
