@@ -91,6 +91,8 @@ private:
   bool RequestPasswordChange(const std::string &password);
   void HandlePasswordChangeResult();
   void HandleCredentialRecovery();
+  void HandlePowerNotice();
+  std::string PowerNoticeText(const PowerNotice& notice);
   void SyncMainWindow();
   void ShowGalleryWindow();
   void CloseGalleryWindow();
@@ -210,6 +212,9 @@ private:
   bool OpenUrl(const std::string &url);
 
   std::unique_ptr<SlintUi> ui_;
+  // 电源请求结果提示：短暂显示，不打断下一次操作。
+  std::string power_notice_text_;
+  std::chrono::steady_clock::time_point power_notice_text_until_{};
   std::unique_ptr<UpdateChecker> update_checker_;
 #if CROSSDESK_HAS_UPDATER
   std::unique_ptr<updater::Controller> updater_;

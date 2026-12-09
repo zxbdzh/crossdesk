@@ -436,13 +436,35 @@ void PeerEventHandler::DispatchConnectionStatus(MiniRtcConnectionStatus status,
           props->cursor_presentation_ = {};
         }
 
-        // The first HostInfo can arrive before the host is ready to accept it.
-        const auto msg = runtime->BuildHostInformation(true,
-            runtime->remote_resolutions_.Get(props->device_preference_key_));
-        const int ret = MiniRtcSendReliableDataFrame(
-            props->peer_, msg.data(), msg.size(), runtime->control_data_label_.c_str());
-        if (ret != 0) {
-          LOG_WARN("Host information send failed, ret={}", ret);
+        // 电源专用连接明确声明用途，被控端据此在任何消息到达前就
+        // 排除屏幕/声音采集；普通连接立即发送 host_infomation。
+        if (props->power_only_) {
+          // 先进入等待确认状态，再发声明：确认到达前不发送电源指令。
+          runtime->OnPowerIntentDeclared(props->remote_id_);
+          RemoteAction intent{};
+          intent.type = ControlType::controller_intent;
+          intent.ci.power_only = true;
+          const auto message = intent.to_json();
+          int ret = -1;
+          if (!message.empty()) {
+            ret = MiniRtcSendReliableDataFrame(
+                props->peer_, message.data(), message.size(),
+                runtime->control_data_label_.c_str());
+          }
+          if (ret != 0) {
+            LOG_WARN("Controller intent send failed, ret={}", ret);
+            // 用途声明发不出去就不能保证对端不采集，按失败终止专用请求。
+            runtime->OnPowerIntentSendFailed(props->remote_id_);
+          }
+        } else {
+          // The first HostInfo can arrive before the host is ready to accept it.
+          const auto msg = runtime->BuildHostInformation(true,
+              runtime->remote_resolutions_.Get(props->device_preference_key_));
+          const int ret = MiniRtcSendReliableDataFrame(
+              props->peer_, msg.data(), msg.size(), runtime->control_data_label_.c_str());
+          if (ret != 0) {
+            LOG_WARN("Host information send failed, ret={}", ret);
+          }
         }
         props->connection_established_ = true;
         props->was_connected_ = true;
@@ -456,6 +478,11 @@ void PeerEventHandler::DispatchConnectionStatus(MiniRtcConnectionStatus status,
         runtime->keyboard_.ReleaseRemotePressedKeys(remote_id,
                                                     "connection_closed");
         props->connection_established_ = false;
+        props->remote_supports_power_control_.store(false);
+        // 清掉本次连接的能力快照，重连后必须等新的 host_infomation。
+        props->remote_power_capability_known_.store(false);
+        // 等待中的电源请求以断线结尾时不能报失败也不能报完成。
+        runtime->OnPowerSessionClosed(remote_id);
         {
           std::lock_guard lock(props->remote_version_mutex_);
           props->remote_host_info_received_ = false;

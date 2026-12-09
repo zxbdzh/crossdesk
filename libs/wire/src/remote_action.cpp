@@ -428,6 +428,10 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
           {"accepted", action.pws.accepted},
           {"reason", action.pws.reason}};
       break;
+    case ControlType::controller_intent:
+      object["controller_intent"] = {{"power_only", action.ci.power_only},
+                                     {"ack", action.ci.ack}};
+      break;
     case ControlType::privacy_command:
       object["privacy_command"] = {{"flag", action.pc.flag},
                                    {"block_local_input", action.pc.block_local_input}};
@@ -791,6 +795,15 @@ bool RemoteAction::FromJson(const std::string& json_string,
         output.pws.accepted = status.at("accepted").get<bool>();
         std::memset(output.pws.reason, 0, sizeof(output.pws.reason));
         std::memcpy(output.pws.reason, reason.c_str(), reason.size() + 1);
+        break;
+      }
+      case ControlType::controller_intent: {
+        const auto& intent = object.at("controller_intent");
+        output.ci.power_only = intent.at("power_only").get<bool>();
+        // ack 是后加字段：旧版消息没有它，按未确认处理。
+        const auto ack = intent.find("ack");
+        output.ci.ack = ack != intent.end() && ack->is_boolean() &&
+                        ack->get<bool>();
         break;
       }
       case ControlType::privacy_command: {

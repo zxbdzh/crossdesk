@@ -39,6 +39,8 @@ export struct RecentConnection {
     thumbnail: image,
     has-thumbnail: bool,
     platform: string,
+    // 电源请求进行中：菜单项置灰，避免同一设备重复提交。
+    power-pending: bool,
 }
 
 export struct ReleaseNoteBlock {
@@ -1058,6 +1060,9 @@ export component MainWindow inherits Window {
     callback recent-disconnect(string);
     callback recent-edit-alias(string, string);
     callback recent-delete(string);
+    // action: 0 = 重启，1 = 关机。两项都免确认，直接发起。
+    callback recent-power(string, int);
+    in-out property <string> power-notice;
     callback save-settings() -> bool;
     callback cancel-settings;
     callback refresh-autostart-status;
@@ -1909,6 +1914,21 @@ export component MainWindow inherits Window {
                 current-index <=> root.recent-group-index;
                 selected(index) => { root.recent-group-selected(index); }
             }
+            // 电源请求结果固定在标题行显示，空列表和有设备卡片时都可见。
+            // 空列表卡片仍保留自己的说明文案，不占用这块位置。
+            power-notice-text := Text {
+                x: history-switch.x + history-switch.width + 12px;
+                y: 0px;
+                width: max(0px, recent-group-filter.x - self.x - 12px);
+                height: 32px;
+                text: root.power-notice;
+                visible: root.power-notice != "";
+                color: WorkbenchStyle.success;
+                font-size: 12px;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                overflow: clip;
+            }
 
             recent-list := FlatSurface {
                 x: 20px;
@@ -2145,13 +2165,24 @@ export component MainWindow inherits Window {
                                     {label: GalleryStrings.texts[252],
                                      enabled: connection.platform == "windows" || connection.platform == "linux" || connection.platform == "unknown",
                                      disabled-reason: connection.platform == "macos" ? GalleryStrings.texts[255] : GalleryStrings.texts[256]},
+                                    // 仅 Windows 设备可远程重启/关机，进行中时置灰防重复。
+                                    {label: GalleryStrings.restart-label,
+                                        enabled: !connection.lan && connection.platform == "windows"
+                                            && (connection.online || connection.connected)
+                                            && !connection.power-pending},
+                                    {label: GalleryStrings.shutdown-label,
+                                        enabled: !connection.lan && connection.platform == "windows"
+                                            && (connection.online || connection.connected)
+                                            && !connection.power-pending},
                                     {label: GalleryStrings.texts[95], enabled: true},
                                 ];
                                 items: connection.incoming ? self.incoming-actions : self.outgoing-actions;
                                 item-icons: [FontAwesomeIcons.pen,
                                     connection.incoming ? FontAwesomeIcons.trash-can : FontAwesomeIcons.tags,
-                                    FontAwesomeIcons.key, FontAwesomeIcons.lock, FontAwesomeIcons.trash-can];
-                                destructive-index: connection.incoming ? 1 : 4;
+                                    FontAwesomeIcons.key, FontAwesomeIcons.lock,
+                                    FontAwesomeIcons.rotate, FontAwesomeIcons.power-off,
+                                    FontAwesomeIcons.trash-can];
+                                destructive-index: connection.incoming ? 1 : 6;
                                 opened => { root.recent-tooltip-visible = false; root.copy-feedback = CopyFeedback.idle; }
                                 selected(action) => {
                                     root.copy-feedback = CopyFeedback.idle;
@@ -2169,6 +2200,10 @@ export component MainWindow inherits Window {
                                         root.password-device-id = connection.remote-id;
                                     } else if action == 1 && !connection.incoming {
                                         root.open-device-groups(connection.remote-id, connection.display-name, connection.endpoint);
+                                    } else if action == 4 && !connection.incoming {
+                                        root.recent-power(connection.remote-id, 0);
+                                    } else if action == 5 && !connection.incoming {
+                                        root.recent-power(connection.remote-id, 1);
                                     }
                                 }
                             }

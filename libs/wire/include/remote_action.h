@@ -46,6 +46,9 @@ enum ControlType {
   // 官方已占用 20/21 给 cursor_image/display_windows，fork 的电源命令顺延到 22/23。
   power_command = 22,
   power_status = 23,
+  // 控制端在连接建立后立即声明本次连接用途；电源专用连接据此在
+  // 任何消息到达前就排除屏幕与声音采集，不依赖电源命令的到达时机。
+  controller_intent = 24,
 };
 
 enum class MicrophoneState { off, ready, busy, unavailable };
@@ -282,6 +285,14 @@ struct PowerStatus {
   char reason[128];
 };
 
+// 控制端发送 ack=false 的声明，被控端收到后以 ack=true 回显确认：
+// 只有收到确认，控制端才能确认对端已按专用连接处理并继续发送电源指令。
+// 旧版控制端不发送该消息，仍以 host_infomation 作为普通远控声明。
+struct ControllerIntent {
+  bool power_only;
+  bool ack;
+};
+
 inline bool ValidVideoSettings(const VideoSettings& settings) {
   return settings.quality >= 0 && settings.quality <= 2 &&
          IsVideoFrameRate(settings.frame_rate) &&
@@ -309,6 +320,7 @@ struct RemoteAction {
     VideoCodecStatus vcs;
     PowerCommand pw;
     PowerStatus pws;
+    ControllerIntent ci;
   };
 
   // Optional order of pointer events across the motion and reliable streams.

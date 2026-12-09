@@ -40,7 +40,8 @@ int main() {
                    static_cast<int>(crossdesk::ControlType::cursor_image) == 20 &&
                    static_cast<int>(crossdesk::ControlType::display_windows) == 21 &&
                    static_cast<int>(crossdesk::ControlType::power_command) == 22 &&
-                   static_cast<int>(crossdesk::ControlType::power_status) == 23,
+                   static_cast<int>(crossdesk::ControlType::power_status) == 23 &&
+                   static_cast<int>(crossdesk::ControlType::controller_intent) == 24,
                "ControlType wire values changed");
   ok &= Expect(static_cast<int>(crossdesk::RemoteCursorShape::default_cursor) ==
                        0 &&
@@ -234,6 +235,27 @@ int main() {
                    "\"accepted\":true,\"reason\":\"" +
                    std::string(128, 'x') + "\"}}"),
                "oversized power status reason should be rejected");
+
+  crossdesk::RemoteAction intent{};
+  intent.type = crossdesk::ControlType::controller_intent;
+  intent.ci = {true, false};
+  crossdesk::RemoteAction parsed_intent{};
+  ok &= Expect(parsed_intent.from_json(intent.to_json()) &&
+                   parsed_intent.type ==
+                       crossdesk::ControlType::controller_intent &&
+                   parsed_intent.ci.power_only && !parsed_intent.ci.ack,
+               "controller intent JSON round trip failed");
+  crossdesk::RemoteAction intent_ack{};
+  intent_ack.type = crossdesk::ControlType::controller_intent;
+  intent_ack.ci = {true, true};
+  ok &= Expect(parsed_intent.from_json(intent_ack.to_json()) &&
+                   parsed_intent.ci.power_only && parsed_intent.ci.ack,
+               "controller intent acknowledgement round trip failed");
+  // 后加字段缺失时按未确认处理，兼容旧消息。
+  ok &= Expect(parsed_intent.from_json(
+                   "{\"type\":24,\"controller_intent\":{\"power_only\":true}}") &&
+                   parsed_intent.ci.power_only && !parsed_intent.ci.ack,
+               "controller intent without ack must default to unacknowledged");
 
   crossdesk::RemoteAction legacy_host{};
   ok &= Expect(legacy_host.from_json(

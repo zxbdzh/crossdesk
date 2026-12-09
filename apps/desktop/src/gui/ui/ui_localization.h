@@ -47,6 +47,8 @@ inline int ApplyMainWindowStrings(
       localization::detail::ClampLanguageIndex(language_index);
   auto& gallery = window->global<ui::GalleryStrings>();
   gallery.set_language(language);
+  gallery.set_restart_label(Text(localization::Literal("重启", language)));
+  gallery.set_shutdown_label(Text(localization::Literal("关机", language)));
   const auto& retry = localization::Literal("请在 {0} 秒后重试", language);
   const auto split = retry.find("{0}");
   gallery.set_retry_prefix(Text(retry.substr(0, split)));
