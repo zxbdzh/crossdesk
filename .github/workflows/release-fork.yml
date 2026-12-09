@@ -200,7 +200,7 @@ jobs:
           CROSSDESK_DOWNLOAD_BASE: https://github.com/${{ github.repository }}/releases/latest/download/
         run: |
           # 更新说明面向使用者，只写可感知的变化。
-          printf 'Windows 自用版 %s。\n\n新增 Windows 电脑之间的剪贴板图片同步；被控 Windows 可在设置中允许已授权控制端远程重启或关机。\n' "${VERSION_NUM}" > "$RUNNER_TEMP/release-notes.md"
+          printf 'Windows 自用版 %s。\n\n同步官方 1.7.9-1：修复连接偶发崩溃和连接后黑屏、重连后听不到远端声音、隐私屏与虚拟显示器及独立窗口的问题，Windows 输入法组词选词恢复正常；远控数据可走 HTTP 或 SOCKS5 代理，手机可向远端电脑共享麦克风。\n' "${VERSION_NUM}" > "$RUNNER_TEMP/release-notes.md"
           python3 .github/scripts/update_version_manifest.py \
             --current current-version.json --output release/version.json --artifacts release \
             --tag "${VERSION_NUM}" --name "Fork ${VERSION_NUM}" \
