@@ -15,6 +15,10 @@
 #include <memory>
 #include <string>
 
+#if defined(_WIN32) || (defined(__linux__) && !defined(__OHOS__))
+namespace crossdesk::unlock { struct HostExchange; }
+#endif
+
 #include "desktop_automation.h"
 #include "features/clipboard/clipboard_controller.h"
 #include "features/devices/session_device_manager.h"
@@ -40,6 +44,9 @@
 #endif
 #ifdef _WIN32
 #include "local_host_channel.h"
+#include "platform/windows/gui/runtime/session_microphone_defaults.h"
+#include "platform/windows/gui/runtime/vb_cable_setup.h"
+#include "platform/windows/input/locked_mouse_motion.h"
 #include "runtime/host_ip_policy.h"
 #include "runtime/local_host_status.h"
 #endif
@@ -64,6 +71,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   GuiRuntime();
   ~GuiRuntime();
 
+  std::filesystem::path LanDirectory() const;
   void InitializeLan();
   void ApplyLanSettings();
   bool LanAvailable() const;
@@ -80,7 +88,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   int SendControllerData(const std::string& id, const char* data, size_t size,
                          const char* label);
   std::shared_ptr<PeerEventHandler> ControllerEvents(const std::string& id);
-  std::vector<std::string> ConnectedControllers();
+  std::vector<std::string> ConnectedControllers(uint64_t* newest_epoch = nullptr);
   std::unique_ptr<lan::SessionManager> lan_;
   std::string lan_error_, lan_expected_key_;
   bool lan_saved_password_ = false;
@@ -95,6 +103,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   // Protected by remote_sessions_mutex_; snapshots acquire callback leases
   // before releasing that lock, so removal cannot race a raw Peer use.
   std::map<std::string, LanController> lan_controllers_;
+  std::string DiagnosticDirectory() const;
   int CreateConnectionPeer();
   // Called only on the owning GUI/host thread. A managed frontend may keep
   // its local IPC proxy but must not start independent ID viewer peers.
@@ -120,30 +129,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   }
   int ConnectTo(const std::string& remote_id, const char* password,
                 bool remember_password, bool bypass_presence_check = false,
-                bool background = false, bool power_only = false);
-  // UI 线程：设备卡片菜单直接发起重启/关机。已有连接直接复用；
-  // 否则建立只带控制数据流的后台连接，不打开窗口、不订阅画面或声音。
-  int RequestRemotePower(const std::string& remote_id, PowerAction action);
-  bool PowerRequestPending(const std::string& remote_id);
-  // 消费最近一次电源请求的结果通知；没有新通知时 kind 为 none。
-  PowerNotice ConsumePowerNotice();
-  void TickPowerRequests();
-  // 被控端 host_infomation 到达后判定能力，并发送已排队的电源指令。
-  void OnRemotePowerCapability(const std::string& remote_id);
-  void OnRemotePowerStatus(const std::string& remote_id,
-                           const PowerStatus& status);
-  void OnPowerSessionClosed(const std::string& remote_id);
-  // 新建专用连接已发送用途声明，等待被控端确认；确认前不发电源指令。
-  void OnPowerIntentDeclared(const std::string& remote_id);
-  void OnPowerIntentAcknowledged(const std::string& remote_id);
-  // 用途声明发送失败：被控端会把专用连接当普通远控并开始采集，
-  // 因此直接终止专用会话，不降级为普通远控。
-  void OnPowerIntentSendFailed(const std::string& remote_id);
-  // 能力声明与用途确认共用：两者齐备时发送一次，已知不支持则立即拒绝。
-  void MaybeSendPowerCommand(const std::string& remote_id);
-  void SendPowerCommand(const std::shared_ptr<RemoteSession>& props);
-  void SetPowerNotice(PowerNoticeKind kind, const std::string& remote_id,
-                      const std::string& reason);
+                bool background = false);
   // UI thread: mute this receiver without stopping audio for other controllers.
   void MuteRemoteAudio(const std::shared_ptr<RemoteSession>& props);
   void UnmuteRemoteAudio(const std::shared_ptr<RemoteSession>& props);
@@ -164,11 +150,27 @@ class GuiRuntime : protected gui_detail::GuiState {
   bool microphone_capture_started_ = false;
   std::mutex incoming_microphone_mutex_;
   VirtualMicrophone virtual_microphone_;
+#ifdef _WIN32
+  // The setup job is shared by Settings and the authorized controller waiting for it.
+  void RefreshVbCableEndpoint();
+  void StartVbCableSetupLocked();
+  void PollVbCableSetup();
+  std::future<VbCableSetup> vb_cable_job_;
+  std::atomic<VbCableSetup> vb_cable_state_{VbCableSetup::idle};
+  SessionMicrophoneDefaults session_microphone_defaults_;
+  struct PendingMicrophone {
+    std::string controller;
+    uint32_t request;
+    std::weak_ptr<PeerEventHandler> source;
+  };
+  std::optional<PendingMicrophone> pending_microphone_;
+#endif
   std::string incoming_microphone_controller_;
   uint32_t incoming_microphone_request_ = 0;
   int RequestSingleDevicePresence(const std::string& remote_id,
                                   const char* password, bool remember_password);
   bool CanRegisterDevice();
+  void TickSignalReconnect();
   int ForceSignalReconnect(bool register_device = false);
 
   void HandleRecentConnections();
@@ -192,14 +194,24 @@ class GuiRuntime : protected gui_detail::GuiState {
   bool IsAuthorizedController(const std::string& remote_id);
   void InitializeTrustedDevices(const std::filesystem::path& directory);
   bool PublishSharedIdentity(bool include_config = false);
-  bool PrepareSharedGuiIdentity(bool import_existing,
-                                std::string* error_out = nullptr);
+#ifdef _WIN32
+  bool AttachExistingGuiIdentity(bool interactive, std::string& error);
+  bool PrepareUnattendedLan();
+  bool SetGuiAutostart(bool enabled, std::string& error);
+#endif
   bool TrustedControllerAllowed(const std::string& remote_id);
   bool BeginControllerTrust(const std::string& remote_id, PeerEventHandler* events);
   void ForgetControllerTrust(const std::string& remote_id, PeerEventHandler* events);
   bool HandleDeviceTrustMessage(const std::string& remote_id, PeerEventHandler* events,
                                const char* data, size_t size);
   void TickControllerTrust();
+  void HandleSessionUnlockMessage(const std::string& id, PeerEventHandler* events,
+                                  const nlohmann::json& message);
+  void SubmitSessionUnlock(const std::shared_ptr<RemoteSession>& session,
+                           std::shared_ptr<unlock::Secret> password, bool remember);
+#if defined(_WIN32) || (defined(__linux__) && !defined(__OHOS__))
+  void TickSessionUnlock();
+#endif
   std::optional<TrustedDevices::Device> VerifiedController(const std::string& remote_id);
   bool TrustController(const std::string& remote_id, const std::string& expected_key);
   bool AddTrustedDevice(const TrustedDevices::Device& device);
@@ -213,6 +225,16 @@ class GuiRuntime : protected gui_detail::GuiState {
     std::string early_host_info;
     const char* failure_reason = nullptr;
     std::chrono::steady_clock::time_point deadline{}, next_challenge{};
+    std::optional<std::chrono::steady_clock::time_point> rejection_close_at;
+    bool supports_rejection_notice = false;
+#if defined(_WIN32) || (defined(__linux__) && !defined(__OHOS__))
+    std::shared_ptr<unlock::HostExchange> unlock;
+#ifdef __linux__
+    std::string locked_session;
+#endif
+    bool locked_on_connect = false;
+    bool unlock_requested = false;
+#endif
     bool pending = false, invalid = false, closing = false, capable = false;
     bool IsTrusted(const TrustedDevices* devices) const {
       return devices && !invalid && !closing && verified &&
@@ -253,14 +275,14 @@ class GuiRuntime : protected gui_detail::GuiState {
       const std::string& remote_id);
   // UI thread: send mapped mouse/keyboard input to the current control target,
   // or every connected session while that target leads DeskHub group control.
-  void SendRemoteInput(RemoteAction action, float wheel_delta = 0);
+  void SendRemoteInput(RemoteAction action, float wheel_delta = 0, bool precise_scroll = false);
   InputOutcome ApplyRemoteInput(const std::string& remote_id, const RemoteAction& action);
   void HandleAutomation(const std::string& remote_id, const nlohmann::json& request);
   DesktopAutomation desktop_automation_;
   std::mutex automation_mutex_;
   std::deque<std::function<void()>> automation_tasks_;
   bool automation_closing_ = false;
-  InputOutcome InjectRemoteMouse(const RemoteAction& action, int display);
+  InputOutcome InjectRemoteMouse(const std::string& remote_id, RemoteAction action, int display);
   std::string gallery_group_control_id_;
   uint64_t pointer_sequence_ = 0;  // UI thread, shared by group-control recipients.
 
@@ -307,7 +329,20 @@ class GuiRuntime : protected gui_detail::GuiState {
   std::string BuildHostInformation(bool advertise_trust = false,
       const std::vector<DisplayResolutionPreference>& preferences = {});
   void AnnounceHostCapabilities(const std::string& id);
+  void SendHostInformation(const std::string& id, std::string message);
+#ifdef __APPLE__
+  void SyncMacKeyboardInput(const std::vector<std::string>& controllers);
+  std::mutex mac_host_information_mutex_;
+#endif
 #ifdef _WIN32
+  bool WaitingForPrivacyDisplay();
+  bool DeferDisplayPublication();
+  std::atomic<bool> display_publication_pending_{false};
+  std::atomic<bool> frontend_auto_display_off_{false};
+  std::atomic<bool> frontend_preparing_display_off_{false};
+  std::optional<bool> local_display_off_pending_sent_;
+  // Accessed only by the serialized remote input worker.
+  std::unordered_map<std::string, LockedMouseMotion> locked_mouse_motion_;
   std::shared_ptr<LocalHostChannel> local_host_;
   std::atomic<bool> local_gui_ready_{false};
   std::mutex local_host_state_mutex_;
@@ -324,6 +359,7 @@ class GuiRuntime : protected gui_detail::GuiState {
   std::atomic<bool> local_host_profile_dirty_{true};
   nlohmann::json pending_local_config_;
   HostIpPolicy host_ip_policy_;
+  bool reconcile_host_lan_policy_ = false;
   uint64_t host_ip_policy_deadline_ = 0;
   uint64_t next_local_config_request_ = 0;
   bool local_config_sent_ = false;
@@ -350,8 +386,13 @@ class GuiRuntime : protected gui_detail::GuiState {
   std::mutex privacy_commands_mutex_;
   std::deque<std::pair<std::string, PrivacyCommand>> privacy_commands_;
   // 电源命令先回执再执行；延迟给可靠回执照留出送达时间。
-  // 到期执行前必须用当前状态复核，托管或授权变化后不得执行。
-  RemotePowerCommandQueue power_commands_;
+  struct PendingPowerCommand {
+    std::string remote_id;
+    PowerCommand command;
+    uint64_t execute_at;
+  };
+  std::mutex power_commands_mutex_;
+  std::deque<PendingPowerCommand> power_commands_;
   struct PendingDisplayResolution {
     std::string remote_id;
     std::weak_ptr<PeerEventHandler> source;

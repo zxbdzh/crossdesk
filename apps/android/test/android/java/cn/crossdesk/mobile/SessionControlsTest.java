@@ -139,7 +139,7 @@ public class SessionControlsTest {
             SessionControls controls=controls(new Actions());
             MobileUi ui=new MobileUi(controls.getContext());
             FrameLayout parent=new FrameLayout(controls.getContext());
-            RemoteVideoView remote=new RemoteVideoView(controls.getContext(),null);
+            RemoteVideoView remote=new RemoteVideoView(controls.getContext(),(RemoteVideoView.Session)null);
             SessionVideoArea area=new SessionVideoArea(remote,ui);
             controls.attachGamePad(null,remote);
             controls.attachMouseBar(area,new VirtualMouseBar(ui,remote.mouseInput));
@@ -613,7 +613,7 @@ public class SessionControlsTest {
             Context context=controls.getContext();
             MobileUi ui=new MobileUi(context);
             FrameLayout parent=new FrameLayout(context);
-            RemoteVideoView remote=new RemoteVideoView(context,null);
+            RemoteVideoView remote=new RemoteVideoView(context,(RemoteVideoView.Session)null);
             VirtualMouseBar mouseBar=new VirtualMouseBar(ui,remote.mouseInput);
             SessionVideoArea area=new SessionVideoArea(remote,ui);
             parent.addView(area,new FrameLayout.LayoutParams(-1,-1));

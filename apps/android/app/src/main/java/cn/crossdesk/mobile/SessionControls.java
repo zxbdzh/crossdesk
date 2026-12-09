@@ -19,6 +19,11 @@ final class SessionControls extends FrameLayout {
         void disconnect(); void display(); void clipboard(); void key(int code);
         void chord(int code,int[] modifiers); void shortcut(int code); void text(String value); void mute(); void mouse();
         default boolean textEdit(int deletions,String value){return false;}
+        default boolean layoutTextEnabled() { return false; }
+        // 共享麦克风：能力与状态由真实会话提供，面板按需显示入口。
+        default void toggleMicrophone() { }
+        default boolean microphoneAvailable() { return false; }
+        default boolean microphoneSharing() { return false; }
         void videoSettings(int field,int value);
         void retryVideoSettings();
         default void displayResolution(RemoteDisplayResolutions.Mode mode) { }
@@ -268,6 +273,7 @@ final class SessionControls extends FrameLayout {
         attachGamePad(session, video, null);
     }
 
+    boolean gameModeActive() { return gameActive; }
     private void toggleNativeTouch() {
         boolean enabled = !gameVideo.nativeTouchEnabled();
         if (inputDefaults != null) inputDefaults.edit().putBoolean("nativeTouch", enabled).apply();
@@ -302,7 +308,7 @@ final class SessionControls extends FrameLayout {
         gameActive = active;
         gameVideo.setGameMode(gameActive);
         if (gamePad == null) {
-            gamePad = new GamePadView(getContext(), gameSession);
+            gamePad = new GamePadView(getContext(), gameSession, gameVideo);
             addView(gamePad, 0, new LayoutParams(-1, -1));
         }
         gamePad.setVisibility(gameActive && waiting.getVisibility() == GONE ? VISIBLE : GONE);
@@ -344,8 +350,10 @@ final class SessionControls extends FrameLayout {
     private void positionMouse(){
         if(mouseBar==null)return;
         // 面板打开时临时隐藏鼠标条，避免分指输入穿过模态面板。
-        boolean visible=drawer==null&&VirtualMousePreference.shown(mouseBarEnabled(),gameActive,
-                gameVideo!=null&&gameVideo.nativeTouchEnabled(),pictureInPicture,waiting.getVisibility()!=GONE);
+        // 查看模式不显示指针；面板打开时临时隐藏，避免分指输入穿过模态面板。
+        boolean visible=drawer==null&&(gameSession==null||!gameSession.isViewOnly())
+                &&VirtualMousePreference.shown(mouseBarEnabled(),gameActive,pictureInPicture,
+                waiting.getVisibility()!=GONE);
         if (!visible) {
             if (mouseBar.getVisibility() == VISIBLE) cancelMouseInput();
             mouseBar.setVisibility(GONE);
@@ -506,6 +514,17 @@ final class SessionControls extends FrameLayout {
         settingRows.clear();
     }
 
+    // 官方新增的输入路由接口，映射到自用抽屉/面板状态。
+    boolean menuOpen() { return drawer != null; }
+    boolean acceptsTouchpadScroll() { return drawer == null && waiting.getVisibility() != GONE; }
+    boolean acceptsRemappedMouseButton() {
+        return acceptsTouchpadScroll() && !keyboard.isOpen() && !gameActive;
+    }
+    void dismissPanelOnBack() {
+        if (menuOpen()) closeMenu();
+        else closeKeyboard();
+    }
+    void refreshMicrophone() { if (menuPage != null) refreshMenu(menuPage); }
     private void closeMenu(){
         if(drawer==null)return;
         clearPage();
@@ -743,6 +762,11 @@ final class SessionControls extends FrameLayout {
         quickButton(tools,"folder","发送文件",PANEL_TEXT,false,()->openLocalTool(actions::sendFile));
         quickButton(tools,"clipboard","剪贴板",PANEL_TEXT,false,()->openLocalTool(actions::clipboard));
         quickButton(tools,"keyboard","键盘",PANEL_TEXT,false,()->{closeMenu();toggleKeyboard();});
+        if(actions.microphoneAvailable()){
+            boolean sharing=actions.microphoneSharing();
+            quickButton(tools,"microphone",sharing?"停止共享麦克风":"共享麦克风",
+                    PANEL_TEXT,sharing,()->{actions.toggleMicrophone();refreshMenu(Page.PANEL);});
+        }
         ui.gap(body,6);
         LinearLayout row=ui.row();
         body.addView(row,new LinearLayout.LayoutParams(-1,-2));

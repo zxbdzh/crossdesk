@@ -1,68 +1,66 @@
 package cn.crossdesk.mobile;
 
-/**
- * 双指区分滚轮与捏合，三指及以上留给本地画面平移。
- *
- * <p>只比较质心位移和指距变化会把“两指同向但起手不同步”的滑动误判成捏合：
- * 两指分别移动 3/22dp 时质心只走 12.5dp，指距却变了 19dp。因此还比较两指
- * 各自的运动方向：同向判滚动，反向判捏合；起手时另一指还没给出方向，先留在
- * 灰区，确认后再锁定动作，直到触点组合改变或手势取消。
- */
+/** 双指区分滚轮与捏合，三指及以上留给本地画面平移。 */
 final class TwoFingerGesture {
     enum Mode { UNDECIDED, SCROLL, PINCH, PAN }
 
+    // 两指都得有可辨认的同向位移，不能把近乎静止手指的抖动当成跟拖。
+    private static final float CO_TRAVEL_SLOP_FRACTION = .2f;
+    private static final float CO_TRAVEL_MOVE_FRACTION = .125f;
+    private static final float CO_TRAVEL_MIN_COSINE = .8f;
+    // 同向证据不足时，指距变化须明显大于质心位移才锁定捏合。
+    private static final float PINCH_SPAN_RATIO = 1.25f;
+    // When one finger has barely started, wait for a larger span change before
+    // deciding this is a one-finger-anchored pinch rather than staggered scrolling.
+    private static final float ANCHORED_PINCH_SLOP_MULTIPLIER = 2f;
+
     private final float scrollSlop;
-    private final float directionSlop;
     private final float pinchSlop;
-    private float startFocalX, startFocalY, startSpan;
-    private float startX1, startY1, startX2, startY2;
+    private float startX0, startY0, startX1, startY1, startSpan;
     private Mode mode = Mode.UNDECIDED;
 
     TwoFingerGesture(float scrollSlop, float pinchSlop) {
         this.scrollSlop = scrollSlop;
-        // 单指位移超过半个滚动阈值，方向才算可信，避免抖动参与分类。
-        this.directionSlop = scrollSlop * .5f;
         this.pinchSlop = pinchSlop;
     }
 
-    /** 触点组合变化时重建基线；x1/y1、x2/y2 是参与判断的两个触点。 */
-    void begin(int contacts, float x1, float y1, float x2, float y2) {
+    void begin(int contacts, float x0, float y0, float x1, float y1) {
+        startX0 = x0;
+        startY0 = y0;
         startX1 = x1;
         startY1 = y1;
-        startX2 = x2;
-        startY2 = y2;
-        startFocalX = (x1 + x2) / 2;
-        startFocalY = (y1 + y2) / 2;
-        startSpan = span(x1, y1, x2, y2);
+        startSpan = length(x1 - x0, y1 - y0);
         // 三指平移与双指滚轮使用独立的触点组合，缩放比例不参与分类。
         mode = contacts >= 3 ? Mode.PAN : Mode.UNDECIDED;
     }
 
-    Mode update(float x1, float y1, float x2, float y2) {
+    Mode update(float x0, float y0, float x1, float y1) {
         if (mode != Mode.UNDECIDED) return mode;
 
-        float focalX = (x1 + x2) / 2, focalY = (y1 + y2) / 2;
-        float translation = (float) Math.hypot(focalX - startFocalX, focalY - startFocalY);
-        float spacing = Math.abs(span(x1, y1, x2, y2) - startSpan);
-        if (translation <= scrollSlop && spacing <= pinchSlop) return Mode.UNDECIDED;
+        float dx0 = x0 - startX0, dy0 = y0 - startY0;
+        float dx1 = x1 - startX1, dy1 = y1 - startY1;
+        float translation = .5f * length(dx0 + dx1, dy0 + dy1);
+        float spacing = Math.abs(length(x1 - x0, y1 - y0) - startSpan);
+        float move0 = length(dx0, dy0), move1 = length(dx1, dy1);
+        float slower = Math.min(move0, move1), faster = Math.max(move0, move1);
+        float dot = dx0 * dx1 + dy0 * dy1;
+        boolean bothMoving = slower >= Math.max(scrollSlop * CO_TRAVEL_SLOP_FRACTION,
+                faster * CO_TRAVEL_MOVE_FRACTION);
+        boolean movingTogether = bothMoving && dot >= CO_TRAVEL_MIN_COSINE * move0 * move1;
+        float requiredSpanChange = bothMoving ? pinchSlop : pinchSlop * ANCHORED_PINCH_SLOP_MULTIPLIER;
 
-        float d1x = x1 - startX1, d1y = y1 - startY1;
-        float d2x = x2 - startX2, d2y = y2 - startY2;
-        boolean moved1 = Math.hypot(d1x, d1y) > directionSlop;
-        boolean moved2 = Math.hypot(d2x, d2y) > directionSlop;
-        if (moved1 && moved2) {
-            // 两指位移点积为正即同向滑动；反向张开或收拢才是捏合。
-            mode = d1x * d2x + d1y * d2y >= 0 ? Mode.SCROLL : Mode.PINCH;
-        } else if (translation > scrollSlop && spacing <= pinchSlop) {
-            mode = Mode.SCROLL;
-        } else if (spacing > pinchSlop * 1.5f) {
-            // 另一指仍未移动，指距已明显拉开：按一指固定的捏合确认。
+        if (movingTogether) {
+            // 两指跟拖但起步快慢不一时，也会先改变指距；等质心跨阈值而非误锁捏合。
+            if (translation > scrollSlop) mode = Mode.SCROLL;
+        } else if (spacing > requiredSpanChange && spacing >= translation * PINCH_SPAN_RATIO) {
             mode = Mode.PINCH;
+        } else if (bothMoving && translation > scrollSlop && spacing <= translation) {
+            mode = Mode.SCROLL;
         }
         return mode;
     }
 
-    private static float span(float x1, float y1, float x2, float y2) {
-        return (float) Math.hypot(x2 - x1, y2 - y1);
+    private static float length(float x, float y) {
+        return (float) Math.hypot(x, y);
     }
 }

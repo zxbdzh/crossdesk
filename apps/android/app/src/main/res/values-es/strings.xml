@@ -142,7 +142,7 @@
     <string name="text_a73c0680db0d2e06" formatted="false">"¿Desconectar la conexión remota?"</string>
     <string name="text_a33f3804768e68ee" formatted="false">"Desconectar"</string>
     <string name="text_47ceaf502c5a05d6" formatted="false">"Nueva versión"</string>
-    <string name="text_78823e6cf1a8afe5" formatted="false">"Nueva versión disponible :v"</string>
+    <string name="text_78823e6cf1a8afe5" formatted="false">"Nueva versión disponible: v"</string>
     <string name="text_b7e58b67fa8f7e78" formatted="false">"Nueva versión disponible: v{0}"</string>
     <string name="text_ef23787ec32c5588" formatted="false">"No hay anuncios no leídos"</string>
     <string name="text_dca2c418ac967366" formatted="false">"No se puede guardar el estado de lectura localmente. Por favor inténtalo de nuevo."</string>
@@ -165,7 +165,7 @@
     <string name="text_94bc3d40defef3e9" formatted="false">"No autorizado"</string>
     <string name="text_4d0680f9efaef147" formatted="false">"No leído"</string>
     <string name="text_d1fcb66a323a16f5" formatted="false">"Servidor no conectado · Haga clic para intentar nuevamente"</string>
-    <string name="text_7eea7966c0b746c5" formatted="false">"Esta aplicación utiliza OpenFEC para la corrección de errores directos bajoCeCILL-C1.0, que proporciona garantías limitadas y limita la responsabilidad. Consulte la licencia completa para obtener más detalles."</string>
+    <string name="text_7eea7966c0b746c5" formatted="false">"Esta aplicación utiliza OpenFEC para la corrección de errores directos bajo CeCILL-C 1.0, que proporciona garantías limitadas y limita la responsabilidad. Consulte la licencia completa para obtener más detalles."</string>
     <string name="text_c611b4e50b0dbc08" formatted="false">"Identificación local "</string>
     <string name="text_97d10220f08dd7fc" formatted="false">"ID local {0}"</string>
     <string name="text_fc18a78418c04350" formatted="false">"Este dispositivo solo se usa para controlar otros dispositivos y no tiene contraseña de acceso."</string>
@@ -441,14 +441,39 @@
     <string name="text_67fd1a79584af52f" formatted="false">"Ajustes de sesión"</string>
     <string name="text_d0b0efe140f0cc9b" formatted="false">"Valores predeterminados globales"</string>
     <string name="text_4feba0a7897ea788" formatted="false">"Usar ajustes específicos del dispositivo"</string>
+    <string name="text_001b6984b9c4a055" formatted="false">"Activar imagen en imagen al cambiar de aplicación"</string>
+    <string name="text_318d2d2f701557c7" formatted="false">"Tras ampliar, arrastra con tres dedos para mover la imagen."</string>
+    <string name="text_98bb56f75aa477fa" formatted="false">"Los botones del ratón virtual siguen al puntero"</string>
+    <string name="text_f6911c8b654def21" formatted="false">"Escritorio remoto: toca para hacer clic, arrastra para mover, mantén pulsado o toca con dos dedos para hacer clic derecho, pellizca para ajustar el zoom, desliza con dos dedos para desplazarte y arrastra con tres dedos para mover la imagen ampliada."</string>
+    <string name="text_39c8af4ccad1b4c1" formatted="false">"Girar pantalla automáticamente"</string>
+    <string name="text_373755be8efae9c8" formatted="false">"En sesiones a pantalla completa en el teléfono, activa esta opción para seguir la orientación del teléfono o desactívala para mantener la pantalla en horizontal."</string>
+    <string name="text_c8f69c743398c634" formatted="false">"Editar controles de juego"</string>
+    <string name="text_66fa8c7999229c6f" formatted="false">"Solo visualización"</string>
+    <string name="text_fe51a8c86091b1e6" formatted="false">"Proxy HTTP"</string>
+    <string name="text_77ce4903b926b0cc" formatted="false">"Deja el campo vacío para conectarte directamente."</string>
+    <string name="text_d6c060d1b567d3bd" formatted="false">"Dirección de proxy no válida. Introduzca un proxy HTTP, como proxy.example:8080."</string>
+    <string name="text_9f0b7c7fbade8279" formatted="false">"Actualización del servidor en curso"</string>
+    <string name="text_90b001274cc77c26" formatted="false">"Copiar ID de diagnóstico"</string>
+    <string name="text_cce28dd1fcdf0c1e" formatted="false">"Copiado al portapapeles"</string>
+    <string name="text_86ee28991b99141f" formatted="false">"No se pudo copiar. Inténtalo de nuevo"</string>
+    <string name="text_4ea3d61fff6e2cb9" formatted="false">"Copiar detalles del último error"</string>
+    <string name="text_665a97a8464abeb9" formatted="false">"Usar el proxy para sesiones remotas"</string>
+    <string name="text_ef7c68a91bd4bc86" formatted="false">"Proxy de red"</string>
+    <string name="text_22a891b6471e965c" formatted="false">"Compruebe el proxy y las credenciales."</string>
+    <string name="text_b8d7c9534d54bf8d" formatted="false">"No se pudo obtener una dirección de retransmisión mediante el proxy"</string>
+    <string name="text_2a59deab3344bfe0" formatted="false">"Compartir micrófono"</string>
+    <string name="text_95be7e209c430dbd" formatted="false">"Dejar de compartir el micrófono"</string>
+    <string name="text_ee9ebe523d4205f8" formatted="false">"Conectando…"</string>
+    <string name="text_989c8ef2b1af367b" formatted="false">"Otra sesión está compartiendo un micrófono. Inténtalo más tarde."</string>
+    <string name="text_30e6acee013bae58" formatted="false">"El micrófono virtual del equipo remoto no está disponible. Revisa sus dispositivos de audio y vuelve a intentarlo."</string>
+    <string name="text_a4348376c4aaa42e" formatted="false">"No se puede usar este micrófono. Revisa la entrada predeterminada y el permiso del micrófono en este equipo."</string>
+    <string name="text_151d2bfd6318f62f" formatted="false">"No se pudo conectar el micrófono. Haz clic para reintentar."</string>
     <string name="text_2b9c2ab0af23a4b7" formatted="false">"Archivos recibidos"</string>
     <string name="text_6bdb4435095e5d28" formatted="false">"Guardando…"</string>
     <string name="text_98bf23eaa25755d3" formatted="false">"Procesados: {0}/{1}"</string>
     <string name="text_7a8c946f6070b30c" formatted="false">"Fallidos: {0}"</string>
-    <string name="text_318d2d2f701557c7" formatted="false">"Tras ampliar, arrastra con tres dedos para mover la imagen."</string>
     <string name="text_aa3a904604cb35cc" formatted="false">"Entrada de texto"</string>
     <string name="text_99e233a5db3f97ef" formatted="false">"Modo de combinación"</string>
-    <string name="text_f6911c8b654def21" formatted="false">"Escritorio remoto: toca para hacer clic, arrastra para mover, mantén pulsado o toca con dos dedos para hacer clic derecho, pellizca para ajustar el zoom, desliza con dos dedos para desplazarte y arrastra con tres dedos para mover la imagen ampliada."</string>
     <string name="text_08b54448fc64e0b5" formatted="false">"Posición de la barra lateral"</string>
     <string name="text_6a24b14f33c72be4" formatted="false">"Izquierda"</string>
     <string name="text_1cf1d4d0b24b0b16" formatted="false">"Derecha"</string>
@@ -474,7 +499,6 @@
     <string name="text_3c0d93f66b28da96" formatted="false">"Mostrar todas las ventanas"</string>
     <string name="text_5a767b28ce1b0564" formatted="false">"Salir del control remoto"</string>
     <string name="text_5809b1531fd7298a" formatted="false">"Girar pantalla"</string>
-    <string name="text_66fa8c7999229c6f" formatted="false">"Solo visualización"</string>
     <string name="text_c12f385dbcc8ac3c" formatted="false">"Modo de imagen en imagen"</string>
     <string name="text_afb63a620bdcff15" formatted="false">"Seguridad"</string>
     <string name="text_949926cfe6197f3c" formatted="false">"Periféricos"</string>

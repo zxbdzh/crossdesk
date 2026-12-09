@@ -26,7 +26,7 @@ public class TwoFingerWheelInputTest {
         Input(boolean relative, boolean virtualMouse) throws Exception {
             Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
             density = context.getResources().getDisplayMetrics().density;
-            view = new RemoteVideoView(context, null);
+            view = new RemoteVideoView(context, (RemoteVideoView.Session) null);
             view.setRelative(relative);
             view.pointerSink = (x, y, flag, wheel) -> wheels.add(new float[]{x, y, flag, wheel});
             Field sender = RemoteMouseInput.class.getDeclaredField("sender");

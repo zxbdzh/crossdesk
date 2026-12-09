@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -42,12 +43,9 @@ enum ControlType {
   microphone_status = 19,
   cursor_image = 20,
   display_windows = 21,
-  // 22 起为新增的远程电源协议，避开已发布的 18-21。
+  // 官方已占用 20/21 给 cursor_image/display_windows，fork 的电源命令顺延到 22/23。
   power_command = 22,
   power_status = 23,
-  // 控制端在连接建立后立即声明本次连接用途；电源专用连接据此在
-  // 任何消息到达前就排除屏幕与声音采集，不依赖电源命令的到达时机。
-  controller_intent = 24,
 };
 
 enum class MicrophoneState { off, ready, busy, unavailable };
@@ -79,10 +77,17 @@ inline constexpr float kMaxRelativeMouseDelta = 10000.0f;
 // stationary is used only in reconstructed host frames.
 enum class TouchPhase { down, move, up, cancel, stationary };
 inline constexpr int kMaxTouchContacts = 10;
+enum PenFlags { pen_barrel = 1, pen_eraser = 2 };
+struct PenSample {
+  float pressure;  // Normalized to [0, 1].
+  int tilt_x, tilt_y;  // Degrees from perpendicular, in display coordinates.
+  int flags;
+};
 struct TouchContact {
   int id;
   TouchPhase phase;
   float x, y;  // Normalized within the selected display.
+  std::optional<PenSample> pen{};
 };
 
 struct Mouse {
@@ -95,6 +100,8 @@ struct Mouse {
   // Displacement in host display pixels, read when relative && flag == move.
   float dx;
   float dy;
+  // Signed 1/120-notch units for precise scrolling. Zero uses legacy steps (s).
+  int wheel_delta;
 };
 
 struct Key {
@@ -156,6 +163,20 @@ struct CursorState {
   // embedded pointer from a hidden pointer and an unavailable sample.
   CursorRenderMode render_mode;
   CursorHiddenReason hidden_reason;
+  uint64_t image_id;  // Zero selects the semantic cursor.
+};
+
+inline constexpr uint32_t kMaxCursorImageEdge = 256;
+inline constexpr std::size_t kMaxCursorImageBase64 = 64 * 1024;
+
+struct CursorImage {
+  uint64_t image_id = 0;
+  uint32_t width = 0;
+  uint32_t height = 0;
+  int32_t hotspot_x = 0;
+  int32_t hotspot_y = 0;
+  float scale_factor = 1.0f;
+  std::string data;  // Base64-encoded PNG.
 };
 
 enum class HostPlatform { Unknown, Windows, MacOS, Linux, IOS, Android, HarmonyOS };
@@ -184,17 +205,28 @@ struct HostInfo {
   bool supports_video_codec_status;
   bool supports_text_input;
   bool supports_relative_mouse;
+  bool supports_precise_wheel;
+  bool supports_display_windows;
+  bool supports_display_input;
+  bool supports_separate_display_cursor;
+  bool display_windows_reported;  // The host explicitly advertised support or lack of it.
   bool supports_native_touch;
+  bool supports_native_pen;
+  bool uses_wayland_pointer;  // True only when the active mouse controller uses the Wayland portal.
   bool supports_deskhub_preview;
   bool supports_deskhub_resolution;
   bool supports_deskhub_fps15;
   bool supports_deskhub_bandwidth;
   // Optional; legacy peers keep the original single-file transfer UI.
   bool supports_file_browser;
+  bool supports_chunked_clipboard_text;
   bool supports_file_clipboard;
   int file_clipboard_version;
   // 可选能力；旧版被控端和未开启远程电源设置的设备为 false。
   bool supports_power_control;
+  // A controller advertises this after its cursor receiver is ready.
+  bool supports_cursor_image;
+  bool wayland_share_ended;  // The host needs a new portal session to resume capture.
 };
 
 struct ServiceStatus {
@@ -235,6 +267,7 @@ struct VideoSettings {
 
 struct VideoCodecStatus {
   char encoder[128];
+  char hevc_timeout_stream[128];
 };
 
 // request_id 由控制端生成，用于把回执与本次操作对应起来。
@@ -247,15 +280,6 @@ struct PowerStatus {
   uint32_t request_id;
   bool accepted;
   char reason[128];
-};
-
-// 连接用途声明。power_only 为 true 时被控端不得启动屏幕或声音采集。
-// 控制端发送 ack=false 的声明，被控端收到后以 ack=true 回显确认：
-// 只有收到确认，控制端才能确认对端已按专用连接处理并继续发送电源指令。
-// 旧版控制端不发送该消息，仍以 host_infomation 作为普通远控声明。
-struct ControllerIntent {
-  bool power_only;
-  bool ack;
 };
 
 inline bool ValidVideoSettings(const VideoSettings& settings) {
@@ -285,14 +309,17 @@ struct RemoteAction {
     VideoCodecStatus vcs;
     PowerCommand pw;
     PowerStatus pws;
-    ControllerIntent ci;
   };
 
   // Optional order of pointer events across the motion and reliable streams.
   uint64_t pointer_sequence = 0;
+  int mouse_display = -1;  // An absolute pointer target, or the host-selected display.
 
   // Committed UTF-8 text. Kept outside the POD union for automatic ownership.
   std::string text;
+  CursorImage cursor_bitmap;
+  std::vector<int> window_displays;
+  bool separate_display_cursor = false;
   // Changed contacts in one sampling frame. An empty frame cancels the gesture.
   std::vector<TouchContact> contacts;
   int touch_display = 0;

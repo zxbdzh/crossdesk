@@ -349,7 +349,9 @@ final class RemoteKeyboard extends LinearLayout {
         // The same bottom two rows keep their geometry on both pages.
         int rowHeight=Math.max(1,(height-ui.dp(8))/5);
         keys.addView(keyRow(functions?new String[]{"⇧","←","↓","↑","→","PgUp","PgDn","⌫"}:new String[]{"⇧","z","x","c","v","b","n","m","⌫"}),new LayoutParams(-1,rowHeight));
-        keys.addView(keyRow(new String[]{"Ctrl","Win","Alt","空格","Enter"}),new LayoutParams(-1,rowHeight));
+        keys.addView(keyRow(hostPlatform.equals("windows")
+                ? new String[]{"Ctrl","Start","Win","Alt","空格","Enter"}
+                : new String[]{"Ctrl","Win","Alt","空格","Enter"}),new LayoutParams(-1,rowHeight));
     }
     private final class LandscapeKeyScroll extends ScrollView {
         final LinearLayout keyFace=ui.column(), indicators=ui.row();
@@ -503,7 +505,9 @@ final class RemoteKeyboard extends LinearLayout {
         int modifier=modifier(value);
         String label=shift&&value.length()==1?shifted(value):value;
         if(modifier!=0&&landscape)label=RemoteShortcuts.modifierName(modifier,hostPlatform);
-        else if(value.equals("Win")||value.equals("Alt"))label=RemoteShortcuts.modifierName(modifier,hostPlatform);
+        else if(value.equals("Start"))label="Win";
+        else if(value.equals("Win"))label=hostPlatform.equals("windows")?"Win+":RemoteShortcuts.modifierName(91,hostPlatform);
+        else if(value.equals("Alt"))label=RemoteShortcuts.modifierName(18,hostPlatform);
         else if(landscape&&value.equals("空格"))label="Space";
         else if(landscape&&value.equals("⌫"))label="⬅";
         else if(landscape&&value.length()==1&&!shift)label=value.toUpperCase(java.util.Locale.ROOT);
@@ -531,12 +535,22 @@ final class RemoteKeyboard extends LinearLayout {
     }
     private void key(String value){
         stopRepeat();
+        if(value.equals("Start")){clearKeyModifiers();actions.key(91);return;}
         int modifier=modifier(value);
         if(modifier!=0){
             if(!modifiers.add(modifier))modifiers.remove(modifier);
             keyViews.forEach(this::updateKeyFace);return;
         }
-        actions.chord(keyCode(value),modifiers.stream().mapToInt(Integer::intValue).toArray());
+        int code=keyCode(value);
+        boolean shift=modifiers.contains(16);
+        // 非 Windows 被控端把普通按键当文本交给系统输入法，其余仍走按键事件。
+        if (!hostPlatform.equals("windows") && value.length() == 1 && KeyMap.ascii(value.charAt(0)) != 0
+                && (modifiers.isEmpty() || shift && modifiers.size() == 1)
+                && actions.layoutTextEnabled()) {
+            actions.text(shift ? shifted(value) : value);
+        } else {
+            actions.chord(code,modifiers.stream().mapToInt(Integer::intValue).toArray());
+        }
         consumeKeyModifiers();
     }
     private static int keyCode(String value){
