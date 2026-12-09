@@ -106,7 +106,7 @@ private:
   void SendToPeers(const std::string& text);
   void SendDeferredLocalText();
   bool HasLocalRecipient();
-  // events_enabled_ 管生命周期，sync_enabled_ 管用户开关，两者都满足才处理剪贴板。
+  // events_enabled_ 管生命周期，sync_generation_ 管用户开关（0 为关闭），两者都满足才处理剪贴板。
   bool Enabled() const {
     return events_enabled_.load(std::memory_order_acquire) &&
         sync_generation_.load(std::memory_order_acquire) != 0;

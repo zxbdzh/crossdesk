@@ -136,7 +136,8 @@ void ClipboardController::ReceiveWeb(const char* data, size_t size,
   const bool hello = kind == clip::kHello && !request && size == clip::kHeaderBytes &&
                      clip::Read32(data + 8) == clip::kVersion && !clip::Read32(data + 12);
   // 关闭同步时只保留握手，内容帧直接丢弃；重新打开后同一条通道仍可继续使用。
-  if (!hello && !sync_enabled_.load(std::memory_order_acquire)) return;
+  // 开关状态统一由 sync_generation_ 表达（0 为关闭），与官方同步后的 Enabled() 一致。
+  if (!hello && sync_generation_.load(std::memory_order_acquire) == 0) return;
   std::shared_ptr<WebSession> session;
   std::string message;
   const auto generation = sync_generation_.load();
