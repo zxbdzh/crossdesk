@@ -1014,6 +1014,9 @@ function setup_targets()
             add_includedirs("apps/desktop/src/platform/windows/service",
                 "apps/desktop/src/platform/windows/screen_capturer")
             add_links("Advapi32", "Wtsapi32", "Ole32", "Userenv")
+            -- crossdesk_ui 以 optimize=smallest 编译，xmake 会追加 /GL；最终链接必须显式 /LTCG，
+            -- 否则 link.exe 自动重启一次 LTCG 后在 CI 上无输出直接失败。
+            add_ldflags("/LTCG")
             add_deps("wgc_plugin", "crossdesk_service", "crossdesk_session_helper")
             if not is_config("CROSSDESK_PORTABLE", true) then
                 add_deps("crossdesk_unlock", {inherit = false})
