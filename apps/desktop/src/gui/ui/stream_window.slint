@@ -1021,6 +1021,7 @@ export component StreamWindow inherits Window {
     callback toggle-privacy;
     callback toggle-audio;
     in property <bool> clipboard-globally-enabled: true;
+    // clipboard-enabled 已在音频开关旁声明（自用版），此处不再重复
     in property <string> clipboard-save-error;
     callback toggle-clipboard;
     callback toggle-microphone;
