@@ -234,7 +234,8 @@ void DownloadPackage(const Artifact& artifact, const fs::path& destination,
     client.set_connection_timeout(10);
     client.set_read_timeout(30);
     client.set_write_timeout(10);
-    client.set_max_timeout(30 * 60 * 1000);
+    // x86 用 cpp-httplib v0.22.0，其 time_t 重载缺少实现，必须走 chrono 重载。
+    client.set_max_timeout(std::chrono::minutes(30));
     // 上游源直出文件，不允许跳转；GitHub Releases 等镜像会 302 到 CDN。
     client.set_follow_location(CROSSDESK_UPDATE_FOLLOW_REDIRECTS != 0);
 #if defined(__linux__)
