@@ -1,18 +1,22 @@
 package cn.crossdesk.mobile;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 
-/** Applies the selected orientation policy for the whole remote session. */
 final class RemoteOrientation {
+    static final String AUTO_ROTATE = "autoRotate";
     private final Activity activity;
     private boolean autoLandscape;
     private boolean fullScreenPhone;
     /** 本次会话的临时方向覆盖；null 表示沿用会话默认策略，不写入设置。 */
     private Integer override;
 
-    RemoteOrientation(Activity activity) {
-        this.activity = activity;
+    RemoteOrientation(Activity activity) { this.activity = activity; }
+
+    static boolean enabled(SharedPreferences profile, SharedPreferences global) {
+        // Older versions only stored a global landscape lock, including for device profiles.
+        return profile.getBoolean(AUTO_ROTATE, !global.getBoolean("autoLandscape", false));
     }
 
     void begin(boolean autoLandscape, boolean fullScreenPhone) {

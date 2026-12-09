@@ -27,7 +27,7 @@ public class TwoFingerTapInputTest {
         Input(boolean relative) throws Exception {
             Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
             density = context.getResources().getDisplayMetrics().density;
-            view = new RemoteVideoView(context, null);
+            view = new RemoteVideoView(context, (RemoteVideoView.Session) null);
             view.setRelative(relative);
             Field sender = RemoteMouseInput.class.getDeclaredField("sender");
             sender.setAccessible(true);

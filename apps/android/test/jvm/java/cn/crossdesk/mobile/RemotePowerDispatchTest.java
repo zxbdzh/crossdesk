@@ -10,7 +10,7 @@ import static org.junit.Assert.*;
  */
 public class RemotePowerDispatchTest {
     private static JSONObject receipt(long id, boolean accepted, String reason) throws Exception {
-        return new JSONObject("{\"type\":21,\"power_status\":{\"request_id\":" + id
+        return new JSONObject("{\"type\":23,\"power_status\":{\"request_id\":" + id
                 + ",\"accepted\":" + accepted + ",\"reason\":\"" + reason + "\"}}");
     }
 
@@ -24,7 +24,7 @@ public class RemotePowerDispatchTest {
         long id = control.begin(true, 1000);
         assertTrue(id > 0);
 
-        assertEquals("21 回执必须进入电源处理", ControlDataDispatch.POWER_CHANGED,
+        assertEquals("23 回执必须进入电源处理", ControlDataDispatch.POWER_CHANGED,
                 dispatch(receipt(id, true, ""), control));
         assertTrue(control.feedback().contains("处理期间"));
         // accepted 只是中间态：仍在等待，不能开始新请求。

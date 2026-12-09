@@ -100,6 +100,37 @@ public class RemoteViewportTest {
         assertEquals(0,viewport.offsetY(),EPSILON);
     }
 
+    @Test public void zoomedAbsolutePointerRevealsTheRightAndBottomEdgesWithoutAKeyboard() {
+        RemoteViewport viewport = new RemoteViewport();
+        viewport.fit(1000, 600, 1000, 600);
+        assertFalse(viewport.panForAbsolutePointer(990, 590, 18));
+        viewport.zoomBy(2, 500, 300);
+        assertTrue(viewport.panForAbsolutePointer(990, 590, 18));
+        assertEquals(-8, viewport.offsetX(), EPSILON);
+        assertEquals(-8, viewport.offsetY(), EPSILON);
+
+        viewport.setFixedPicture(true);
+        assertFalse(viewport.panForAbsolutePointer(990, 590, 18));
+        assertEquals(-8, viewport.offsetX(), EPSILON);
+        assertEquals(-8, viewport.offsetY(), EPSILON);
+    }
+
+    @Test public void rotatingClampsTheMouseTipWithoutShiftingTheFittedVideo() {
+        RemoteViewport viewport = new RemoteViewport();
+        assertFalse(viewport.fit(900, 1600, 1920, 1080));
+        assertTrue(viewport.fit(1600, 900, 1920, 1080));
+        float x = viewport.clampMouseBarX(1, 1400);
+        float y = viewport.clampMouseBarY(1, 800);
+
+        assertEquals(1400f / 1600, x, EPSILON);
+        assertEquals(800f / 900, y, EPSILON);
+        assertEquals(.5f, viewport.clampMouseBarY(.5f, 800), EPSILON);
+        viewport.fitMouseBar(x, y, 1400, 800);
+        assertEquals(0, viewport.offsetX(), EPSILON);
+        assertEquals(0, viewport.offsetY(), EPSILON);
+        assertFalse(viewport.fit(1600, 900, 1280, 720));
+    }
+
     @Test public void oddMarginsShareTheActualSurfaceCenterAtMaximumZoom() {
         RemoteViewport viewport = new RemoteViewport();
         viewport.fit(801,603,800,600);
@@ -111,66 +142,6 @@ public class RemoteViewportTest {
         assertEquals(-2699,viewport.top(),EPSILON);
         assertEquals(.5f,viewport.normalizedX(400.5f),EPSILON);
         assertEquals(.5f,viewport.normalizedY(301),EPSILON);
-    }
-
-    @Test public void landscapeKeyboardKeepsBottomTargetVisibleAndRestoresTouchMapping() {
-        RemoteViewport viewport = new RemoteViewport();
-        viewport.fit(801,401,1920,1080);
-        float normalLeft = viewport.left(), normalTop = viewport.top();
-        float normalWidth = viewport.width(), normalHeight = viewport.height();
-        float targetX = .72f, targetY = .98f;
-        float originalX = normalLeft + normalWidth * targetX;
-        float originalY = normalTop + normalHeight * targetY;
-
-        assertTrue(viewport.setKeyboardInset(245));
-        float visibleX = viewport.left() + viewport.width() * targetX;
-        float visibleY = viewport.top() + viewport.height() * targetY;
-        assertTrue("底部输入目标必须在键盘上方",visibleY < 156);
-        assertTrue(viewport.top() >= -EPSILON);
-        assertTrue(viewport.top() + viewport.height() <= 156 + EPSILON);
-        assertTrue(viewport.contains(visibleX,visibleY));
-        assertFalse("触摸底部目标时不能改变画面坐标",viewport.panForAbsolutePointer(visibleX,visibleY,18));
-        viewport.panForPointer(targetX,targetY,targetY,2,18);
-        assertEquals(targetX,viewport.normalizedX(visibleX),EPSILON);
-        assertEquals(targetY,viewport.normalizedY(visibleY),EPSILON);
-
-        assertTrue(viewport.setKeyboardInset(0));
-        assertEquals(normalLeft,viewport.left(),EPSILON);
-        assertEquals(normalTop,viewport.top(),EPSILON);
-        assertEquals(normalWidth,viewport.width(),EPSILON);
-        assertEquals(normalHeight,viewport.height(),EPSILON);
-        assertTrue(viewport.contains(originalX,originalY));
-        assertEquals(targetX,viewport.normalizedX(originalX),EPSILON);
-        assertEquals(targetY,viewport.normalizedY(originalY),EPSILON);
-    }
-
-    @Test public void landscapeKeyboardUsesSessionDirectionWhenRightRailMakesVideoNarrow() {
-        RemoteViewport viewport = new RemoteViewport();
-        viewport.fit(340,400,1920,1080,true);
-        float bottom=viewport.top()+viewport.height();
-        viewport.setKeyboardInset(250);
-        assertTrue(viewport.top()+viewport.height()<=150+EPSILON);
-        viewport.setKeyboardInset(0);
-        assertEquals(bottom,viewport.top()+viewport.height(),EPSILON);
-    }
-
-    @Test public void keyboardAvoidanceIsLimitedToAnUnpannedLandscapeViewWithoutMouseBar() {
-        RemoteViewport viewport = new RemoteViewport();
-        viewport.fit(800,400,1920,1080);
-        viewport.setKeyboardInset(200);
-        assertTrue(viewport.displayScale() < 1);
-        viewport.setMouseBarVisible(true);
-        assertEquals(1,viewport.displayScale(),EPSILON);
-        viewport.setMouseBarVisible(false);
-        assertTrue(viewport.displayScale() < 1);
-
-        viewport.zoomBy(2,400,100);
-        assertEquals(2,viewport.displayScale(),EPSILON);
-        viewport.reset();
-        assertTrue(viewport.displayScale() < 1);
-        viewport.fit(400,800,1920,1080);
-        assertEquals(1,viewport.displayScale(),EPSILON);
-        assertEquals(0,viewport.translationY(),EPSILON);
     }
 
     @Test public void invalidGeometryAndScaleDoNotCorruptViewport() {

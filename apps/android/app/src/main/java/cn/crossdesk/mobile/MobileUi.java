@@ -135,7 +135,23 @@ final class MobileUi {
                     path(c,6,10,10,10);path(c,8,8,8,12);c.drawPoint(15,11,paint);c.drawPoint(18,9,paint);break;
                 case "keyboard":
                     c.drawRoundRect(2,5,22,19,3,3,paint);for(int y=9;y<=12;y+=3)for(int x=6;x<=18;x+=4)c.drawPoint(x,y,paint);c.drawLine(7,16,17,16,paint);break;
-                case "display":c.drawRoundRect(2,3,22,17,2,2,paint);path(c,12,17,12,21);path(c,7,21,17,21);break;
+                case "display":
+                case "monitor_eye":
+                    c.drawRoundRect(2,3,22,17,2,2,paint);
+                    path(c,12,17,12,21);
+                    path(c,7,21,17,21);
+                    if (name.equals("display")) break;
+                    Path eye = new Path();
+                    eye.setFillType(Path.FillType.EVEN_ODD);
+                    eye.moveTo(5,10);
+                    eye.quadTo(12,2,19,10);
+                    eye.quadTo(12,18,5,10);
+                    eye.close();
+                    eye.addCircle(12,10,2.3f,Path.Direction.CCW);
+                    eye.addCircle(12,10,1,Path.Direction.CW);
+                    paint.setStyle(Paint.Style.FILL);
+                    c.drawPath(eye,paint);
+                    break;
                 case "windows":
                     c.drawRoundRect(2,7,17,21,2,2,paint);path(c,7,3,21,3,21,16);break;
                 case "grid":
@@ -146,6 +162,7 @@ final class MobileUi {
                     c.drawRoundRect(2,4,22,20,2,2,paint);c.drawRoundRect(12,12,19,17,1,1,paint);break;
                 case "sliders":
                     for(int y=6;y<=18;y+=6){c.drawLine(3,y,21,y,paint);c.drawCircle(y==12?15:8,y,2,paint);}break;
+                case "microphone":c.drawRoundRect(9,2,15,14,3,3,paint);c.drawArc(5,4,19,18,0,180,false,paint);path(c,12,18,12,22);path(c,8,22,16,22);break;
                 case "audio":path(c,3,9,7,9,12,4,12,20,7,15,3,15,3,9);c.drawArc(10,5,21,19,-65,130,false,paint);break;
                 case "mouse":c.drawRoundRect(5,2,19,22,7,7,paint);path(c,12,3,12,10);break;
                 case "folder":path(c,2,19,2,5,9,5,12,8,22,8,22,19,2,19);break;
