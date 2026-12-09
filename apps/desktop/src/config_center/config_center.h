@@ -104,7 +104,6 @@ class ConfigCenter {
   int SetDaemon(bool enable_daemon);
   int SetPrivacyScreen(bool enable_privacy_screen);
   int SetPrivacyLocalUnlock(bool allowed);
-  int SetPrivacyScreenMode(PrivacyScreenMode mode);
   int SetRemotePower(bool allowed);
 #ifdef __APPLE__
   int SetAutoVirtualDisplay(bool enabled);

@@ -42,8 +42,6 @@ public:
   uint32_t event_type() const;
 
   void Initialize(bool sync_enabled);
-  // UI thread. Resume from the current OS clipboard without publishing it.
-  void SetSyncEnabled(bool enabled);
   void SetDeviceSyncEnabled(const std::string& device, bool enabled);
   void Shutdown();
   // 用户可见的文件剪贴板开关；关闭后不再对外提供或接收远端内容，
