@@ -89,6 +89,28 @@ void ClipboardController::SetSyncEnabled(bool enabled) {
   ++clipboard_revision_;
 }
 
+// 工具栏开关按设备生效：只切换该设备名下所有会话的 clipboard_sync_enabled_，
+// 关闭时推进 input_generation_ 并撤销未完成的文件提议，避免旧回调复活旧内容。
+void ClipboardController::SetDeviceSyncEnabled(const std::string& device, bool enabled) {
+  if (enabled) HandleLocalUpdate(PendingLocalUpdate());
+  std::vector<std::string> revoke;
+  {
+    std::unique_lock lock(owner_.remote_sessions_mutex_);
+    for (const auto& [id, session] : owner_.remote_sessions_) {
+      if (session->device_preference_key_ != device) continue;
+      session->clipboard_sync_enabled_ = enabled;
+      if (!enabled) {
+        ++session->input_generation_;
+        if (deferred_local_session_.lock() == session) deferred_local_session_.reset();
+        if (deferred_file_session_.lock() == session) deferred_file_session_.reset();
+        revoke.push_back(id);
+      }
+    }
+  }
+  for (const auto& id : revoke) RevokeSessionFileOffers(id);
+  if (enabled) HandleLocalUpdate();
+}
+
 void ClipboardController::Shutdown() {
   sync_generation_.store(0);
   events_enabled_.store(false, std::memory_order_release);
