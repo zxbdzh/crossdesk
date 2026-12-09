@@ -67,8 +67,6 @@ export global StreamStrings {
     in-out property <string> clipboard-disable: "Turn off clipboard sync";
     in-out property <string> clipboard-global-off: "Turn on clipboard sync in Settings first";
     in-out property <string> mute: "Mute";
-    in-out property <string> clipboard-enable: "Turn on clipboard sync";
-    in-out property <string> clipboard-disable: "Turn off clipboard sync";
     in-out property <string> select-file: "Select File to Send";
     in-out property <string> show-stats: "Show network status";
     in-out property <string> hide-stats: "Hide network status";
@@ -1023,7 +1021,6 @@ export component StreamWindow inherits Window {
     callback toggle-privacy;
     callback toggle-audio;
     in property <bool> clipboard-globally-enabled: true;
-    in property <bool> clipboard-enabled: true;
     in property <string> clipboard-save-error;
     callback toggle-clipboard;
     callback toggle-microphone;
