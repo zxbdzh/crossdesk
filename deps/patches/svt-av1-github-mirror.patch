@@ -1,0 +1,13 @@
+diff --git a/thirdparty/svt-av1/xmake.lua b/thirdparty/svt-av1/xmake.lua
+index 3b1969d..d320fda 100644
+--- a/thirdparty/svt-av1/xmake.lua
++++ b/thirdparty/svt-av1/xmake.lua
+@@ -4,6 +4,8 @@ package("svt-av1")
+     -- The main project uses Clear BSD; selected bundled files use BSD-2-Clause.
+     set_license("BSD-3-Clause-Clear")
+ 
++    -- 本地构建补丁：GitLab 在当前网络下克隆不稳定，优先用 GitHub 官方镜像（同一 commit）。
++    add_urls("https://github.com/AOMediaCodec/SVT-AV1.git")
+     add_urls("https://gitlab.com/AOMediaCodec/SVT-AV1.git")
+     add_versions("v3.0.2", "efc905a7c2ed155b3654d7968173622734eeb0c0")
+ 
