@@ -138,6 +138,13 @@ jobs:
           $nsisPluginDir = "C:\Program Files (x86)\NSIS\Plugins\x86-unicode"
           copy "${{ github.workspace }}\apps\desktop\scripts\windows\nsProcess.dll" $nsisPluginDir
 
+      - name: Apply local submodule patches
+        shell: bash
+        # 子模块补丁不进入子模块历史，构建前统一应用，与本地构建保持一致。
+        run: |
+          git -C deps/submodules/minirtc apply --check "$GITHUB_WORKSPACE/deps/patches/nvenc-d3d11-probe.patch"
+          git -C deps/submodules/minirtc apply "$GITHUB_WORKSPACE/deps/patches/nvenc-d3d11-probe.patch"
+
       - name: Build CrossDesk
         run: |
           xmake f --CROSSDESK_VERSION=${{ env.VERSION_NUM }} --USE_CUDA=true --CROSSDESK_UPDATE_FOLLOW_REDIRECTS=y -y

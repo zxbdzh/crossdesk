@@ -1,0 +1,128 @@
+diff --git a/src/media/nvcodec/nvcodec_common.cpp b/src/media/nvcodec/nvcodec_common.cpp
+index ac97a29..7d28170 100644
+--- a/src/media/nvcodec/nvcodec_common.cpp
++++ b/src/media/nvcodec/nvcodec_common.cpp
+@@ -1,5 +1,9 @@
+ #include "nvcodec_common.h"
+ 
++#ifdef _WIN32
++#include "nv_encoder_d3d11.h"
++#endif
++
+ namespace minirtc {
+ 
+ void ShowHelpAndExit(const char *szBadOption) {
+@@ -111,7 +115,7 @@ void ParseCommandLine(int argc, char *argv[], char *szInputFileName,
+   initParam = NvEncoderInitParam(oss.str().c_str(), nullptr, true);
+ }
+ 
+-bool CheckIsCudaEncodeSupported() {
++static bool CheckCudaEncodeApi() {
+   static std::optional<bool> is_hardware_acceleration_supported;
+   static std::mutex mtx_encoder;
+ 
+@@ -156,10 +160,33 @@ cudaVideoCodec CudaDecoderCodec(VideoCodecType codec) {
+   return cudaVideoCodec_NumCodecs;
+ }
+ 
++bool CheckIsCudaEncodeSupported() {
++  return CheckIsCudaEncodeSupported(VideoCodecType::H264);
++}
++
+ bool CheckIsCudaEncodeSupported(VideoCodecType codec) {
+-  if (codec == VideoCodecType::H264) return CheckIsCudaEncodeSupported();
+-  const auto probe = [](GUID guid) {
+-    if (!CheckIsCudaEncodeSupported()) return false;
++  const auto probe = [](VideoCodecType type) {
++    const GUID guid = NvEncoderGuid(type);
++    const auto supports = [guid](NvEncoder& encoder) {
++      return encoder.SupportsCodec(guid, NV_ENC_BUFFER_FORMAT_NV12) &&
++             encoder.GetCapabilityValue(guid, NV_ENC_CAPS_WIDTH_MAX) >= 1920 &&
++             encoder.GetCapabilityValue(guid, NV_ENC_CAPS_HEIGHT_MAX) >= 1080;
++    };
++#ifdef _WIN32
++    // 与实际编码顺序一致。D3D11 可用时，协商阶段无需初始化 CUDA 驱动。
++    if (LoadNvEncodeApi() != 0) return false;
++    try {
++      if (auto encoder = NvEncoderD3D11::Create(1920, 1080)) {
++        const bool available = supports(*encoder);
++        encoder->DestroyEncoder();
++        if (available) return true;
++      }
++    } catch (const std::exception& error) {
++      LOG_WARN("D3D11 NVENC capability query failed: {}", error.what());
++    }
++#endif
++    if (!CheckCudaEncodeApi()) return false;
++    if (type == VideoCodecType::H264) return true;
+     CUdevice device;
+     CUcontext context;
+     if (cuDeviceGet_ld(&device, 0) != CUDA_SUCCESS ||
+@@ -168,23 +195,23 @@ bool CheckIsCudaEncodeSupported(VideoCodecType codec) {
+     bool available = false;
+     try {
+       NvEncoderCuda encoder(context, 1920, 1080, NV_ENC_BUFFER_FORMAT_NV12, 0);
+-      available = encoder.SupportsCodec(guid, NV_ENC_BUFFER_FORMAT_NV12) &&
+-                  encoder.GetCapabilityValue(guid,
+-                                             NV_ENC_CAPS_WIDTH_MAX) >= 1920 &&
+-                  encoder.GetCapabilityValue(guid,
+-                                             NV_ENC_CAPS_HEIGHT_MAX) >= 1080;
++      available = supports(encoder);
+     } catch (const std::exception& error) {
+       LOG_WARN("NVENC codec capability query failed: {}", error.what());
+     }
+     cuCtxDestroy_ld(context);
+     return available;
+   };
++  if (codec == VideoCodecType::H264) {
++    static const bool h264 = probe(VideoCodecType::H264);
++    return h264;
++  }
+   if (codec == VideoCodecType::AV1) {
+-    static const bool av1 = probe(NV_ENC_CODEC_AV1_GUID);
++    static const bool av1 = probe(VideoCodecType::AV1);
+     return av1;
+   }
+   if (codec == VideoCodecType::H265) {
+-    static const bool hevc = probe(NV_ENC_CODEC_HEVC_GUID);
++    static const bool hevc = probe(VideoCodecType::H265);
+     return hevc;
+   }
+   return false;
+diff --git a/tests/nvenc_d3d11_probe_test.cpp b/tests/nvenc_d3d11_probe_test.cpp
+new file mode 100644
+index 0000000..c5ba802
+--- /dev/null
++++ b/tests/nvenc_d3d11_probe_test.cpp
+@@ -0,0 +1,31 @@
++// Windows x64, standalone test linked with the CUDA-enabled MiniRTC objects.
++// Run in a fresh process on an NVIDIA adapter with H.264 and HEVC support.
++#include "nv_encoder_d3d11.h"
++#include "nvcodec_common.h"
++
++#include <cstdio>
++
++int main() {
++  using namespace minirtc;
++  if (LoadNvEncodeApi() != 0) return 77;
++  auto encoder = NvEncoderD3D11::Create(1920, 1080);
++  if (!encoder) return 77;
++  for (auto codec : {VideoCodecType::H264, VideoCodecType::H265}) {
++    if (!encoder->SupportsCodec(NvEncoderGuid(codec), NV_ENC_BUFFER_FORMAT_NV12))
++      return 77;
++  }
++  encoder->DestroyEncoder();
++  encoder.reset();
++
++  // 在独立进程中模拟 CUDA 初始化不可用，保留真实的 DirectX 和 NVENC 设备。
++  static int calls = 0;
++  cuInit_ld = [](unsigned int) {
++    ++calls;
++    return CUDA_ERROR_NO_DEVICE;
++  };
++  const bool hevc = CheckIsCudaEncodeSupported(VideoCodecType::H265);
++  const bool h264 = CheckIsCudaEncodeSupported(VideoCodecType::H264);
++  const bool legacy = CheckIsCudaEncodeSupported();
++  std::printf("HEVC=%d H264=%d default=%d cuInit=%d\n", hevc, h264, legacy, calls);
++  return hevc && h264 && legacy && calls == 0 ? 0 : 1;
++}
