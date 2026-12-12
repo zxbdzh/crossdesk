@@ -1,5 +1,7 @@
 {
   "zh-CN": [
+    "1.7.9-9 更新内容",
+    "修复部分 NVIDIA 显卡电脑在手机连接或重连时，被控端偶发退出、画面一直等不到的问题。",
     "1.7.9-8 更新内容",
     "新增画面顶部黑条诊断。启动前设置 CROSSDESK_DIAG_TOP_ROWS=1，采集、解码和渲染阶段会分别把顶部连续暗行写入两端日志；默认关闭，不影响正常使用。",
     "1.7.9-1 更新内容",
@@ -25,6 +27,8 @@
     "修复部分 Windows 笔记本合盖后采不到画面，以及 Wayland 恢复采集时反复提示授权的问题。减少桌面端和移动端的声音断续。"
   ],
   "en-US": [
+    "What’s New in 1.7.9-9",
+    "Fixed occasional host exits on some NVIDIA systems when a phone connects or reconnects, which left the screen waiting.",
     "What’s New in 1.7.9-8",
     "Added top black bar diagnostics. Set CROSSDESK_DIAG_TOP_ROWS=1 before launch and the capture, decode and render stages each log their top dark rows on both sides. Off by default.",
     "What’s New in 1.7.9-1",
@@ -50,6 +54,8 @@
     "Fixed capture failures on some Windows laptops with the lid closed and repeated permission prompts when restoring Wayland capture. Reduced audio dropouts on desktop and mobile."
   ],
   "zh-Hant": [
+    "1.7.9-9 更新內容",
+    "修正部分 NVIDIA 顯示卡電腦在手機連線或重新連線時，被控端偶發結束、畫面一直等不到的問題。",
     "1.7.9-8 更新內容",
     "新增畫面頂部黑條診斷。啟動前設定 CROSSDESK_DIAG_TOP_ROWS=1，擷取、解碼與算繪階段會分別把頂部連續暗行寫入兩端記錄；預設關閉，不影響正常使用。",
     "1.7.9-1 更新內容",
@@ -75,6 +81,8 @@
     "修正部分 Windows 筆電闔蓋後無法擷取畫面，以及 Wayland 恢復擷取時重複要求授權的問題。桌面版與行動版的音訊播放也減少了中斷。"
   ],
   "ru-RU": [
+    "Что нового в 1.7.9-9",
+    "Исправлены случайные завершения работы удалённого компьютера с некоторыми видеокартами NVIDIA при подключении или переподключении с телефона, из-за которых изображение не появлялось.",
     "Что нового в 1.7.9-8",
     "Добавлена диагностика чёрной полосы сверху: задайте CROSSDESK_DIAG_TOP_ROWS=1 перед запуском, и этапы захвата, декодирования и отрисовки будут писать число тёмных строк в журнал на обеих сторонах. По умолчанию выключено.",
     "Что нового в версии 1.7.9-1",
@@ -100,6 +108,8 @@
     "Исправлены сбои захвата на некоторых ноутбуках с Windows при закрытой крышке и повторные запросы разрешения при восстановлении захвата в Wayland. Уменьшились перебои со звуком на компьютерах и мобильных устройствах."
   ],
   "ja": [
+    "1.7.9-9 の更新内容",
+    "一部の NVIDIA グラフィックカード環境で、スマートフォンからの接続や再接続時にホスト側が終了し、画面が表示されないことがある問題を修正しました。",
     "1.7.9-8 の更新内容",
     "画面上部の黒帯診断を追加しました。起動前に CROSSDESK_DIAG_TOP_ROWS=1 を設定すると、キャプチャ・デコード・描画の各段階で上部の連続した暗い行を両側のログに出力します。既定では無効です。",
     "1.7.9-1 の更新内容",
@@ -125,6 +135,8 @@
     "一部の Windows ノート PC でふたを閉じると画面を取得できない問題と、Wayland で画面共有を再開すると許可を繰り返し求められる問題を修正しました。デスクトップ版とモバイル版で音切れも軽減しました。"
   ],
   "ko": [
+    "1.7.9-9 업데이트 내용",
+    "일부 NVIDIA 그래픽 카드 환경에서 휴대전화로 연결하거나 다시 연결할 때 호스트가 종료되어 화면이 나타나지 않던 문제를 수정했습니다.",
     "1.7.9-8 업데이트 내용",
     "화면 상단 검은 띠 진단을 추가했습니다. 실행 전에 CROSSDESK_DIAG_TOP_ROWS=1 을 설정하면 캡처, 디코딩, 렌더링 단계에서 상단의 연속된 어두운 행을 양쪽 로그에 기록합니다. 기본값은 꺼짐입니다.",
     "1.7.9-1 업데이트 내용",
@@ -150,6 +162,8 @@
     "일부 Windows 노트북에서 덮개를 닫으면 화면을 캡처할 수 없던 문제와 Wayland에서 캡처를 재개할 때 권한을 반복 요청하던 문제를 수정했습니다. 데스크톱과 모바일의 오디오 끊김도 줄였습니다."
   ],
   "de": [
+    "Neuerungen in 1.7.9-9",
+    "Auf Computern mit bestimmten NVIDIA-Grafikkarten beendete sich der Host beim Verbinden oder erneuten Verbinden per Smartphone gelegentlich, sodass kein Bild erschien. Das ist behoben.",
     "Neuerungen in 1.7.9-8",
     "Diagnose für den schwarzen Balken am oberen Bildrand hinzugefügt. Mit CROSSDESK_DIAG_TOP_ROWS=1 vor dem Start schreiben Erfassung, Dekodierung und Darstellung die Zahl dunkler Zeilen am oberen Rand in die Protokolle beider Seiten. Standardmäßig aus.",
     "Neuerungen in 1.7.9-1",
@@ -175,6 +189,8 @@
     "Probleme bei der Bildschirmaufnahme auf manchen zugeklappten Windows-Notebooks und wiederholte Berechtigungsabfragen beim Fortsetzen der Aufnahme unter Wayland wurden behoben. Tonaussetzer auf Computern und Mobilgeräten wurden reduziert."
   ],
   "fr": [
+    "Nouveautés de la version 1.7.9-9",
+    "Sur certains ordinateurs équipés d’une carte NVIDIA, l’hôte pouvait se fermer lors d’une connexion ou reconnexion depuis un téléphone, sans jamais afficher l’image. C’est corrigé.",
     "Nouveautés de la version 1.7.9-8",
     "Ajout d’un diagnostic de la bande noire en haut de l’image. Définissez CROSSDESK_DIAG_TOP_ROWS=1 avant le lancement pour que la capture, le décodage et le rendu consignent le nombre de lignes sombres en haut dans les journaux des deux côtés. Désactivé par défaut.",
     "Nouveautés de la version 1.7.9-1",
@@ -200,6 +216,8 @@
     "Correction d’échecs de capture sur certains portables Windows lorsque le capot est fermé et de demandes d’autorisation répétées à la reprise de la capture sous Wayland. Les coupures audio sont moins fréquentes sur ordinateur et sur mobile."
   ],
   "es": [
+    "Novedades de la versión 1.7.9-9",
+    "En algunos equipos con tarjetas NVIDIA, el host se cerraba de forma ocasional al conectar o reconectar desde el teléfono y la imagen no llegaba a mostrarse. Ya está corregido.",
     "Novedades de la versión 1.7.9-8",
     "Se añadió un diagnóstico de la franja negra superior. Define CROSSDESK_DIAG_TOP_ROWS=1 antes de iniciar para que la captura, la decodificación y el renderizado registren las filas oscuras superiores en los registros de ambos lados. Desactivado de forma predeterminada.",
     "Novedades de la versión 1.7.9-1",
@@ -225,6 +243,8 @@
     "Se corrigieron los fallos de captura en algunos portátiles Windows con la tapa cerrada y las solicitudes repetidas de permiso al reanudar la captura en Wayland. Se redujeron los cortes de audio en el escritorio y en el móvil."
   ],
   "pt-BR": [
+    "Novidades da versão 1.7.9-9",
+    "Em alguns computadores com placas NVIDIA, o host fechava ocasionalmente ao conectar ou reconectar pelo celular e a imagem não aparecia. Isso foi corrigido.",
     "Novidades da versão 1.7.9-8",
     "Adicionado diagnóstico da faixa preta no topo da imagem. Defina CROSSDESK_DIAG_TOP_ROWS=1 antes de iniciar para que captura, decodificação e renderização registrem as linhas escuras do topo nos logs dos dois lados. Desativado por padrão.",
     "Novidades da versão 1.7.9-1",
@@ -250,6 +270,8 @@
     "Foram corrigidas falhas de captura em alguns notebooks Windows com a tampa fechada e solicitações repetidas de permissão ao retomar a captura no Wayland. As interrupções de áudio também foram reduzidas no computador e no celular."
   ],
   "tr": [
+    "1.7.9-9 sürümündeki yenilikler",
+    "Bazı NVIDIA ekran kartlı bilgisayarlarda telefondan bağlanırken veya yeniden bağlanırken ana bilgisayar kapanıyor ve görüntü gelmiyordu. Bu sorun giderildi.",
     "1.7.9-8 sürümündeki yenilikler",
     "Görüntünün üst kısmındaki siyah şerit için tanılama eklendi. Başlatmadan önce CROSSDESK_DIAG_TOP_ROWS=1 ayarlarsanız yakalama, kod çözme ve işleme aşamaları üstteki koyu satırları iki taraftaki günlüklere yazar. Varsayılan olarak kapalıdır.",
     "1.7.9-1 sürümündeki yenilikler",
@@ -275,6 +297,8 @@
     "Bazı Windows dizüstü bilgisayarlarda kapak kapalıyken ekran yakalamanın çalışmaması ve Wayland’da yakalama sürdürülürken tekrar tekrar izin istenmesi giderildi. Masaüstü ve mobil istemcilerde ses kesintileri azaltıldı."
   ],
   "he": [
+    "מה חדש בגרסה 1.7.9-9",
+    "במחשבים מסוימים עם כרטיס NVIDIA, המארח נסגר לעיתים בעת חיבור או חיבור מחדש מהטלפון והתמונה לא הופיעה. הבעיה תוקנה.",
     "מה חדש בגרסה 1.7.9-8",
     "נוסף אבחון של הפס השחור בראש התמונה. הגדירו CROSSDESK_DIAG_TOP_ROWS=1 לפני ההפעלה כדי ששלבי הלכידה, הפענוח והציור ירשמו את השורות הכהות העליונות ביומנים של שני הצדדים. כבוי כברירת מחדל.",
     "מה חדש בגרסה 1.7.9-1",
