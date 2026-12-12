@@ -14,6 +14,7 @@
 #include "platform/video_renderer.h"
 #include "runtime/gui_runtime.h"
 #include "runtime/peer_event_handler.h"
+#include "common/video_top_diagnostics.h"
 
 namespace crossdesk {
 namespace {
@@ -53,6 +54,7 @@ void PeerEventHandler::OnReceiveVideoBuffer(
   if (props->connection_established_) {
     const int selected = props->selected_display_.load();
     const auto source = src_id ? std::string_view(src_id, src_id_size) : std::string_view{};
+    top_rows::TraceFrame(top_rows::Stage::decode, *video_frame);
     if (!props->display_windows_.Deliver(source, selected, *video_frame)) return;
     const auto timing_now = VideoLatencyFrame::Clock::now();
     // Pair the clocks before preview conversion so its cost is included.

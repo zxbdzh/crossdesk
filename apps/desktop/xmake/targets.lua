@@ -278,6 +278,13 @@ function setup_targets()
         set_default(false)
         add_files("apps/desktop/tests/connection_status_protocol_test.cpp")
 
+    target("video_top_rows_test")
+        set_kind("binary")
+        set_default(false)
+        add_deps("rd_log")
+        add_includedirs("apps/desktop/src/common", "deps/submodules/minirtc/src/api")
+        add_files("apps/desktop/tests/video_top_rows_test.cpp")
+
     target("video_callback_lifetime_test")
         set_kind("binary")
         set_default(false)

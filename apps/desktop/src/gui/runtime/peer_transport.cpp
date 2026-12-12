@@ -5,6 +5,7 @@
  */
 
 #include "runtime/peer_transport.h"
+#include "common/video_top_diagnostics.h"
 
 #ifdef _WIN32
 #include <map>
@@ -71,7 +72,9 @@ int PeerSendVideoFrameToPeer(MiniRtcPeerPtr* peer, const MiniRtcVideoFrame* fram
     const char* stream, const char* id, size_t size) {
   // The persistent host owns video. A GUI capturing for a direct LAN viewer
   // must not send that second capture into its mirrored cloud connections.
-  return IsLocalPeer(peer) ? 0 : MiniRtcSendVideoFrameToPeer(peer, frame, stream, id, size);
+  if (IsLocalPeer(peer)) return 0;
+  if (frame) top_rows::TraceFrame(top_rows::Stage::capture, *frame);
+  return MiniRtcSendVideoFrameToPeer(peer, frame, stream, id, size);
 }
 int PeerSendSignalMessage(MiniRtcPeerPtr* peer, const char* data, size_t size) {
   if (auto send = FindLocalSender(peer)) {

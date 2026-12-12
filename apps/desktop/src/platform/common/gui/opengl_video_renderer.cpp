@@ -29,6 +29,7 @@
 #include <utility>
 
 #include "rd_log.h"
+#include "common/video_top_diagnostics.h"
 #include "platform/common/gui/cuda_opengl_interop.h"
 #include "platform/common/gui/native_video_frame_ref.h"
 #if defined(USE_CUDA) && USE_CUDA &&                                      \
@@ -1849,6 +1850,35 @@ OpenGlVideoRenderer::RenderLatest(std::string_view remote_id,
       impl_->uploaded_timing.MarkStage(VideoFrameStage::committed, now);
     }
     impl_->uploaded_timing.MarkSubmitted(now);
+    if (top_rows::Due(top_rows::Stage::render)) {
+      // 只读视频矩形，扣掉窗口标题栏和等比留白。不能把 CPU 指针当成 PBO 偏移。
+      GLint pack = 0, row_length = 0, skip_rows = 0, skip_pixels = 0, alignment = 0;
+      GLint read_target = 0, draw_target = 0;
+      if (impl_->modern_gl) {
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_target);
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_target);
+        glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack);
+        glGetIntegerv(GL_PACK_ROW_LENGTH, &row_length);
+        glGetIntegerv(GL_PACK_SKIP_ROWS, &skip_rows);
+        glGetIntegerv(GL_PACK_SKIP_PIXELS, &skip_pixels);
+        glGetIntegerv(GL_PACK_ALIGNMENT, &alignment);
+      }
+      int rows = -1;
+      if (impl_->modern_gl && read_target == draw_target && !pack && !row_length &&
+          !skip_rows && !skip_pixels && video_width > 0 && video_width <= 16384 && video_height > 0) {
+        const int h = std::min(video_height, top_rows::kMaxRows);
+        const size_t stride = size_t(video_width) * 4;
+        std::vector<uint8_t> pixels(stride * h);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadPixels(video_x, target_height - video_y - h, video_width, h,
+                     GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+        glPixelStorei(GL_PACK_ALIGNMENT, alignment);
+        if (glGetError() == GL_NO_ERROR)
+          rows = top_rows::Rgb(pixels.data(), video_width, h, stride, true);
+      }
+      LOG_INFO("VideoTop stage=render size={}x{} offset_y={} top_rows={} cap={} (-1=unavailable)",
+               video_width, video_height, video_y, rows, top_rows::kMaxRows);
+    }
   }
   RenderOutcome outcome{
       !upload_succeeded || draw_error != GL_NO_ERROR
