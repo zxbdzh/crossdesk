@@ -20,3 +20,6 @@ node_modules/
 # Python cache
 __pycache__/
 *.pyc
+
+# Pi harness task artifacts
+.pi/
