@@ -1,5 +1,7 @@
 {
   "zh-CN": [
+    "1.7.9-8 更新内容",
+    "新增画面顶部黑条诊断。启动前设置 CROSSDESK_DIAG_TOP_ROWS=1，采集、解码和渲染阶段会分别把顶部连续暗行写入两端日志；默认关闭，不影响正常使用。",
     "1.7.9-1 更新内容",
     "修复 32 位 Windows 通过设备 ID 连接时可能崩溃的问题。连接成功但没有画面时，客户端会重新请求视频帧。",
     "修复允许连接或重连后听不到远端声音的问题。连接 Windows 11 时，也能听到输出到非默认设备的应用声音。",
@@ -23,6 +25,8 @@
     "修复部分 Windows 笔记本合盖后采不到画面，以及 Wayland 恢复采集时反复提示授权的问题。减少桌面端和移动端的声音断续。"
   ],
   "en-US": [
+    "What’s New in 1.7.9-8",
+    "Added top black bar diagnostics. Set CROSSDESK_DIAG_TOP_ROWS=1 before launch and the capture, decode and render stages each log their top dark rows on both sides. Off by default.",
     "What’s New in 1.7.9-1",
     "Fixed a crash on 32-bit Windows when connecting by device ID. If the connection succeeds but the screen stays blank, the client requests a fresh video frame.",
     "Fixed missing remote audio after a host accepted a connection or after a reconnect. On Windows 11 hosts, you can also hear apps routed to a non-default output.",
@@ -46,6 +50,8 @@
     "Fixed capture failures on some Windows laptops with the lid closed and repeated permission prompts when restoring Wayland capture. Reduced audio dropouts on desktop and mobile."
   ],
   "zh-Hant": [
+    "1.7.9-8 更新內容",
+    "新增畫面頂部黑條診斷。啟動前設定 CROSSDESK_DIAG_TOP_ROWS=1，擷取、解碼與算繪階段會分別把頂部連續暗行寫入兩端記錄；預設關閉，不影響正常使用。",
     "1.7.9-1 更新內容",
     "修正 32 位元 Windows 透過裝置 ID 連線時可能當機的問題。連線成功卻沒有畫面時，用戶端會重新要求視訊影格。",
     "修正允許連線或重新連線後聽不到遠端聲音的問題。連到 Windows 11 時，也能聽到輸出至非預設裝置的應用程式聲音。",
@@ -69,6 +75,8 @@
     "修正部分 Windows 筆電闔蓋後無法擷取畫面，以及 Wayland 恢復擷取時重複要求授權的問題。桌面版與行動版的音訊播放也減少了中斷。"
   ],
   "ru-RU": [
+    "Что нового в 1.7.9-8",
+    "Добавлена диагностика чёрной полосы сверху: задайте CROSSDESK_DIAG_TOP_ROWS=1 перед запуском, и этапы захвата, декодирования и отрисовки будут писать число тёмных строк в журнал на обеих сторонах. По умолчанию выключено.",
     "Что нового в версии 1.7.9-1",
     "Исправлен сбой при подключении по ID устройства в 32-разрядной Windows. Если соединение установлено, а изображения нет, клиент повторно запрашивает видеокадр.",
     "Исправлено отсутствие звука после принятия подключения или переподключения. На удалённом компьютере с Windows 11 теперь слышны и приложения, использующие устройство вывода, отличное от выбранного по умолчанию.",
@@ -92,6 +100,8 @@
     "Исправлены сбои захвата на некоторых ноутбуках с Windows при закрытой крышке и повторные запросы разрешения при восстановлении захвата в Wayland. Уменьшились перебои со звуком на компьютерах и мобильных устройствах."
   ],
   "ja": [
+    "1.7.9-8 の更新内容",
+    "画面上部の黒帯診断を追加しました。起動前に CROSSDESK_DIAG_TOP_ROWS=1 を設定すると、キャプチャ・デコード・描画の各段階で上部の連続した暗い行を両側のログに出力します。既定では無効です。",
     "1.7.9-1 の更新内容",
     "32 ビット版 Windows でデバイス ID による接続時にクラッシュする問題を修正しました。接続後も画面が表示されない場合は、クライアントが映像フレームを再要求します。",
     "接続の許可後や再接続後にリモート音声が聞こえない問題を修正しました。Windows 11 のホストでは、既定以外の出力先を使うアプリの音声も聞けます。",
@@ -115,6 +125,8 @@
     "一部の Windows ノート PC でふたを閉じると画面を取得できない問題と、Wayland で画面共有を再開すると許可を繰り返し求められる問題を修正しました。デスクトップ版とモバイル版で音切れも軽減しました。"
   ],
   "ko": [
+    "1.7.9-8 업데이트 내용",
+    "화면 상단 검은 띠 진단을 추가했습니다. 실행 전에 CROSSDESK_DIAG_TOP_ROWS=1 을 설정하면 캡처, 디코딩, 렌더링 단계에서 상단의 연속된 어두운 행을 양쪽 로그에 기록합니다. 기본값은 꺼짐입니다.",
     "1.7.9-1 업데이트 내용",
     "32비트 Windows에서 기기 ID로 연결할 때 앱이 종료될 수 있던 문제를 수정했습니다. 연결 후에도 화면이 보이지 않으면 클라이언트가 영상 프레임을 다시 요청합니다.",
     "연결을 수락하거나 다시 연결한 뒤 원격 소리가 들리지 않던 문제를 수정했습니다. Windows 11 호스트에서는 기본 출력 장치가 아닌 다른 장치를 사용하는 앱의 소리도 들을 수 있습니다.",
@@ -138,6 +150,8 @@
     "일부 Windows 노트북에서 덮개를 닫으면 화면을 캡처할 수 없던 문제와 Wayland에서 캡처를 재개할 때 권한을 반복 요청하던 문제를 수정했습니다. 데스크톱과 모바일의 오디오 끊김도 줄였습니다."
   ],
   "de": [
+    "Neuerungen in 1.7.9-8",
+    "Diagnose für den schwarzen Balken am oberen Bildrand hinzugefügt. Mit CROSSDESK_DIAG_TOP_ROWS=1 vor dem Start schreiben Erfassung, Dekodierung und Darstellung die Zahl dunkler Zeilen am oberen Rand in die Protokolle beider Seiten. Standardmäßig aus.",
     "Neuerungen in 1.7.9-1",
     "Ein Absturz beim Verbinden per Geräte-ID unter 32-Bit-Windows wurde behoben. Bleibt der Bildschirm nach dem Verbindungsaufbau leer, fordert der Client ein neues Videobild an.",
     "Die Audioausgabe funktioniert jetzt auch nach dem Annehmen einer Verbindung oder nach einer erneuten Verbindung. Bei Windows-11-Hosts sind auch Apps hörbar, die ein anderes Ausgabegerät als das Standardgerät verwenden.",
@@ -161,6 +175,8 @@
     "Probleme bei der Bildschirmaufnahme auf manchen zugeklappten Windows-Notebooks und wiederholte Berechtigungsabfragen beim Fortsetzen der Aufnahme unter Wayland wurden behoben. Tonaussetzer auf Computern und Mobilgeräten wurden reduziert."
   ],
   "fr": [
+    "Nouveautés de la version 1.7.9-8",
+    "Ajout d’un diagnostic de la bande noire en haut de l’image. Définissez CROSSDESK_DIAG_TOP_ROWS=1 avant le lancement pour que la capture, le décodage et le rendu consignent le nombre de lignes sombres en haut dans les journaux des deux côtés. Désactivé par défaut.",
     "Nouveautés de la version 1.7.9-1",
     "Correction d’un plantage sous Windows 32 bits lors d’une connexion par identifiant d’appareil. Si l’écran reste vide après la connexion, le client demande une nouvelle image vidéo.",
     "Le son distant est rétabli après l’acceptation d’une connexion ou une reconnexion. Sur un hôte Windows 11, vous pouvez aussi entendre les applications qui utilisent une sortie audio différente de celle par défaut.",
@@ -184,6 +200,8 @@
     "Correction d’échecs de capture sur certains portables Windows lorsque le capot est fermé et de demandes d’autorisation répétées à la reprise de la capture sous Wayland. Les coupures audio sont moins fréquentes sur ordinateur et sur mobile."
   ],
   "es": [
+    "Novedades de la versión 1.7.9-8",
+    "Se añadió un diagnóstico de la franja negra superior. Define CROSSDESK_DIAG_TOP_ROWS=1 antes de iniciar para que la captura, la decodificación y el renderizado registren las filas oscuras superiores en los registros de ambos lados. Desactivado de forma predeterminada.",
     "Novedades de la versión 1.7.9-1",
     "Se corrigió un cierre inesperado en Windows de 32 bits al conectar mediante el ID del dispositivo. Si la conexión se establece pero la pantalla sigue en blanco, el cliente vuelve a solicitar un fotograma.",
     "Se corrigió la pérdida de audio remoto tras aceptar una conexión o volver a conectarse. Con un equipo remoto Windows 11 también se oyen las aplicaciones que usan una salida distinta de la predeterminada.",
@@ -207,6 +225,8 @@
     "Se corrigieron los fallos de captura en algunos portátiles Windows con la tapa cerrada y las solicitudes repetidas de permiso al reanudar la captura en Wayland. Se redujeron los cortes de audio en el escritorio y en el móvil."
   ],
   "pt-BR": [
+    "Novidades da versão 1.7.9-8",
+    "Adicionado diagnóstico da faixa preta no topo da imagem. Defina CROSSDESK_DIAG_TOP_ROWS=1 antes de iniciar para que captura, decodificação e renderização registrem as linhas escuras do topo nos logs dos dois lados. Desativado por padrão.",
     "Novidades da versão 1.7.9-1",
     "Corrigida uma falha que fechava o aplicativo no Windows de 32 bits ao conectar pelo ID do dispositivo. Se a conexão for estabelecida, mas a tela continuar em branco, o cliente solicita um novo quadro de vídeo.",
     "Corrigida a falta de áudio remoto após aceitar uma conexão ou reconectar. Em computadores remotos com Windows 11, também é possível ouvir aplicativos que usam uma saída diferente da padrão.",
@@ -230,6 +250,8 @@
     "Foram corrigidas falhas de captura em alguns notebooks Windows com a tampa fechada e solicitações repetidas de permissão ao retomar a captura no Wayland. As interrupções de áudio também foram reduzidas no computador e no celular."
   ],
   "tr": [
+    "1.7.9-8 sürümündeki yenilikler",
+    "Görüntünün üst kısmındaki siyah şerit için tanılama eklendi. Başlatmadan önce CROSSDESK_DIAG_TOP_ROWS=1 ayarlarsanız yakalama, kod çözme ve işleme aşamaları üstteki koyu satırları iki taraftaki günlüklere yazar. Varsayılan olarak kapalıdır.",
     "1.7.9-1 sürümündeki yenilikler",
     "32 bit Windows’ta cihaz kimliğiyle bağlanırken oluşabilen bir çökme giderildi. Bağlantı kurulduktan sonra ekran boş kalırsa istemci yeniden video karesi ister.",
     "Bağlantı kabul edildikten veya yeniden bağlanıldıktan sonra uzak sesin duyulmaması giderildi. Windows 11 ana bilgisayarlarında varsayılan çıkıştan farklı bir çıkış kullanan uygulamaların sesi de duyulabilir.",
@@ -253,6 +275,8 @@
     "Bazı Windows dizüstü bilgisayarlarda kapak kapalıyken ekran yakalamanın çalışmaması ve Wayland’da yakalama sürdürülürken tekrar tekrar izin istenmesi giderildi. Masaüstü ve mobil istemcilerde ses kesintileri azaltıldı."
   ],
   "he": [
+    "מה חדש בגרסה 1.7.9-8",
+    "נוסף אבחון של הפס השחור בראש התמונה. הגדירו CROSSDESK_DIAG_TOP_ROWS=1 לפני ההפעלה כדי ששלבי הלכידה, הפענוח והציור ירשמו את השורות הכהות העליונות ביומנים של שני הצדדים. כבוי כברירת מחדל.",
     "מה חדש בגרסה 1.7.9-1",
     "תוקנה קריסה שעלולה להתרחש ב־Windows בגרסת 32 סיביות בעת חיבור באמצעות מזהה מכשיר. אם החיבור הצליח אך המסך נשאר ריק, הלקוח מבקש תמונת וידאו חדשה.",
     "תוקנה תקלה שמנעה השמעת שמע מרחוק לאחר אישור חיבור או התחברות מחדש. בחיבור למחשב עם Windows 11 אפשר לשמוע גם יישומים המשתמשים בהתקן פלט שאינו ברירת המחדל.",
