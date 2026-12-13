@@ -273,8 +273,14 @@ void WaitForApplicationExit(const fs::path& application) {
       }
       terminated = true;
     }
-    if (std::chrono::steady_clock::now() >= deadline)
-      throw std::runtime_error("CrossDesk is still running in this or another session");
+    if (std::chrono::steady_clock::now() >= deadline) {
+      // 超时后还在的只有两类：已结束但句柄未释放的残留进程对象（镜像路径查不到），
+      // 以及路径能确认却结束失败的实例。只有后者真的占着安装文件，前者继续等下去
+      // 只会让更新永远失败。
+      if (!running.empty())
+        throw std::runtime_error("CrossDesk is still running in this or another session");
+      return;
+    }
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
   }
 }
