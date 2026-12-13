@@ -1329,7 +1329,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     }
     private void clipboard() {
         NativeSession target = session;
-        if (!ready || target == null) return;
+        if (!ready || target == null || target.isViewOnly()) return;
         EditText input = field(L10n.tr("要发送到远端的文本"),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         input.setSingleLine(false);
@@ -1354,7 +1354,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
                 .setMessage(L10n.tr("发送后，在远程键盘中点击“粘贴”。接收的远端文本可手动复制到本机。"))
                 .setNegativeButton(L10n.tr("关闭"), null)
                 .setNeutralButton(L10n.tr("复制远端文本"), (d, w) -> {
-                    if (!remoteClipboard.isEmpty()) {
+                    if (ready && session == target && !target.isClosed() && !target.isViewOnly() && !remoteClipboard.isEmpty()) {
                         clipboard.setPrimaryClip(ClipData.newPlainText("CrossDesk", remoteClipboard));
                     }
                 })
@@ -1370,7 +1370,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
                 input.setError(L10n.tr("文本超过 128 KB"));
                 return;
             }
-            if (text.indexOf('\0') >= 0 || !ready || session != target || target.isClosed()) {
+            if (text.indexOf('\0') >= 0 || !ready || session != target || target.isClosed() || target.isViewOnly()) {
                 input.setError(L10n.tr("指令发送失败，请重试"));
                 return;
             }

@@ -7,6 +7,12 @@ import java.util.Map;
 final class LocalizationKeys {
     static final Map<String, Integer> IDS = new HashMap<>();
     static {
+        IDS.put("自定义工具栏", R.string.text_d58f7e385e7a47ff);
+        IDS.put("恢复默认", R.string.text_ba2e93e73037c71e);
+        IDS.put("自动隐藏工具栏", R.string.text_841a13a5b5a8741b);
+        IDS.put("不自动隐藏", R.string.text_c94c1e13b9d99e86);
+        IDS.put("仅映射开启时", R.string.text_9ebb2b5ac99a9240);
+        IDS.put("始终自动隐藏", R.string.text_21731925c2ac5be2);
         IDS.put("实体按键替代", R.string.text_6d6d42a095b85441);
         IDS.put("右 Ctrl → 远端 Win", R.string.text_176b1211c8266faa);
         IDS.put("Alt+Caps Lock → 远端 Alt+Tab", R.string.text_24e36f654faffb9c);

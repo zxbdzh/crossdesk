@@ -132,9 +132,9 @@ final class RemoteKeyboard extends LinearLayout {
         sessionHeight=height;
         if(this.landscape==landscape)return;
         this.landscape=landscape;
-        if(combinationMode)modifiers.clear();
+        stopRepeat();
+        modifiers.clear();
         combinationMode=false;
-        landscapeFunctions=false;
         render();
     }
     private int headerHeight(){return ui.dp(landscape?LANDSCAPE_HEADER_DP:44);}
@@ -150,8 +150,15 @@ final class RemoteKeyboard extends LinearLayout {
         return available>0?Math.min(height,available):height;
     }
     int preferredHeight(){return headerHeight()+(computer?keyAreaHeight():0);}
+    void toggleInput(){
+        if(close())return;
+        opened=true;computer=shortcuts=combinationMode=landscapeFunctions=false;
+        modifiers.clear();setVisibility(VISIBLE);render();changed.run();
+        editor.start();
+        post(()->{if(opened&&!computer&&!switching)normalIme(true);});
+    }
     void toggleComputer(){
-        // 侧栏直接打开现有电脑键盘，不经过系统输入法的弹出与切换。
+        // 明确指定电脑键盘时，不触发手机输入法。
         if(close())return;
         opened=computer=true;shortcuts=false;combinationMode=false;landscapeFunctions=false;modifiers.clear();
         setVisibility(VISIBLE);render();changed.run();
@@ -185,6 +192,8 @@ final class RemoteKeyboard extends LinearLayout {
         if(targetComputer){
             editor.pause();computer=true;render();changed.run();
         }else editor.start();
+        // 没有弹出的输入法时不会收到隐藏动画的回调。
+        if(targetComputer&&!imeVisible){finishSwitch();normalIme(false);return;}
         // Lay out computer keys behind the still-visible IME before onReady,
         // which runs after layout. Keep them until the native IME is ready too.
         if(targetComputer&&Build.VERSION.SDK_INT>=30&&isHardwareAccelerated()){
@@ -288,12 +297,22 @@ final class RemoteKeyboard extends LinearLayout {
         }
         switchButton.setText(computer?L10n.tr("系统键盘"):L10n.tr("电脑键盘"));switchButton.setTextColor(foreground());
         lettersButton.setVisibility(computer&&!shortcuts?VISIBLE:GONE);functionsButton.setVisibility(computer&&!shortcuts?VISIBLE:GONE);
-        quickScroll.setVisibility(computer||landscape?GONE:VISIBLE);panelTitle.setVisibility(computer&&shortcuts?VISIBLE:GONE);panelTitle.setTextColor(foreground());
+        // 常用键沿用同一份置顶顺序；横屏与页签共用一行，小屏允许独立横滑。
+        LinearLayout parent=landscape?landscapeToolbar:portraitPages;
+        if(quickScroll.getParent()!=parent){
+            ((ViewGroup)quickScroll.getParent()).removeView(quickScroll);
+            parent.addView(quickScroll,landscape?1:0,landscape?new LayoutParams(0,-1,60):new LayoutParams(-1,-1));
+        }
+        landscapeToolbar.getChildAt(0).setVisibility(computer?VISIBLE:GONE);
+        quickScroll.setVisibility(computer?GONE:VISIBLE);
+        panelTitle.setVisibility(computer&&shortcuts?VISIBLE:GONE);panelTitle.setTextColor(foreground());
         quickKeys.removeAllViews();
         for(RemoteShortcuts.Item item:shortcutPanel.store.pinned(hostPlatform)){
             TextView key=button(item.title(),()->sendShortcut(item));
             key.setContentDescription(item.title()+", "+item.chord());
-            quickKeys.addView(key,new LayoutParams(-2,ui.dp(44)));
+            if(landscape)key.setTextColor(KEY_INK);
+            key.setMinWidth(ui.dp(48));
+            quickKeys.addView(key,new LayoutParams(-2,headerHeight()));
         }
         for(TextView view:new TextView[]{lettersButton,functionsButton}){
             boolean selected=(view==functionsButton)==functions;view.setSelected(selected);

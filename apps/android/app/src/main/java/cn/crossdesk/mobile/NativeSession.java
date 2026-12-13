@@ -81,8 +81,13 @@ final class NativeSession implements AutoCloseable {
     private volatile RemoteMouseInput.WheelBackend wheelBackend = RemoteMouseInput.WheelBackend.DEFAULT;
     RemoteMouseInput.WheelBackend wheelBackend() { return wheelBackend; }
     // Checked on submission so releases queued before switching retain their RTC order.
-    private volatile boolean viewOnly;
-    boolean isViewOnly() { return viewOnly; }
+    private volatile boolean viewOnly, localViewing;
+    boolean isViewOnly() { return viewOnly || localViewing; }
+    boolean restricted() { return viewOnly; }
+    void setLocalViewing(boolean value) {
+        localViewing = value;
+        if (value) stopMicrophone();
+    }
     void setViewOnly(boolean value) {
         viewOnly = value;
         if (value) stopMicrophone();
@@ -94,7 +99,7 @@ final class NativeSession implements AutoCloseable {
     boolean microphonePending() { return microphoneRequest != 0; }
 
     long beginMicrophone() {
-        if (closed || !connected || viewOnly || !supportsMicrophone) return 0;
+        if (closed || !connected || isViewOnly() || !supportsMicrophone) return 0;
         nextMicrophoneRequest = nextMicrophoneRequest % 0xffffffffL + 1;
         microphoneRequest = nextMicrophoneRequest;
         listener.microphoneChanged();
@@ -109,7 +114,7 @@ final class NativeSession implements AutoCloseable {
         }
         boolean windows = windowsMicrophone;
         execute(() -> {
-            if (request != microphoneRequest || viewOnly || !connected) return;
+            if (request != microphoneRequest || isViewOnly() || !connected) return;
             nMicrophone(handle, request, windows);
             tickMicrophone(request);
         });
@@ -293,7 +298,7 @@ final class NativeSession implements AutoCloseable {
                     publishSignaling(); return;
                 }
                 if (type == 6) {
-                    if (!viewOnly) ui(() -> { if (!viewOnly) listener.clipboard(value); });
+                    if (!isViewOnly()) ui(() -> { if (!isViewOnly()) listener.clipboard(value); });
                     return;
                 }
                 JSONObject event = new JSONObject(value);
@@ -439,7 +444,7 @@ final class NativeSession implements AutoCloseable {
         execute(()->{if(connected&&!nVideoSettings(handle,settings.quality,settings.frameRate,settings.preference,requestId))ui(()->listener.data(settings.status(requestId,false)));});
     }
     void displayResolution(RemoteDisplayResolutions.Request request){
-        execute(()->{if(viewOnly||!connected||!nDisplayResolution(handle,request.displayId,request.displayKey,request.mode.width,request.mode.height,request.id))ui(()->listener.displayResolutionFailed(request.id));});
+        execute(()->{if(isViewOnly()||!connected||!nDisplayResolution(handle,request.displayId,request.displayKey,request.mode.width,request.mode.height,request.id))ui(()->listener.displayResolutionFailed(request.id));});
     }
     void rememberDisplayResolution(RemoteDisplayResolutions.Display display){
         if(!closed&&connected)resolutionStore.remember(host,port,remote,display);
@@ -468,11 +473,11 @@ final class NativeSession implements AutoCloseable {
         });
     }
     void pointer(float x, float y, int flag, int wheel) {
-        if (viewOnly) return;
+        if (isViewOnly()) return;
         execute(() -> { if (connected) nPointer(handle, x, y, flag, wheel); });
     }
     void pointerRelative(int flag, float dx, float dy, int wheel) {
-        if (viewOnly) return;
+        if (isViewOnly()) return;
         execute(() -> {
             if (connected && supportsRelativeMouse) nPointerRelative(handle, flag, dx, dy, wheel);
         });
@@ -482,7 +487,7 @@ final class NativeSession implements AutoCloseable {
     boolean supportsNativeTouch() { return supportsNativeTouch; }
     boolean supportsNativePen() { return supportsNativePen; }
     void touch(float[] points, boolean pen) {
-        if (viewOnly) return;
+        if (isViewOnly()) return;
         execute(() -> {
             if (connected && (points.length == 0 || (pen ? supportsNativePen : supportsNativeTouch)))
                 nTouch(handle, touchDisplay, points, pen);
@@ -490,18 +495,18 @@ final class NativeSession implements AutoCloseable {
     }
     boolean supportsRelativeMouse() { return supportsRelativeMouse; }
     void gameInput(int control, float x, float y, int binding) {
-        if (viewOnly) return;
+        if (isViewOnly()) return;
         execute(() -> {
             if (connected && (control != 2 || supportsRelativeMouse))
                 nGameInput(handle, control, x, y, binding, supportsRelativeMouse);
         });
     }
     void key(int code, boolean down) {
-        if (viewOnly) return;
+        if (isViewOnly()) return;
         execute(() -> { if (connected) nKey(handle, code, down); });
     }
     void chord(int code, int[] addedModifiers, boolean releaseKey) {
-        if (viewOnly || closed || !connected) return;
+        if (isViewOnly() || closed || !connected) return;
         execute(() -> {
             if (!connected) return;
             try {
@@ -516,7 +521,7 @@ final class NativeSession implements AutoCloseable {
     // 成功入队返回 null。先区分连接、权限与内容限制，不能把发送失败都归咎于版本。
     String textEdit(int deletions,String text) {
         if (closed || !connected) return "连接已断开";
-        if (viewOnly) return "仅观看";
+        if (isViewOnly()) return "仅观看";
         byte[] bytes=text.getBytes(StandardCharsets.UTF_8);
         boolean unicode=supportsTextInput;
         if(deletions<0||deletions>4096||bytes.length>16*1024||text.indexOf('\0')>=0)return "指令发送失败，请重试";
@@ -534,6 +539,7 @@ final class NativeSession implements AutoCloseable {
         return null;
     }
     void control(int type, int value) {
+        if (type == 4 && isViewOnly()) return;
         AudioPlayer player = audio;
         if (type == 2 && player != null) player.setEnabled(value != 0);
         execute(() -> {
@@ -549,7 +555,7 @@ final class NativeSession implements AutoCloseable {
     void lockPrivacy() { sendPrivacy(true); }
     void togglePrivacy() { sendPrivacy(false); }
     private void sendPrivacy(boolean lock) {
-        if (viewOnly || closed || !connected) return;
+        if (isViewOnly() || closed || !connected) return;
         boolean enable=!privacyScreen.active();
         long request=privacyScreen.begin(android.os.SystemClock.elapsedRealtime(),lock);
         if(request<0)return;
@@ -559,18 +565,18 @@ final class NativeSession implements AutoCloseable {
         });});
     }
     void sendClipboard(byte[] bytes) {
-        if (viewOnly) return;
+        if (isViewOnly()) return;
         execute(() -> {
             boolean sent = connected && nClipboard(handle, bytes);
             ui(() -> listener.controlFeedback(sent ? L10n.tr("已发送，请在远端粘贴") : L10n.tr("指令发送失败，请重试")));
         });
     }
-    void secureAttention(){if(viewOnly)return;execute(()->{
+    void secureAttention(){if(isViewOnly())return;execute(()->{
         boolean sent=connected&&nSecureAttention(handle);
         ui(()->listener.controlFeedback(sent?L10n.tr("已发送 Ctrl+Alt+Del"):L10n.tr("指令发送失败，请重试")));
     });}
     void power(boolean reboot){
-        if(closed||!connected)return;
+        if(closed||!connected||isViewOnly())return;
         long request=powerControl.begin(reboot,android.os.SystemClock.elapsedRealtime());
         if(request<0)return;
         listener.controlFeedback(powerControl.feedback());
@@ -582,12 +588,12 @@ final class NativeSession implements AutoCloseable {
         });
     }
     void sendFiles(Collection<Uri> uris){
-        if(!closed&&connected&&!viewOnly)files.enqueue(uris);
+        if(!closed&&connected&&!isViewOnly())files.enqueue(uris);
     }
     private void prepareFile(Uri uri){
         documents.prepare(uri,new SessionDocuments.Prepared(){
             public void ready(File file,String name){execute(()->{
-                if(!connected||!nSendFile(handle,file.getAbsolutePath(),name.getBytes(StandardCharsets.UTF_8))){
+                if(isViewOnly()||!connected||!nSendFile(handle,file.getAbsolutePath(),name.getBytes(StandardCharsets.UTF_8))){
                     file.delete();failed(name);
                 }
             });}

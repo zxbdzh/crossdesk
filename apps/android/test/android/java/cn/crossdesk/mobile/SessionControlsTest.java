@@ -100,6 +100,71 @@ public class SessionControlsTest {
     }
     private static void onMain(Runnable test){InstrumentationRegistry.getInstrumentation().runOnMainSync(test);}
 
+    @Test public void composingTextStaysLocalUntilCommittedEvenAcrossRotation(){
+        onMain(()->{
+            var edits=new java.util.ArrayList<String>();
+            Actions actions=new Actions(){
+                public boolean textEdit(int count,String value){edits.add(count+":"+value);return true;}
+            };
+            SessionControls controls=controls(actions);
+            controls.setHostPlatform("windows");
+            layout(controls,400,800);
+            barButton(controls,"键盘").performClick();
+            layout(controls,400,800);
+            RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
+            RemoteKeyboardInput input=(RemoteKeyboardInput)field(keyboard,"editor");
+            var connection=input.onCreateInputConnection(new android.view.inputmethod.EditorInfo());
+            assertTrue(connection.setComposingText("zhong",1));
+            visibleKey(keyboard,"复制").performClick();
+            visibleKey(keyboard,"电脑键盘").performClick();
+            layout(controls,800,400);
+            assertTrue(edits.isEmpty());
+            assertFalse(keyboard.isComputer());
+            assertEquals(0,actions.chords);
+            assertTrue(connection.commitText("中",1));
+            visibleKey(keyboard,"电脑键盘").performClick();
+            assertTrue(keyboard.isComputer());
+            controls.closeKeyboard();
+            barButton(controls,"键盘").performClick();
+            assertFalse(keyboard.isComputer());
+            assertEquals(List.of("0:中"),edits);
+        });
+    }
+
+    @Test public void toolbarKeepsFixedButtonsAndViewingNeverUnlocksHost(){
+        onMain(()->{
+            Actions actions=new Actions();
+            SessionControls controls=controls(actions);
+            Context context=controls.getContext();
+            try(NativeSession session=new NativeSession(context,"test",1,"test-pc","",null)){
+                controls.attachGamePad(session,new RemoteVideoView(context,session));
+                controls.saveTools(4,5);
+                layout(controls,400,800);
+                barButton(controls,"展示所有窗口").performClick();
+                assertEquals(1,actions.taskViews);
+                controls.saveTools(4,4);
+                layout(controls,800,400);
+                barButton(controls,"显示桌面").performClick();
+                assertEquals(1,actions.desktops);
+                controls.saveTools(2,3);
+                barButton(controls,"剪贴板").performClick();
+                assertEquals(1,actions.clipboards);
+                barButton(controls,"适应屏幕").performClick();
+                openPanel(controls);
+                quick(controls,"旋转屏幕").performClick();
+                assertEquals(1,actions.rotations);
+                quick(controls,"仅观看").performClick();
+                assertTrue(session.isViewOnly());
+                barButton(controls,"剪贴板").performClick();
+                assertEquals(1,actions.clipboards);
+                quick(controls,"仅观看").performClick();
+                assertFalse(session.isViewOnly());
+                session.setViewOnly(true);
+                quick(controls,"仅观看").performClick();
+                assertTrue(session.isViewOnly());
+            }finally{controls.saveTools(2,3);}
+        });
+    }
     @Test public void barStaysFixedAndCollapsesIntoBallAfterRotation(){
         onMain(()->{
             Actions actions=new Actions();actions.desktop=false;
@@ -293,7 +358,8 @@ public class SessionControlsTest {
             layout(controls,800,400);
             openKeyboard(controls);layout(controls,800,400);
             RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
-            assertTrue(keyboard.isOpen());assertTrue(keyboard.isComputer());
+            assertTrue(keyboard.isOpen());assertFalse(keyboard.isComputer());
+            assertTrue(visibleKey(keyboard,"输入法").isSelected());
             assertNull(drawer(controls));
             var closeButtons=new java.util.ArrayList<View>();
             keyboard.findViewsWithText(closeButtons,L10n.tr("收起键盘"),View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
@@ -329,6 +395,9 @@ public class SessionControlsTest {
             openKeyboard(controls);
             layout(controls,730,410);
             RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
+            for(String key:new String[]{"Esc","Tab","复制","粘贴"})assertNotNull(key,visibleKey(keyboard,key));
+            visibleKey(keyboard,"电脑键盘").performClick();
+            layout(controls,730,410);
             assertTrue(visibleKey(keyboard,"电脑键盘").isSelected());
             assertNotNull(visibleKey(keyboard,"输入法"));
             assertNotNull(visibleKey(keyboard,"Space"));
@@ -444,6 +513,8 @@ public class SessionControlsTest {
             openKeyboard(controls);
             layout(controls,730,410);
             RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
+            visibleKey(keyboard,"电脑键盘").performClick();
+            layout(controls,730,410);
             TextView tab=visibleKey(keyboard,"电脑键盘");
             TextView ctrl=visibleKey(keyboard,"Ctrl");
             dragAcrossKeyboard(keyboard,visibleKey(keyboard,"Win"),visibleKey(keyboard,"组合键模式"));
@@ -531,9 +602,9 @@ public class SessionControlsTest {
             // 底部工具栏移除后，发送文件、剪贴板、键盘都从操作首页进入。
             for(String key:new String[]{"发送文件","剪贴板","键盘"})assertNotNull(text(drawer(controls),key));
             for(String key:new String[]{"显示","安全","更多","系统快捷操作"})assertTrue(row(controls,key).isClickable());
-            assertNull(text(drawer(controls),"启用按键映射"));
+            assertNotNull(text(drawer(controls),"启用按键映射"));
             assertNull(text(drawer(controls),"外设"));
-            assertFalse(row(controls,"游戏模式").isClickable());
+            assertFalse(row(controls,"启用按键映射").isClickable());
             panelText(controls,"屏幕触控").performClick();
             assertEquals(1,actions.mouseChanges);
             controls.setRelative(false);

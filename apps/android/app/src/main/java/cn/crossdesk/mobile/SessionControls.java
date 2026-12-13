@@ -24,6 +24,7 @@ final class SessionControls extends FrameLayout {
         default void toggleMicrophone() { }
         default boolean microphoneAvailable() { return false; }
         default boolean microphoneSharing() { return false; }
+        default void releasePhysicalKeys() { }
         void videoSettings(int field,int value);
         void retryVideoSettings();
         default void displayResolution(RemoteDisplayResolutions.Mode mode) { }
@@ -64,10 +65,15 @@ final class SessionControls extends FrameLayout {
             PANEL_TEXT=0xFFF2F3F5, PANEL_TEXT2=0xFFB7BDC8, ACCENT=0xFF356BD0, PANEL_DANGER=0xFFFF938A;
     private static final int BAR_BG=0xF21D1F24, RAIL_BG=0xFF1D1F24;
     private static final int BALL_SIZE_DP=48, BALL_GAP_DP=8, BAR_HEIGHT_DP=54, COLLAPSE_DP=40;
-    // 横屏右侧栏与竖屏底部栏共用同一组按钮，顺序固定为 UU 远程的四项。
-    private static final String[] BAR_LABELS={"操作","键盘","显示桌面","展示所有窗口"};
-    private static final String[] BAR_ICONS={"sliders","keyboard","display","grid"};
-    private static final int BAR_OPERATE=0, BAR_KEYBOARD=1, BAR_DESKTOP=2, BAR_TASK_VIEW=3;
+    private static final String[] BAR_LABELS={"操作","键盘","剪贴板","适应屏幕","显示桌面","展示所有窗口","发送文件","启用按键映射"};
+    private static final String[] BAR_ICONS={"sliders","keyboard","clipboard","refresh","display","windows","folder","gamepad"};
+    private static final int BAR_OPERATE=0, BAR_KEYBOARD=1, BAR_CLIPBOARD=2, BAR_FIT=3,
+            BAR_DESKTOP=4, BAR_TASK_VIEW=5, BAR_FILE=6, BAR_MAPPING=7;
+    private final int[] tools={BAR_OPERATE,BAR_KEYBOARD,BAR_CLIPBOARD,BAR_FIT};
+    private final SharedPreferences toolbarPrefs;
+    private static final String[] HIDE_MODES={"不自动隐藏","仅映射开启时","始终自动隐藏"};
+    private int hideMode;
+    private boolean collapseAfterMenu, collapsedBeforeMapping;
     private LinearLayout menu;
     private FrameLayout drawer;
     private TextView connectionStats, privacyStatus;
@@ -114,11 +120,11 @@ final class SessionControls extends FrameLayout {
     private boolean endpointsExpanded;
     private View encryptionLock,encryptionOpen;
     private boolean muted,relative=true,secureAttentionVisible,powerAvailable;
-    // 栏与面板是两个独立状态：面板收起不影响栏，只有栏上的「收起」才整组折叠成球。
+    // 自动收起只在首次出图或刚启用映射时触发，手动展开后保持可用。
     private boolean barCollapsed;
     private Boolean barLandscape;
     private final LinearLayout bar;
-    private final View[] barButtons=new View[BAR_LABELS.length];
+    private final View[] barButtons=new View[tools.length];
     private final View barCollapse;
     private final View panelBall;
 
@@ -161,25 +167,21 @@ final class SessionControls extends FrameLayout {
         addView(privacyNotice, noticeLayout);
         bar=createBar();
         bar.setBackgroundColor(BAR_BG);
-        for(int i=0;i<BAR_LABELS.length;i++){
-            String label=L10n.tr(BAR_LABELS[i]);
+        toolbarPrefs=context.getSharedPreferences("session_toolbar",Context.MODE_PRIVATE);
+        hideMode=toolbarPrefs.getInt("hide",0);
+        if(hideMode<0||hideMode>=HIDE_MODES.length)hideMode=0;
+        int a=toolbarPrefs.getInt("third",BAR_CLIPBOARD), b=toolbarPrefs.getInt("fourth",BAR_FIT);
+        if(a>=2&&a<BAR_LABELS.length&&b>=2&&b<BAR_LABELS.length&&a!=b){tools[2]=a;tools[3]=b;}
+        for(int i=0;i<tools.length;i++){
+            int slot=i;
             LinearLayout button=ui.column();
             button.setGravity(Gravity.CENTER);
             button.setPadding(ui.dp(2),0,ui.dp(2),0);
-            button.addView(ui.icon(BAR_ICONS[i],PANEL_TEXT),ui.size(19,19));
-            ui.gap(button,2);
-            button.addView(caption(label,11,PANEL_TEXT),ui.size(-1,24));
             button.setFocusable(true);
-            button.setContentDescription(label);
-            int index=i;
-            // 不可用时仍可点按查看原因，但不会发送动作。
-            button.setOnClickListener(v->{
-                String reason=barReason(index);
-                if(reason!=null)Toast.makeText(getContext(),reason,Toast.LENGTH_SHORT).show();
-                else barAction(index);
-            });
+            button.setOnClickListener(v->runTool(tools[slot]));
             barButtons[i]=button;
             bar.addView(button);
+            bindTool(i);
         }
         TextView collapse=ui.action(L10n.tr("收起"),PANEL_TEXT2,this::collapseBar);
         collapse.setTextSize(12);
@@ -205,24 +207,71 @@ final class SessionControls extends FrameLayout {
         toolbar.setClickable(true);
         return toolbar;
     }
-    private void barAction(int index){
+    private void bindTool(int slot){
+        int id=tools[slot];
+        LinearLayout button=(LinearLayout)barButtons[slot];
+        button.removeAllViews();
+        button.addView(ui.icon(BAR_ICONS[id],PANEL_TEXT),ui.size(19,19));
+        ui.gap(button,2);
+        button.addView(caption(L10n.tr(BAR_LABELS[id]),11,PANEL_TEXT),ui.size(-1,24));
+    }
+    private void configureToolbar(){
+        String[] names={L10n.tr(BAR_LABELS[tools[2]]),L10n.tr(BAR_LABELS[tools[3]]),L10n.tr("恢复默认")};
+        new android.app.AlertDialog.Builder(getContext()).setTitle(L10n.tr("自定义工具栏"))
+            .setItems(names,(dialog,slot)->{
+                if(slot==2){saveTools(BAR_CLIPBOARD,BAR_FIT);return;}
+                java.util.List<Integer> choices=new java.util.ArrayList<>();
+                for(int i=2;i<BAR_LABELS.length;i++) if(i!=tools[3-slot])choices.add(i);
+                String[] labels=choices.stream().map(i->L10n.tr(BAR_LABELS[i])).toArray(String[]::new);
+                new android.app.AlertDialog.Builder(getContext()).setTitle(names[slot])
+                    .setSingleChoiceItems(labels,choices.indexOf(tools[2+slot]),(d,index)->{
+                        tools[2+slot]=choices.get(index);
+                        saveTools(tools[2],tools[3]);d.dismiss();
+                    }).show();
+            }).show();
+    }
+    void saveTools(int third,int fourth){
+        if(third==fourth||third<2||fourth<2||third>=BAR_LABELS.length||fourth>=BAR_LABELS.length)return;
+        tools[2]=third;tools[3]=fourth;
+        toolbarPrefs.edit().putInt("third",third).putInt("fourth",fourth).apply();
+        bindTool(2);bindTool(3);updateBarAvailability();
+    }
+    private void configureHiding(){
+        String[] labels=java.util.Arrays.stream(HIDE_MODES).map(L10n::tr).toArray(String[]::new);
+        new android.app.AlertDialog.Builder(getContext()).setTitle(L10n.tr("自动隐藏工具栏"))
+            .setSingleChoiceItems(labels,hideMode,(d,i)->{
+                hideMode=i;
+                toolbarPrefs.edit().putInt("hide",i).apply();
+                collapseAfterMenu=i==2||(i==1&&gameActive);
+                d.dismiss();if(menuPage!=null)refreshMenu(menuPage);
+            }).show();
+    }
+    private void runTool(int index){
+        String reason=barReason(index);
+        if(reason!=null){Toast.makeText(getContext(),reason,Toast.LENGTH_SHORT).show();return;}
         switch(index){
             case BAR_OPERATE -> {if(drawer==null)openMenu();else closeMenu();}
             case BAR_KEYBOARD -> toggleKeyboard();
             case BAR_DESKTOP -> desktopAction(actions::showDesktop);
             case BAR_TASK_VIEW -> desktopAction(actions::taskView);
+            case BAR_CLIPBOARD -> openLocalTool(actions::clipboard);
+            case BAR_FIT -> {closeMenu();zoom(0);}
+            case BAR_FILE -> openLocalTool(actions::sendFile);
+            case BAR_MAPPING -> toggleGame();
         }
     }
     private String barReason(int index){
-        if(gameActive&&index>BAR_OPERATE)return L10n.tr("游戏模式中不可用");
-        if(index>=BAR_DESKTOP&&!actions.desktopShortcutsAvailable())return L10n.tr("设备不支持");
+        if(index==BAR_OPERATE||index==BAR_FIT)return null;
+        if(viewing())return L10n.tr("仅观看");
+        if(index==BAR_MAPPING&&gameSession==null)return L10n.tr("设备不支持");
+        if((index==BAR_DESKTOP||index==BAR_TASK_VIEW)&&!actions.desktopShortcutsAvailable())return L10n.tr("设备不支持");
         return null;
     }
     private void updateBarAvailability(){
         for(int i=0;i<barButtons.length;i++){
-            String reason=barReason(i);
+            String reason=barReason(tools[i]);
             barButtons[i].setAlpha(reason==null?1f:.5f);
-            barButtons[i].setContentDescription(L10n.tr(BAR_LABELS[i])+(reason==null?"":" — "+reason));
+            barButtons[i].setContentDescription(L10n.tr(BAR_LABELS[tools[i]])+(reason==null?"":" — "+reason));
         }
     }
     private void openLocalTool(Runnable action){
@@ -233,7 +282,7 @@ final class SessionControls extends FrameLayout {
         action.run();
     }
     private void desktopAction(Runnable action){
-        if(gameActive||!actions.desktopShortcutsAvailable())return;
+        if(viewing()||!actions.desktopShortcutsAvailable())return;
         closeMenu();
         action.run();
     }
@@ -263,7 +312,8 @@ final class SessionControls extends FrameLayout {
         gameSession = session;
         gameVideo = video;
         inputDefaults = defaults;
-        if (session != null && defaults != null && defaults.getBoolean("gameMode", false)) setGameActive(true);
+        if (session != null && !viewing() && defaults != null && defaults.getBoolean("gameMode", false)) setGameActive(true);
+        updateBarAvailability();
         refreshTouchCapability();
         video.setStreamFrameRate(settings.applied.frameRate);
     }
@@ -290,7 +340,7 @@ final class SessionControls extends FrameLayout {
         if (gameSession != null) {
             // 游戏模式或远端能力不支持时只停用触控，不清除已保存的选择。
             if (inputDefaults != null) {
-                gameVideo.setNativeTouch(!gameActive && inputDefaults.getBoolean("nativeTouch", false));
+                gameVideo.setNativeTouch(!viewing()&&!gameActive&&inputDefaults.getBoolean("nativeTouch", false));
             } else if (!gameSession.supportsNativeTouch() && gameVideo.nativeTouchEnabled()) {
                 gameVideo.setNativeTouch(false);
             }
@@ -299,9 +349,15 @@ final class SessionControls extends FrameLayout {
         refreshMenu(Page.PANEL);
     }
     private void toggleGame() {
-        closeMenu(); closeKeyboard(); cancelMouseInput();
+        if(gameSession==null||viewing())return;
+        closeKeyboard();cancelMouseInput();
+        if(!gameActive)collapsedBeforeMapping=barCollapsed;
         setGameActive(!gameActive);
-        if (inputDefaults != null) inputDefaults.edit().putBoolean("gameMode", gameActive).apply();
+        collapseAfterMenu=gameActive&&hideMode!=0;
+        if(!gameActive){
+            barCollapsed=collapsedBeforeMapping;
+            syncVideoRail();requestLayout();
+        }else if(drawer==null&&collapseAfterMenu)collapseBar();
         refreshTouchCapability();
     }
     private void setGameActive(boolean active) {
@@ -373,6 +429,7 @@ final class SessionControls extends FrameLayout {
     }
     void setMuted(boolean value){muted=value;refreshMenu(Page.PANEL);}
     void videoSize(int width,int height){
+        if(waiting.getVisibility()!=GONE&&(hideMode==2||(hideMode==1&&gameActive)))barCollapsed=true;
         waiting.setVisibility(GONE);
         requestLayout();
         if(gameActive)gamePad.setVisibility(VISIBLE);
@@ -516,7 +573,7 @@ final class SessionControls extends FrameLayout {
 
     // 官方新增的输入路由接口，映射到自用抽屉/面板状态。
     boolean menuOpen() { return drawer != null; }
-    boolean acceptsTouchpadScroll() { return drawer == null && waiting.getVisibility() != GONE; }
+    boolean acceptsTouchpadScroll() { return drawer==null && waiting.getVisibility()==GONE && !viewing(); }
     boolean acceptsRemappedMouseButton() {
         return acceptsTouchpadScroll() && !keyboard.isOpen() && !gameActive;
     }
@@ -531,7 +588,7 @@ final class SessionControls extends FrameLayout {
         drawer.animate().cancel();removeView(drawer);removeView(shield);
         drawer=null;shield=null;menu=null;menuPage=null;panelScroll=null;animatePanel=false;
         if(privacyNotice.getVisibility()==INVISIBLE)privacyNotice.setVisibility(VISIBLE);
-        // 面板的「收起」只关闭面板，栏保持原位，不再把入口折成悬浮球。
+        if(collapseAfterMenu){collapseAfterMenu=false;barCollapsed=true;syncVideoRail();}
         positionMouse();requestLayout();
     }
 
@@ -547,6 +604,7 @@ final class SessionControls extends FrameLayout {
 
     /** 点球只恢复原来的栏，不默认弹出操作面板。 */
     private void expandBar(){
+        collapseAfterMenu=false;
         if(!barCollapsed)return;
         barCollapsed=false;
         panelBall.setVisibility(GONE);
@@ -611,14 +669,16 @@ final class SessionControls extends FrameLayout {
                 panelQuickActions(body);
                 // 收到文件时优先给出保存入口，减少横屏面板里的滚动。
                 panelTransfer(body);
-                if(!gameActive&&actions.desktopShortcutsAvailable()){
+                ui.gap(body,6);
+                panelInput(body);
+                ui.gap(body,7);
+                panelTools(body);
+                if(!viewing()&&actions.desktopShortcutsAvailable()){
                     LinearLayout desktop=ui.row();
                     body.addView(desktop,ui.size(-1,-2));
                     quickButton(desktop,"windows","展示所有窗口",PANEL_TEXT,false,()->desktopAction(actions::taskView));
                     quickButton(desktop,"display","显示桌面",PANEL_TEXT,false,()->desktopAction(actions::showDesktop));
                 }
-                ui.gap(body,10);
-                panelInput(body);
                 ui.gap(body,7);
                 group(body,Page.DISPLAY,"display");
                 group(body,Page.SAFETY,"lock");
@@ -627,10 +687,12 @@ final class SessionControls extends FrameLayout {
                 group(body,Page.SYSTEM,"settings");
                 break;
             case DISPLAY:
-                entry(body,"display",L10n.tr("显示器"),null,actions::display);
+                entry(body,"display",L10n.tr("显示器"),viewing()?L10n.tr("仅观看"):null,actions::display);
                 group(body,Page.VIDEO,"sliders");group(body,Page.ZOOM,"display");
                 break;
             case MORE:
+                entry(body,"sliders",L10n.tr("自定义工具栏"),null,this::configureToolbar);
+                entry(body,"eye",L10n.tr("自动隐藏工具栏")+" · "+L10n.tr(HIDE_MODES[hideMode]),null,this::configureHiding);
                 group(body,Page.NETWORK,"chart");
                 break;
             case FILES:
@@ -638,7 +700,7 @@ final class SessionControls extends FrameLayout {
                 renderReceivedFiles();
                 break;
             case SAFETY:
-                LinearLayout privacyRow=entry(body,"eye",L10n.tr("隐私屏"),privacy.desktopAvailable?null:L10n.tr("设备不支持"),actions::togglePrivacy);
+                LinearLayout privacyRow=entry(body,"eye",L10n.tr("隐私屏"),viewing()?L10n.tr("仅观看"):privacy.desktopAvailable?null:L10n.tr("设备不支持"),actions::togglePrivacy);
                 if(privacy.desktopAvailable){
                     privacyButton=privacyRow;privacyIcon=(MobileUi.Icon)privacyRow.getChildAt(0);
                     privacyCaption=(TextView)((LinearLayout)privacyRow.getChildAt(1)).getChildAt(0);
@@ -648,12 +710,13 @@ final class SessionControls extends FrameLayout {
                 // 仅在被控端声明并开启远程电源时显示，旧版电脑端不会出现入口。
                 if(powerAvailable){
                     ui.gap(body,7);
-                    entry(body,"refresh",L10n.tr("重启"),null,()->actions.power(true));
-                    entry(body,"exit",L10n.tr("关机"),null,()->actions.power(false));
+                    String reason=viewing()?L10n.tr("仅观看"):null;
+                    entry(body,"refresh",L10n.tr("重启"),reason,()->actions.power(true));
+                    entry(body,"exit",L10n.tr("关机"),reason,()->actions.power(false));
                 }
                 break;
             case SYSTEM:
-                entry(body,"lock","Ctrl+Alt+Del",secureAttentionVisible?null:L10n.tr("仅 Windows 被控端支持"),actions::secureAttention);
+                entry(body,"lock","Ctrl+Alt+Del",viewing()?L10n.tr("仅观看"):secureAttentionVisible?null:L10n.tr("仅 Windows 被控端支持"),actions::secureAttention);
                 break;
             case NETWORK:
                 // 统计值右对齐，给滚动条留出间隔。
@@ -756,25 +819,50 @@ final class SessionControls extends FrameLayout {
     }
 
     private void panelQuickActions(LinearLayout body){
-        // 工具栏移除后，发送文件、剪贴板和键盘入口收进操作首页。
-        LinearLayout tools=ui.row();
-        body.addView(tools,new LinearLayout.LayoutParams(-1,-2));
-        quickButton(tools,"folder","发送文件",PANEL_TEXT,false,()->openLocalTool(actions::sendFile));
-        quickButton(tools,"clipboard","剪贴板",PANEL_TEXT,false,()->openLocalTool(actions::clipboard));
-        quickButton(tools,"keyboard","键盘",PANEL_TEXT,false,()->{closeMenu();toggleKeyboard();});
-        if(actions.microphoneAvailable()){
-            boolean sharing=actions.microphoneSharing();
-            quickButton(tools,"microphone",sharing?"停止共享麦克风":"共享麦克风",
-                    PANEL_TEXT,sharing,()->{actions.toggleMicrophone();refreshMenu(Page.PANEL);});
-        }
+        HorizontalScrollView strip=new HorizontalScrollView(getContext());
+        strip.setFillViewport(true);strip.setHorizontalScrollBarEnabled(false);
+        body.addView(strip,ui.size(-1,-2));
         ui.gap(body,6);
         LinearLayout row=ui.row();
-        body.addView(row,new LinearLayout.LayoutParams(-1,-2));
-        quickButton(row,"exit","退出远控",PANEL_DANGER,false,()->{closeMenu();actions.disconnect();});
+        row.setMinimumWidth(ui.dp(5*48+4*4));
+        strip.addView(row,new FrameLayout.LayoutParams(-1,-2));
+        quickButton(row,"rotate","旋转屏幕",PANEL_TEXT,actions.landscapeLocked(),
+                actions.landscapeAvailable()?this::toggleLandscape:null);
         quickButton(row,"audio","声音",PANEL_TEXT,!muted,actions::mute);
+        quickButton(row,"eye","仅观看",PANEL_TEXT,viewing(),gameSession==null?null:this::toggleViewing);
         quickButton(row,"pip","小窗模式",PANEL_TEXT,false,actions.pictureInPictureAvailable()?()->{
             closeMenu();actions.enterPictureInPicture();
         }:null);
+        quickButton(row,"exit","退出远控",PANEL_DANGER,false,()->{closeMenu();actions.disconnect();});
+    }
+
+    private boolean viewing(){return gameSession!=null&&gameSession.isViewOnly();}
+    private void toggleViewing(){
+        if(gameSession==null)return;
+        if(gameSession.restricted()){
+            Toast.makeText(getContext(),L10n.tr("设备不支持"),Toast.LENGTH_SHORT).show();return;
+        }
+        // 先排队释放按键，再禁止输入。解除时不恢复麦克风或之前持续按下的动作。
+        if(!viewing()){
+            actions.releasePhysicalKeys();cancelMouseInput();closeKeyboard();
+            if(gameActive)toggleGame();
+        }
+        gameSession.setLocalViewing(!viewing());
+        updateBarAvailability();refreshTouchCapability();
+    }
+
+    private void panelTools(LinearLayout body){
+        LinearLayout tools=ui.row();
+        body.addView(tools,new LinearLayout.LayoutParams(-1,-2));
+        quickButton(tools,"folder","发送文件",PANEL_TEXT,false,()->runTool(BAR_FILE));
+        quickButton(tools,"clipboard","剪贴板",PANEL_TEXT,false,()->runTool(BAR_CLIPBOARD));
+        quickButton(tools,"keyboard","键盘",PANEL_TEXT,false,()->runTool(BAR_KEYBOARD));
+        quickButton(tools,"refresh","适应屏幕",PANEL_TEXT,false,()->runTool(BAR_FIT));
+        if(actions.microphoneAvailable()){
+            boolean sharing=actions.microphoneSharing();
+            toggleRow(body,"microphone",sharing?"停止共享麦克风":"共享麦克风",sharing,
+                    viewing()?L10n.tr("仅观看"):null,actions::toggleMicrophone);
+        }
     }
 
     private void quickButton(LinearLayout row,String icon,String key,int color,boolean selected,Runnable click){
@@ -801,8 +889,7 @@ final class SessionControls extends FrameLayout {
     }
 
     private void panelInput(LinearLayout body){
-        entry(body,"gamepad",L10n.tr(gameActive?"退出游戏模式":"游戏模式"),
-                gameSession==null?L10n.tr("设备不支持"):null,this::toggleGame);
+        toggleRow(body,"gamepad","启用按键映射",gameActive,barReason(BAR_MAPPING),this::toggleGame);
         // 操作方式放在同一张卡内，能力限制仍由各开关独立判断。
         LinearLayout input=ui.column();
         input.setBackground(ui.background(CARD,8));
@@ -811,10 +898,10 @@ final class SessionControls extends FrameLayout {
         boolean nativeTouch=gameVideo!=null&&gameVideo.nativeTouchEnabled();
         // 触控/指针切换的是绝对/相对鼠标，平板触控独立走原生多点触控。
         SegmentedControl mode=new SegmentedControl(ui,new String[]{L10n.tr("屏幕触控"),L10n.tr("鼠标指针")},
-                relative?1:0,!gameActive&&!nativeTouch,index->actions.mouse());
+                relative?1:0,!viewing()&&!gameActive&&!nativeTouch,index->actions.mouse());
         mode.setColors(ui,CARD_SELECTED,ACCENT,PANEL_TEXT);
         input.addView(mode,ui.size(-1,-2));
-        String gameReason=gameActive?L10n.tr("游戏模式中不可用"):null;
+        String gameReason=viewing()?L10n.tr("仅观看"):gameActive?L10n.tr("游戏模式中不可用"):null;
         String touchReason=gameReason!=null?gameReason:gameSession==null||!gameSession.supportsNativeTouch()?L10n.tr("设备不支持"):null;
         toggleRow(input,"display","平板触控模式",nativeTouch,touchReason,this::toggleNativeTouch);
         String mouseReason=gameReason!=null?gameReason:nativeTouch?L10n.tr("原生触控开启时不可用"):null;
@@ -921,6 +1008,7 @@ final class SessionControls extends FrameLayout {
         String feedback=resolutions.feedback();resolutionFeedback.setText(feedback);resolutionFeedback.setVisibility(feedback.isEmpty()?GONE:VISIBLE);
     }
     private void chooseResolution(){
+        if(viewing()){Toast.makeText(getContext(),L10n.tr("仅观看"),Toast.LENGTH_SHORT).show();return;}
         RemoteDisplayResolutions.Display display=resolutions.display(resolutionDisplay);
         if(display==null||resolutions.pending||display.modes.isEmpty())return;
         String[] labels=new String[display.modes.size()];int selected=-1;
@@ -1008,7 +1096,7 @@ final class SessionControls extends FrameLayout {
     private void toggleKeyboard(){
         closeMenu();
         keyboard.bringToFront();
-        keyboard.toggleComputer();
+        keyboard.toggleInput();
     }
 
     @android.annotation.SuppressLint("ClickableViewAccessibility") // 鼠标条把手只负责拖动位置。
