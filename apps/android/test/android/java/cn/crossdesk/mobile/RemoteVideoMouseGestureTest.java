@@ -258,6 +258,49 @@ public class RemoteVideoMouseGestureTest {
         });
     }
 
+    @Test public void holdThenMoveDragsAndStationaryHoldRightClicksOnRelease() throws Exception {
+        for (boolean drag : new boolean[]{false, true}) {
+            CompletableFuture<Fixture> ready = new CompletableFuture<>();
+            main(() -> {
+                Fixture f = new Fixture();
+                f.view.setRelative(true);
+                f.send(ACTION_DOWN, 320, 320);
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> ready.complete(f),
+                        android.view.ViewConfiguration.getLongPressTimeout() + 100);
+            });
+            Fixture f = ready.get(5, TimeUnit.SECONDS);
+            main(() -> {
+                assertTrue(f.actions().isEmpty());
+                f.send(ACTION_MOVE, drag ? 400 : 321, 320);
+                if (drag) {
+                    assertEquals(1, f.actions().size());
+                    f.view.releaseMouse();
+                }
+                f.send(ACTION_UP, drag ? 400 : 321, 320);
+                assertEquals(2, f.actions().size());
+                assertEquals(drag ? 1 : 3, f.actions().get(0)[2], EPS);
+                assertEquals(drag ? 2 : 4, f.actions().get(1)[2], EPS);
+            });
+        }
+    }
+
+    @Test public void firstTapOffscreenOnlyRevealsHiddenCursor() throws Exception {
+        main(() -> {
+            Fixture f = new Fixture();
+            f.view.setRelative(true);
+            f.send(ACTION_DOWN, 120, 300);
+            f.send(ACTION_MOVE, 550, 300);
+            f.send(ACTION_UP, 550, 300);
+            f.view.zoomLocally(3);
+            f.packets.clear();
+            f.send(ACTION_DOWN, 120, 300);
+            f.send(ACTION_UP, 120, 300);
+            assertTrue(f.packets.isEmpty());
+            f.send(ACTION_DOWN, 120, 300);
+            f.send(ACTION_UP, 120, 300);
+            assertEquals(2, f.actions().size());
+        });
+    }
     @Test public void releaseMouseDiscardsPendingScrollAndIgnoresLateEvents() throws Exception {
         main(() -> {
             Fixture f = new Fixture();

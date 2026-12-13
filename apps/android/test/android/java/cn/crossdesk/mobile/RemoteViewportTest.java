@@ -82,6 +82,20 @@ public class RemoteViewportTest {
         assertEquals(1,viewport.scale(),EPSILON);
     }
 
+    @Test public void rotationKeepsInteriorFocusAndHiddenPointerCanBeRecovered() {
+        RemoteViewport viewport = new RemoteViewport();
+        viewport.fit(1000,600,1000,600);
+        viewport.zoomBy(3,500,300);
+        viewport.panBy(-450,120);
+        float x = viewport.normalizedX(500), y = viewport.normalizedY(300);
+        viewport.fit(600,1000,1000,600);
+        assertEquals(x, viewport.normalizedX(300), EPSILON);
+        assertEquals(y, viewport.normalizedY(500), EPSILON);
+        assertTrue(viewport.offScreen(.05f,.5f));
+        viewport.setFixedPicture(true);
+        viewport.revealPointer(.05f,.5f,18);
+        assertFalse(viewport.offScreen(.05f,.5f));
+    }
     @Test public void rotationAndResolutionChangesConstrainExistingPan() {
         RemoteViewport viewport = new RemoteViewport();
         viewport.fit(1000,600,1000,600);

@@ -8,7 +8,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,14 +26,13 @@ public class TwoFingerTapInputTest {
         Input(boolean relative) throws Exception {
             Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
             density = context.getResources().getDisplayMetrics().density;
-            view = new RemoteVideoView(context, (RemoteVideoView.Session) null);
-            view.setRelative(relative);
-            Field sender = RemoteMouseInput.class.getDeclaredField("sender");
-            sender.setAccessible(true);
-            sender.set(view.mouseInput, (RemoteMouseInput.Sender) (x, y, flag, wheel) -> {
-                flags.add(flag);
-                positions.add(new float[]{x, y});
+            view = new RemoteVideoView(context, new GestureSession() {
+                @Override public void pointer(float x,float y,int flag,int wheel) {
+                    flags.add(flag);
+                    positions.add(new float[]{x,y});
+                }
             });
+            view.setRelative(relative);
             int size = Math.round(1000 * density);
             view.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY));
@@ -111,16 +109,11 @@ public class TwoFingerTapInputTest {
         onMain(() -> {
             Input input = new Input(true);
             input.view.mouseInput.move(.7f, .8f);
-            // 内存发送器替代 sendMouse 后，同步它原本维护的视图光标坐标。
-            for (String name : new String[]{"x", "y"}) {
-                Field coordinate = RemoteVideoView.class.getDeclaredField(name);
-                coordinate.setAccessible(true);
-                coordinate.setFloat(input.view, name.equals("x") ? .7f : .8f);
-            }
             input.flags.clear();
             input.down();
             input.up();
-            assertEquals(List.of(0, 3, 4), input.flags);
+            // 相对模式不会在落指时额外发一次移动。
+            assertEquals(List.of(3, 4), input.flags);
             float[] position = input.positions.get(input.positions.size() - 1);
             assertEquals(.7f, position[0], 0);
             assertEquals(.8f, position[1], 0);

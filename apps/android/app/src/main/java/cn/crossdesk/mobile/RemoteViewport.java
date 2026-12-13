@@ -15,6 +15,8 @@ final class RemoteViewport {
     boolean fit(int width, int height, int videoWidth, int videoHeight) {
         if (width <= 0 || height <= 0 || videoWidth <= 0 || videoHeight <= 0) return false;
         boolean resized = containerWidth > 0 && !isFittedTo(width, height);
+        // 偏移量以本机像素计，转屏或工具栏改变可用宽度时按画面比例还原视野中心。
+        int oldWidth = baseWidth, oldHeight = baseHeight;
         if (resized) clearMouseBarAdjustment();
         containerWidth = width;
         containerHeight = height;
@@ -24,6 +26,10 @@ final class RemoteViewport {
         // Match the integer positioning of Gravity.CENTER, including odd margins.
         baseLeft = (width - baseWidth) / 2;
         baseTop = (height - baseHeight) / 2;
+        if (resized && isZoomed()) {
+            offsetX *= (float) baseWidth / oldWidth;
+            offsetY *= (float) baseHeight / oldHeight;
+        }
         constrainOffset();
         return resized;
     }
@@ -138,6 +144,17 @@ final class RemoteViewport {
         return true;
     }
 
+    boolean offScreen(float x, float y) {
+        float px = left() + x * width(), py = top() + y * height();
+        return baseWidth > 0 && (px < 0 || px > containerWidth || py < 0 || py > visibleHeight());
+    }
+
+    void revealPointer(float x, float y, float margin) {
+        // 仅手动找回可突破固定画面限制，不能为了点选把远端光标移到别处。
+        float px = left() + x * width(), py = top() + y * height();
+        if (keyboardInset > 0) edgePanned = true;
+        panBy(followPointer(px, containerWidth, margin), followPointer(py, visibleHeight(), margin));
+    }
     void panForPointer(float nextX, float nextY, float inset) {
         if (!canPanForPointer() || baseHeight == 0) return;
         int visibleHeight = visibleHeight();

@@ -26,12 +26,9 @@ public class TwoFingerWheelInputTest {
         Input(boolean relative, boolean virtualMouse) throws Exception {
             Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
             density = context.getResources().getDisplayMetrics().density;
-            view = new RemoteVideoView(context, (RemoteVideoView.Session) null);
+            view = new RemoteVideoView(context, new GestureSession());
             view.setRelative(relative);
             view.pointerSink = (x, y, flag, wheel) -> wheels.add(new float[]{x, y, flag, wheel});
-            Field sender = RemoteMouseInput.class.getDeclaredField("sender");
-            sender.setAccessible(true);
-            sender.set(view.mouseInput, (RemoteMouseInput.Sender) (x, y, flag, wheel) -> { });
             int size = Math.round(1000 * density);
             view.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY));
@@ -40,7 +37,10 @@ public class TwoFingerWheelInputTest {
             fit.setAccessible(true);
             fit.invoke(view);
             if (virtualMouse) {
-                view.positionMouseBar(new VirtualMouseBar(new MobileUi(context), view.mouseInput), size, size);
+                MobileUi ui = new MobileUi(context);
+                VirtualMouseBar bar = new VirtualMouseBar(ui, view.mouseInput);
+                bar.setLayoutParams(ui.size(VirtualMouseBar.WIDTH_DP, VirtualMouseBar.HEIGHT_DP));
+                view.positionMouseBar(bar, size, size);
                 set("virtualX", .7f);
                 set("virtualY", .6f);
             }
