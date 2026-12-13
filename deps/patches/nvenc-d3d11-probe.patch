@@ -89,12 +89,82 @@ index ac97a29..7d28170 100644
      return hevc;
    }
    return false;
+diff --git a/src/media/nvcodec/nv_encoder_d3d11.cpp b/src/media/nvcodec/nv_encoder_d3d11.cpp
+index f94d3ff..d7885fa 100644
+--- a/src/media/nvcodec/nv_encoder_d3d11.cpp
++++ b/src/media/nvcodec/nv_encoder_d3d11.cpp
+@@ -3,4 +3,5 @@
+
+ #include <dxgi1_2.h>
++#include <atomic>
+
+ #include "log.h"
+@@ -9,6 +10,7 @@ namespace minirtc {
+ using Microsoft::WRL::ComPtr;
+
+-std::unique_ptr<NvEncoderD3D11> NvEncoderD3D11::Create(uint32_t width,
+-                                                       uint32_t height) {
++// 设备短暂恢复也不能证明 CUDA 已安全，进程重启前只允许重试 DirectX。
++static std::atomic<bool> device_failed{false};
++static ComPtr<ID3D11Device> CreateNvidiaDevice() {
+   ComPtr<IDXGIFactory1> factory;
+   if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return {};
+@@ -26,10 +28,24 @@ std::unique_ptr<NvEncoderD3D11> NvEncoderD3D11::Create(uint32_t width,
+                                     nullptr, 0, D3D11_SDK_VERSION, &device,
+                                     nullptr, nullptr)))
+-      return std::unique_ptr<NvEncoderD3D11>(
+-          new NvEncoderD3D11(device.Get(), width, height));
++      return device;
+   }
+   return {};
+ }
+
++bool CanOpenNvidiaDevice() {
++  return !device_failed.load() && CreateNvidiaDevice() != nullptr;
++}
++
++std::unique_ptr<NvEncoderD3D11> NvEncoderD3D11::Create(uint32_t width,
++                                                       uint32_t height) {
++  auto device = CreateNvidiaDevice();
++  if (!device) {
++    device_failed.store(true);
++    return {};
++  }
++  return std::unique_ptr<NvEncoderD3D11>(
++      new NvEncoderD3D11(device.Get(), width, height));
++}
++
+ NvEncoderD3D11::NvEncoderD3D11(ID3D11Device* device, uint32_t width,
+                                uint32_t height)
+diff --git a/src/media/nvcodec/nvcodec_common.h b/src/media/nvcodec/nvcodec_common.h
+index 099f31d..d226dae 100644
+--- a/src/media/nvcodec/nvcodec_common.h
++++ b/src/media/nvcodec/nvcodec_common.h
+@@ -24,8 +24,18 @@
+ namespace minirtc {
+
++#ifdef _WIN32
++bool CanOpenNvidiaDevice();
++#endif
+ class CudaInitializer {
+  public:
+   static bool Init() {
+     static bool initialized = []() {
++#ifdef _WIN32
++      // NVIDIA 设备创建失败时，cuInit 可能在返回错误码前崩溃。让系统继续选择其他编解码器。
++      if (!CanOpenNvidiaDevice()) {
++        LOG_WARN("NVIDIA D3D11 device unavailable; skipping CUDA initialization");
++        return false;
++      }
++#endif
+       if (LoadCudaDriver() != 0) {
+         return false;
 diff --git a/tests/nvenc_d3d11_probe_test.cpp b/tests/nvenc_d3d11_probe_test.cpp
 new file mode 100644
-index 0000000..c5ba802
+index 0000000..7626a6f
 --- /dev/null
 +++ b/tests/nvenc_d3d11_probe_test.cpp
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,43 @@
 +// Windows x64, standalone test linked with the CUDA-enabled MiniRTC objects.
 +// Run in a fresh process on an NVIDIA adapter with H.264 and HEVC support.
 +#include "nv_encoder_d3d11.h"
@@ -106,7 +176,19 @@ index 0000000..c5ba802
 +  using namespace minirtc;
 +  if (LoadNvEncodeApi() != 0) return 77;
 +  auto encoder = NvEncoderD3D11::Create(1920, 1080);
-+  if (!encoder) return 77;
++  if (!encoder) {
++    // DirectX 打不开 NVIDIA 设备时，驱动可能在 cuInit 内直接崩溃。
++    static int attempts = 0;
++    cuInit_ld = [](unsigned int) {
++      ++attempts;
++      return CUDA_ERROR_NO_DEVICE;
++    };
++    const bool initialized = CudaInitializer::Init();
++    // 后续 DirectX 尝试可能恢复，仍不应再调用 cuInit。
++    CheckIsCudaEncodeSupported(VideoCodecType::H264);
++    std::printf("No D3D11 device: initialized=%d cuInit=%d\n", initialized, attempts);
++    return !initialized && attempts == 0 ? 0 : 1;
++  }
 +  for (auto codec : {VideoCodecType::H264, VideoCodecType::H265}) {
 +    if (!encoder->SupportsCodec(NvEncoderGuid(codec), NV_ENC_BUFFER_FORMAT_NV12))
 +      return 77;
