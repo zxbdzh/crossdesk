@@ -114,7 +114,7 @@
     <string name="text_c6ecaca362ae1c80" formatted="false">"Composants open source"</string>
     <string name="text_6099db946bdb5ee4" formatted="false">"Description des droits sur les logiciels open source"</string>
     <string name="text_6e86570183c3cdd0" formatted="false">"Il s\'agit actuellement de la dernière version"</string>
-    <string name="text_24a52788cf474bf6" formatted="false">"Actuellement, l\'extrémité distante ne prend pas en charge la saisie directe de ce texte. Veuillez utiliser une version de l\'extrémité contrôlée qui prend en charge la saisie de texte ou envoyez-la via le presse-papiers."</string>
+    <string name="text_b0a779eb25392a38" formatted="false">"Ce texte ne peut pas être saisi directement sur cet ordinateur. Envoyez-le via le presse-papiers."</string>
     <string name="text_33f25b500697a7d9" formatted="false">"Une fois la connexion réussie, l\'appareil distant le plus proche sera affiché ici."</string>
     <string name="text_70341256d7317e7d" formatted="false">"J\'ai lu et accepté la politique de confidentialité"</string>
     <string name="text_85c4c8fda0461f35" formatted="false">"Fichier sélectionné (impossible en lecture ou espace insuffisant)"</string>

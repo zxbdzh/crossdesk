@@ -513,11 +513,14 @@ final class NativeSession implements AutoCloseable {
             }
         });
     }
-    boolean textEdit(int deletions,String text) {
+    // 成功入队返回 null。先区分连接、权限与内容限制，不能把发送失败都归咎于版本。
+    String textEdit(int deletions,String text) {
+        if (closed || !connected) return "连接已断开";
+        if (viewOnly) return "仅观看";
         byte[] bytes=text.getBytes(StandardCharsets.UTF_8);
         boolean unicode=supportsTextInput;
-        if(viewOnly||closed||!connected||deletions<0||deletions>4096||bytes.length>16*1024||text.indexOf('\0')>=0)return false;
-        if(!unicode)for(char ch:text.toCharArray())if(KeyMap.ascii(ch)==0)return false;
+        if(deletions<0||deletions>4096||bytes.length>16*1024||text.indexOf('\0')>=0)return "指令发送失败，请重试";
+        if(!unicode)for(char ch:text.toCharArray())if(KeyMap.ascii(ch)==0)return "这台电脑暂不支持直接输入这段文字，可用剪贴板发送。";
         // Validate the entire edit before deleting anything. One RTC task preserves order.
         execute(()->{
             if(!connected)return;
@@ -528,7 +531,7 @@ final class NativeSession implements AutoCloseable {
                 if(shift)nKey(handle,16,true);nKey(handle,code&255,true);nKey(handle,code&255,false);if(shift)nKey(handle,16,false);
             }
         });
-        return true;
+        return null;
     }
     void control(int type, int value) {
         AudioPlayer player = audio;

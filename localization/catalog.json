@@ -4578,19 +4578,19 @@
       "tr": "Geçerli uzak oturum sonlandırılacak.",
       "he": "החיבור המרוחק הנוכחי יסתיים."
     },
-    "当前远端不支持直接输入此文本，请使用支持文本输入的被控端版本，或通过剪贴板发送": {
-      "zh-Hans": "当前远端不支持直接输入此文本，请使用支持文本输入的被控端版本，或通过剪贴板发送",
-      "en": "Currently, the remote end does not support direct input of this text. Please use a version of the controlled end that supports text input, or send it through the clipboard.",
-      "zh-Hant": "當前遠端不支援直接輸入此文字，請使用支援文字輸入的被控端版本，或透過剪貼簿傳送",
-      "ja": "現在、リモート エンドはこのテキストの直接入力をサポートしていません。テキスト入力をサポートするバージョンのコントロール エンドを使用するか、クリップボード経由で送信してください。",
-      "ko": "현재 원격측에서는 이 텍스트를 직접 입력하는 기능을 지원하지 않습니다. 텍스트 입력을 지원하는 제어된 버전을 사용하거나 클립보드를 통해 보내주세요.",
-      "de": "Derzeit unterstützt die Gegenstelle keine direkte Eingabe dieses Textes. Bitte verwenden Sie eine Version des gesteuerten Endes, die die Texteingabe unterstützt, oder senden Sie sie über die Zwischenablage.",
-      "fr": "Actuellement, l'extrémité distante ne prend pas en charge la saisie directe de ce texte. Veuillez utiliser une version de l'extrémité contrôlée qui prend en charge la saisie de texte ou envoyez-la via le presse-papiers.",
-      "es": "Actualmente, el extremo remoto no admite la entrada directa de este texto. Utilice una versión del extremo controlado que admita la entrada de texto o envíela a través del portapapeles.",
-      "pt-BR": "Atualmente, a extremidade remota não suporta a entrada direta deste texto. Use uma versão do final controlado que suporte entrada de texto ou envie-o através da área de transferência.",
-      "ru": "В настоящее время удаленный конец не поддерживает прямой ввод этого текста. Пожалуйста, используйте версию управляемого конца, поддерживающую ввод текста, или отправьте его через буфер обмена.",
-      "tr": "Uzak cihaz bu metnin doğrudan girilmesini desteklemiyor. Metin girişini destekleyen bir sürüme güncelleyin veya metni pano üzerinden gönderin.",
-      "he": "המכשיר המרוחק לא תומך בהקלדה ישירה של הטקסט הזה. אפשר לעדכן אותו לגרסה שתומכת בקלט טקסט, או לשלוח את הטקסט דרך לוח העריכה."
+    "这台电脑暂不支持直接输入这段文字，可用剪贴板发送。": {
+      "zh-Hans": "这台电脑暂不支持直接输入这段文字，可用剪贴板发送。",
+      "en": "This computer can't accept this text directly. Send it using the clipboard.",
+      "zh-Hant": "這台電腦暫不支援直接輸入這段文字，可用剪貼簿傳送。",
+      "ja": "このパソコンにはこのテキストを直接入力できません。クリップボードで送信してください。",
+      "ko": "이 컴퓨터에는 이 텍스트를 직접 입력할 수 없습니다. 클립보드로 보내세요.",
+      "de": "Dieser Text kann auf diesem Computer nicht direkt eingegeben werden. Über die Zwischenablage senden.",
+      "fr": "Ce texte ne peut pas être saisi directement sur cet ordinateur. Envoyez-le via le presse-papiers.",
+      "es": "Este equipo no admite la entrada directa de este texto. Envíalo con el portapapeles.",
+      "pt-BR": "Este computador não aceita a entrada direta deste texto. Envie-o pela área de transferência.",
+      "ru": "На этом компьютере нельзя ввести этот текст напрямую. Отправьте его через буфер обмена.",
+      "tr": "Bu bilgisayara bu metin doğrudan girilemiyor. Panoyu kullanarak gönderin.",
+      "he": "לא ניתן להקליד את הטקסט ישירות במחשב הזה. אפשר לשלוח אותו דרך הלוח."
     },
     "待添加 ": {
       "zh-Hans": "待添加 ",
@@ -19443,7 +19443,7 @@
       "开源组件",
       "开源软件权利说明",
       "当前已是最新版本",
-      "当前远端不支持直接输入此文本，请使用支持文本输入的被控端版本，或通过剪贴板发送",
+      "这台电脑暂不支持直接输入这段文字，可用剪贴板发送。",
       "成功连接后，这里会显示最近的远程设备。",
       "我已阅读并同意《隐私政策》",
       "所选文件（无法读取或空间不足）",

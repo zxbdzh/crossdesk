@@ -114,7 +114,7 @@
     <string name="text_c6ecaca362ae1c80" formatted="false">"오픈 소스 구성 요소"</string>
     <string name="text_6099db946bdb5ee4" formatted="false">"오픈소스 소프트웨어 권리 설명"</string>
     <string name="text_6e86570183c3cdd0" formatted="false">"현재 최신 버전입니다."</string>
-    <string name="text_24a52788cf474bf6" formatted="false">"현재 원격측에서는 이 텍스트를 직접 입력하는 기능을 지원하지 않습니다. 텍스트 입력을 지원하는 제어된 버전을 사용하거나 클립보드를 통해 보내주세요."</string>
+    <string name="text_b0a779eb25392a38" formatted="false">"이 컴퓨터에는 이 텍스트를 직접 입력할 수 없습니다. 클립보드로 보내세요."</string>
     <string name="text_33f25b500697a7d9" formatted="false">"성공적으로 연결되면 가장 가까운 원격 장치가 여기에 표시됩니다."</string>
     <string name="text_70341256d7317e7d" formatted="false">"개인정보 보호정책을 읽었으며 이에 동의합니다."</string>
     <string name="text_85c4c8fda0461f35" formatted="false">"선택한 파일(읽을 수 없거나 공간이 부족함)"</string>

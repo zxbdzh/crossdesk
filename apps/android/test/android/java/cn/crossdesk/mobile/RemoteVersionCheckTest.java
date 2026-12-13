@@ -26,6 +26,18 @@ public class RemoteVersionCheckTest {
         }
     }
 
+    @Test public void forkNeverComparesDesktopAgainstOfficialReleases() {
+        Fetches fetches = new Fetches();
+        RemoteVersionCheck check = new RemoteVersionCheck(fetches, () -> fail("unexpected notice"), false);
+        for (Object version : new Object[]{"v1.7.9-10-20261213", null, "unknown", "1.0.0"}) {
+            check.hostInfo(host(version));
+            check.connected();
+            check.hostInfo(host(version));
+            check.reset();
+        }
+        assertTrue(fetches.replies.isEmpty());
+    }
+
     @Test public void sharedNativeComparisonMatchesIosReleaseOrdering() {
         byte[] release = json("{\"latest_version\":\"v1.5.3-20260928\",\"patch\":2}");
         for (String version : new String[]{"1.5.2", "v1.5.3-20260928", "1.5.3-1-20260929", "1.5.3-20260928-1"}) {
@@ -41,7 +53,7 @@ public class RemoteVersionCheckTest {
     @Test public void legacyVersionWaitsForConnectionAndNeverFetches() {
         for (Object version : new Object[]{null, JSONObject.NULL, 123, "", " ", "unknown", "ios-native", "1..5", "1.5-"}) {
             Fetches fetches = new Fetches(); int[] notices = {0};
-            RemoteVersionCheck check = new RemoteVersionCheck(fetches, () -> notices[0]++);
+            RemoteVersionCheck check = new RemoteVersionCheck(fetches, () -> notices[0]++, true);
             check.hostInfo(host(version)); assertEquals(0, notices[0]);
             check.connected(); assertEquals(1, notices[0]);
             check.hostInfo(host(version)); check.connected(); assertEquals(1, notices[0]);
@@ -51,7 +63,7 @@ public class RemoteVersionCheckTest {
 
     @Test public void disconnectCancelsAndOldReplyCannotAffectANewPeer() {
         Fetches fetches = new Fetches(); int[] notices = {0};
-        RemoteVersionCheck check = new RemoteVersionCheck(fetches, () -> notices[0]++);
+        RemoteVersionCheck check = new RemoteVersionCheck(fetches, () -> notices[0]++, true);
         check.hostInfo(host("1.0.0")); check.connected(); check.reset();
         assertEquals(1, fetches.cancellations);
         fetches.replies.get(0).accept(json("{\"version\":\"2.0.0\"}")); assertEquals(0, notices[0]);

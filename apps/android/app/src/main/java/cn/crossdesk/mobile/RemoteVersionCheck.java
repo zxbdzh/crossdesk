@@ -23,8 +23,14 @@ final class RemoteVersionCheck {
     private long generation;
     private Cancellation request;
 
-    RemoteVersionCheck(Runnable notify) { this(ReleaseRequest::start, notify); }
-    RemoteVersionCheck(Fetcher fetcher, Runnable notify) {
+    private final boolean official;
+
+    RemoteVersionCheck(Runnable notify) {
+        this(ReleaseRequest::start, notify, !"forkUpdate".equals(BuildConfig.FLAVOR)
+                && BuildConfig.FORK_UPDATE_PUBLIC_KEY.isEmpty());
+    }
+    RemoteVersionCheck(Fetcher fetcher, Runnable notify, boolean official) {
+        this.official = official;
         this.fetcher = fetcher;
         this.notify = notify;
     }
@@ -32,6 +38,8 @@ final class RemoteVersionCheck {
     void connected() { connected = true; check(); }
 
     void hostInfo(JSONObject info) {
+        // 自用版与官方发布节奏独立，不能用官方最新版推断对端能力，缺失版本也不例外。
+        if (!official) return;
         receivedHostInfo = true;
         Object value = info.opt("app_version");
         version = value instanceof String && NativeSession.nValidAppVersion((String)value)

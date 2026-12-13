@@ -114,7 +114,7 @@
     <string name="text_c6ecaca362ae1c80" formatted="false">"オープンソースコンポーネント"</string>
     <string name="text_6099db946bdb5ee4" formatted="false">"オープンソース ソフトウェアの権利の説明"</string>
     <string name="text_6e86570183c3cdd0" formatted="false">"これが現在の最新バージョンです"</string>
-    <string name="text_24a52788cf474bf6" formatted="false">"現在、リモート エンドはこのテキストの直接入力をサポートしていません。テキスト入力をサポートするバージョンのコントロール エンドを使用するか、クリップボード経由で送信してください。"</string>
+    <string name="text_b0a779eb25392a38" formatted="false">"このパソコンにはこのテキストを直接入力できません。クリップボードで送信してください。"</string>
     <string name="text_33f25b500697a7d9" formatted="false">"接続に成功すると、最も近いリモート デバイスがここに表示されます。"</string>
     <string name="text_70341256d7317e7d" formatted="false">"プライバシーポリシーを読んで同意します"</string>
     <string name="text_85c4c8fda0461f35" formatted="false">"選択したファイル（読み込み不可、または容量不足）"</string>

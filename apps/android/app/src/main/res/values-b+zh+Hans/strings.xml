@@ -114,7 +114,7 @@
     <string name="text_c6ecaca362ae1c80" formatted="false">"开源组件"</string>
     <string name="text_6099db946bdb5ee4" formatted="false">"开源软件权利说明"</string>
     <string name="text_6e86570183c3cdd0" formatted="false">"当前已是最新版本"</string>
-    <string name="text_24a52788cf474bf6" formatted="false">"当前远端不支持直接输入此文本，请使用支持文本输入的被控端版本，或通过剪贴板发送"</string>
+    <string name="text_b0a779eb25392a38" formatted="false">"这台电脑暂不支持直接输入这段文字，可用剪贴板发送。"</string>
     <string name="text_33f25b500697a7d9" formatted="false">"成功连接后，这里会显示最近的远程设备。"</string>
     <string name="text_70341256d7317e7d" formatted="false">"我已阅读并同意《隐私政策》"</string>
     <string name="text_85c4c8fda0461f35" formatted="false">"所选文件（无法读取或空间不足）"</string>

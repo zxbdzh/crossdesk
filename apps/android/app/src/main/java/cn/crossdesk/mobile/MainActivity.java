@@ -1241,8 +1241,9 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private void sendText(String value){sendTextEdit(0,value);}
     private boolean sendTextEdit(int count,String value){
         if(session==null)return false;
-        if(session.textEdit(count,value))return true;
-        toast(L10n.tr("当前远端不支持直接输入此文本，请使用支持文本输入的被控端版本，或通过剪贴板发送"));return false;
+        String error=session.textEdit(count,value);
+        if(error!=null)toast(L10n.tr(error));
+        return error==null;
     }
     private void sendKeyChord(int code, int... modifiers) {
         if (!ready || session == null) return;

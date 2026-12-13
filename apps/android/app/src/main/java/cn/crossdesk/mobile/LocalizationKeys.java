@@ -120,7 +120,7 @@ final class LocalizationKeys {
         IDS.put("开源组件", R.string.text_c6ecaca362ae1c80);
         IDS.put("开源软件权利说明", R.string.text_6099db946bdb5ee4);
         IDS.put("当前已是最新版本", R.string.text_6e86570183c3cdd0);
-        IDS.put("当前远端不支持直接输入此文本，请使用支持文本输入的被控端版本，或通过剪贴板发送", R.string.text_24a52788cf474bf6);
+        IDS.put("这台电脑暂不支持直接输入这段文字，可用剪贴板发送。", R.string.text_b0a779eb25392a38);
         IDS.put("成功连接后，这里会显示最近的远程设备。", R.string.text_33f25b500697a7d9);
         IDS.put("我已阅读并同意《隐私政策》", R.string.text_70341256d7317e7d);
         IDS.put("所选文件（无法读取或空间不足）", R.string.text_85c4c8fda0461f35);
