@@ -12,7 +12,8 @@
 #include <cwctype>
 #include <stdexcept>
 #include <thread>
-
+#include <thread>
+#include <vector>
 namespace crossdesk::updater {
 namespace {
 bool service_was_running = false;
@@ -219,32 +220,61 @@ int RunElevated(const fs::path& executable, const fs::path& job) {
   return Run(executable, {"--install", job.u8string()}, true);
 }
 
+std::vector<DWORD> RunningInstances(const fs::path& application) {
+  const auto expected = Normalized(application);
+  const auto name = application.filename();
+  std::vector<DWORD> instances;
+  HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (snapshot == INVALID_HANDLE_VALUE)
+    throw std::runtime_error("Cannot enumerate application processes");
+  PROCESSENTRY32W entry{sizeof(entry)};
+  if (Process32FirstW(snapshot, &entry)) do {
+    if (_wcsicmp(entry.szExeFile, name.c_str()) != 0) continue;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE,
+                                 entry.th32ProcessID);
+    if (!process) {
+      // 打不开的实例按存活处理，交给后面的结束步骤再试一次。
+      instances.push_back(entry.th32ProcessID);
+      continue;
+    }
+    wchar_t image[32768];
+    DWORD size = 32768;
+    if (!QueryFullProcessImageNameW(process, 0, image, &size)) {
+      instances.push_back(entry.th32ProcessID);
+    } else if (Normalized(fs::path(std::wstring(image, size))) == expected &&
+               WaitForSingleObject(process, 0) == WAIT_TIMEOUT) {
+      instances.push_back(entry.th32ProcessID);
+    }
+    CloseHandle(process);
+  } while (Process32NextW(snapshot, &entry));
+  CloseHandle(snapshot);
+  return instances;
+}
+
 void WaitForApplicationExit(const fs::path& application) {
   StopService();
-  const auto expected = Normalized(application);
+  // 多实例场景（桌面 GUI 与服务端被控进程并存）下只有发起更新的实例会收到退出
+  // 通知，其余实例会一直存活并占住安装目标文件。先给宽限期等待自行退出，之后
+  // 主动结束仍存活的同路径实例，否则安装会因文件占用失败。
+  const auto polite_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
   const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(45);
-  do {
-    bool running = false;
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snapshot == INVALID_HANDLE_VALUE) throw std::runtime_error("Cannot enumerate application processes");
-    PROCESSENTRY32W entry{sizeof(entry)};
-    if (Process32FirstW(snapshot, &entry)) do {
-      if (_wcsicmp(entry.szExeFile, application.filename().c_str()) != 0) continue;
-      HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE,
-                                   FALSE, entry.th32ProcessID);
-      if (!process) { running = true; continue; }
-      wchar_t image[32768];
-      DWORD size = 32768;
-      if (!QueryFullProcessImageNameW(process, 0, image, &size)) running = true;
-      else if (Normalized(fs::path(std::wstring(image, size))) == expected &&
-               WaitForSingleObject(process, 0) == WAIT_TIMEOUT) running = true;
-      CloseHandle(process);
-    } while (Process32NextW(snapshot, &entry));
-    CloseHandle(snapshot);
-    if (!running) return;
+  bool terminated = false;
+  while (true) {
+    const auto running = RunningInstances(application);
+    if (running.empty()) return;
+    if (!terminated && std::chrono::steady_clock::now() >= polite_deadline) {
+      for (const DWORD pid : running) {
+        HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
+        if (!process) continue;
+        TerminateProcess(process, 1);
+        CloseHandle(process);
+      }
+      terminated = true;
+    }
+    if (std::chrono::steady_clock::now() >= deadline)
+      throw std::runtime_error("CrossDesk is still running in this or another session");
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
-  } while (std::chrono::steady_clock::now() < deadline);
-  throw std::runtime_error("CrossDesk is still running in this or another session");
+  }
 }
 
 void InstallPackage(const fs::path& package, const fs::path& application) {
