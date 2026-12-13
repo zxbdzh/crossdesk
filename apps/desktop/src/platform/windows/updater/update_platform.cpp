@@ -12,7 +12,6 @@
 #include <cwctype>
 #include <stdexcept>
 #include <thread>
-#include <thread>
 #include <vector>
 namespace crossdesk::updater {
 namespace {
@@ -220,67 +219,62 @@ int RunElevated(const fs::path& executable, const fs::path& job) {
   return Run(executable, {"--install", job.u8string()}, true);
 }
 
-std::vector<DWORD> RunningInstances(const fs::path& application, bool* unknown) {
-  const auto expected = Normalized(application);
-  const auto name = application.filename();
-  std::vector<DWORD> instances;
-  HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-  if (snapshot == INVALID_HANDLE_VALUE)
+namespace {
+using ProcessHandle = std::unique_ptr<void, decltype(&CloseHandle)>;
+
+bool ApplicationRunning(const fs::path& name, const std::wstring& expected, bool terminate) {
+  HANDLE raw = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (raw == INVALID_HANDLE_VALUE)
     throw std::runtime_error("Cannot enumerate application processes");
+  ProcessHandle snapshot(raw, CloseHandle);
   PROCESSENTRY32W entry{sizeof(entry)};
-  if (Process32FirstW(snapshot, &entry)) do {
-    if (_wcsicmp(entry.szExeFile, name.c_str()) != 0) continue;
-    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE,
-                                 entry.th32ProcessID);
+  bool running = false;
+  for (BOOL more = Process32FirstW(snapshot.get(), &entry); more;
+       more = Process32NextW(snapshot.get(), &entry)) {
+    // Windows 可能仍列出已退出的零线程进程，此时连查询路径也会被拒绝。
+    if (!entry.cntThreads || _wcsicmp(entry.szExeFile, name.c_str()) != 0) continue;
+    constexpr DWORD query = PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
+    ProcessHandle process(OpenProcess(query | (terminate ? PROCESS_TERMINATE : 0),
+                                      FALSE, entry.th32ProcessID), CloseHandle);
     if (!process) {
-      // 查不到镜像路径的实例只作为"仍在运行"的信号，不列入待结束列表，
-      // 否则会把同名但来自其他安装目录的进程误杀。
-      *unknown = true;
+      // 快照之后 PID 可能已经消失。其余错误不能证明进程已退出。
+      if (GetLastError() != ERROR_INVALID_PARAMETER) running = true;
       continue;
     }
+    const DWORD state = WaitForSingleObject(process.get(), 0);
+    if (state == WAIT_OBJECT_0) continue;
     wchar_t image[32768];
     DWORD size = 32768;
-    if (!QueryFullProcessImageNameW(process, 0, image, &size)) {
-      *unknown = true;
-    } else if (Normalized(fs::path(std::wstring(image, size))) == expected &&
-               WaitForSingleObject(process, 0) == WAIT_TIMEOUT) {
-      instances.push_back(entry.th32ProcessID);
+    if (state != WAIT_TIMEOUT || !QueryFullProcessImageNameW(process.get(), 0, image, &size)) {
+      running = true;
+      continue;
     }
-    CloseHandle(process);
-  } while (Process32NextW(snapshot, &entry));
-  CloseHandle(snapshot);
-  return instances;
+    if (Normalized(fs::path(std::wstring(image, size))) != expected) continue;
+    running = true;
+    // 路径核对和结束操作必须使用同一句柄，避免 PID 复用误伤其他程序。
+    // 结束是异步的，即使调用成功也必须在下一轮确认退出。
+    if (terminate) TerminateProcess(process.get(), 1);
+  }
+  if (GetLastError() != ERROR_NO_MORE_FILES)
+    throw std::runtime_error("Cannot enumerate application processes");
+  return running;
 }
+}  // namespace
 
 void WaitForApplicationExit(const fs::path& application) {
   StopService();
-  // 多实例场景（桌面 GUI 与服务端被控进程并存）下只有发起更新的实例会收到退出
-  // 通知，其余实例会一直存活并占住安装目标文件。先给宽限期等待自行退出，之后
-  // 主动结束仍存活的同路径实例，否则安装会因文件占用失败。
-  const auto polite_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(45);
-  bool terminated = false;
+  const auto expected = Normalized(application);
+  const auto name = application.filename();
+  const auto start = std::chrono::steady_clock::now();
+  bool attempted = false;
   while (true) {
-    bool unknown = false;
-    const auto running = RunningInstances(application, &unknown);
-    if (running.empty() && !unknown) return;
-    if (!terminated && std::chrono::steady_clock::now() >= polite_deadline) {
-      for (const DWORD pid : running) {
-        HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
-        if (!process) continue;
-        TerminateProcess(process, 1);
-        CloseHandle(process);
-      }
-      terminated = true;
-    }
-    if (std::chrono::steady_clock::now() >= deadline) {
-      // 超时后还在的只有两类：已结束但句柄未释放的残留进程对象（镜像路径查不到），
-      // 以及路径能确认却结束失败的实例。只有后者真的占着安装文件，前者继续等下去
-      // 只会让更新永远失败。
-      if (!running.empty())
-        throw std::runtime_error("CrossDesk is still running in this or another session");
-      return;
-    }
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    // 先让其他会话自行退出，仅在宽限期后尝试一次清理同路径实例。
+    const bool terminate = !attempted && elapsed >= std::chrono::seconds(10);
+    if (!ApplicationRunning(name, expected, terminate)) return;
+    if (terminate) attempted = true;
+    if (elapsed >= std::chrono::seconds(45))
+      throw std::runtime_error("CrossDesk is still running in this or another session");
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
   }
 }

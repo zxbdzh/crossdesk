@@ -1,5 +1,7 @@
 {
   "zh-CN": [
+    "1.7.9-12 更新内容",
+    "修复旧窗口已经关闭，更新仍等待约 45 秒后失败的问题。",
     "1.7.9-11 更新内容",
     "修复更新过程中偶发卡在等待旧程序退出、需要手动重试的问题。",
     "1.7.9-10 更新内容",
@@ -31,6 +33,8 @@
     "修复部分 Windows 笔记本合盖后采不到画面，以及 Wayland 恢复采集时反复提示授权的问题。减少桌面端和移动端的声音断续。"
   ],
   "en-US": [
+    "What’s New in 1.7.9-12",
+    "Fixed an update failure that could occur after a 45-second wait even when all windows had closed.",
     "What’s New in 1.7.9-11",
     "Fixed updates occasionally getting stuck waiting for old processes, which required retrying manually.",
     "What’s New in 1.7.9-10",
@@ -62,6 +66,8 @@
     "Fixed capture failures on some Windows laptops with the lid closed and repeated permission prompts when restoring Wayland capture. Reduced audio dropouts on desktop and mobile."
   ],
   "zh-Hant": [
+    "1.7.9-12 更新內容",
+    "修正舊視窗已經關閉，更新仍等待約 45 秒後失敗的問題。",
     "1.7.9-11 更新內容",
     "修正更新過程中有時會卡在等待舊程式結束、需要手動重試的問題。",
     "1.7.9-10 更新內容",
@@ -93,6 +99,8 @@
     "修正部分 Windows 筆電闔蓋後無法擷取畫面，以及 Wayland 恢復擷取時重複要求授權的問題。桌面版與行動版的音訊播放也減少了中斷。"
   ],
   "ru-RU": [
+    "Что нового в 1.7.9-12",
+    "Исправлена ошибка обновления после 45 секунд ожидания, даже если все окна уже закрыты.",
     "Что нового в 1.7.9-11",
     "Исправлено зависание обновления в ожидании завершения старых процессов, из-за которого приходилось обновлять вручную.",
     "Что нового в 1.7.9-10",
@@ -124,6 +132,8 @@
     "Исправлены сбои захвата на некоторых ноутбуках с Windows при закрытой крышке и повторные запросы разрешения при восстановлении захвата в Wayland. Уменьшились перебои со звуком на компьютерах и мобильных устройствах."
   ],
   "ja": [
+    "1.7.9-12 の更新内容",
+    "すべてのウィンドウを閉じても、約45秒待った後に更新が失敗する問題を修正しました。",
     "1.7.9-11 の更新内容",
     "更新処理が古いプロセスの終了待ちで止まり、手動でやり直す必要がある問題を修正しました。",
     "1.7.9-10 の更新内容",
@@ -155,6 +165,8 @@
     "一部の Windows ノート PC でふたを閉じると画面を取得できない問題と、Wayland で画面共有を再開すると許可を繰り返し求められる問題を修正しました。デスクトップ版とモバイル版で音切れも軽減しました。"
   ],
   "ko": [
+    "1.7.9-12 업데이트 내용",
+    "모든 창을 닫은 뒤에도 약 45초 후에 업데이트가 실패하는 문제를 수정했습니다.",
     "1.7.9-11 업데이트 내용",
     "업데이트가 이전 프로세스 종료를 기다리며 멈춰 수동으로 다시 시도해야 하던 문제를 수정했습니다.",
     "1.7.9-10 업데이트 내용",
@@ -186,6 +198,8 @@
     "일부 Windows 노트북에서 덮개를 닫으면 화면을 캡처할 수 없던 문제와 Wayland에서 캡처를 재개할 때 권한을 반복 요청하던 문제를 수정했습니다. 데스크톱과 모바일의 오디오 끊김도 줄였습니다."
   ],
   "de": [
+    "Neuerungen in 1.7.9-12",
+    "Updates scheiterten manchmal nach 45 Sekunden, obwohl alle Fenster geschlossen waren. Das ist behoben.",
     "Neuerungen in 1.7.9-11",
     "Das Update blieb beim Warten auf alte Prozesse hängen und musste manuell wiederholt werden. Das ist behoben.",
     "Neuerungen in 1.7.9-10",
@@ -217,6 +231,8 @@
     "Probleme bei der Bildschirmaufnahme auf manchen zugeklappten Windows-Notebooks und wiederholte Berechtigungsabfragen beim Fortsetzen der Aufnahme unter Wayland wurden behoben. Tonaussetzer auf Computern und Mobilgeräten wurden reduziert."
   ],
   "fr": [
+    "Nouveautés de la version 1.7.9-12",
+    "Correction d’un échec de la mise à jour après 45 secondes d’attente alors que toutes les fenêtres étaient fermées.",
     "Nouveautés de la version 1.7.9-11",
     "La mise à jour restait bloquée en attente des anciens processus et il fallait recommencer à la main. C’est corrigé.",
     "Nouveautés de la version 1.7.9-10",
@@ -248,6 +264,8 @@
     "Correction d’échecs de capture sur certains portables Windows lorsque le capot est fermé et de demandes d’autorisation répétées à la reprise de la capture sous Wayland. Les coupures audio sont moins fréquentes sur ordinateur et sur mobile."
   ],
   "es": [
+    "Novedades de la versión 1.7.9-12",
+    "Se corrigió un fallo de actualización tras 45 segundos de espera con todas las ventanas cerradas.",
     "Novedades de la versión 1.7.9-11",
     "La actualización se quedaba esperando a los procesos antiguos y había que reintentarla a mano. Ya está corregido.",
     "Novedades de la versión 1.7.9-10",
@@ -279,6 +297,8 @@
     "Se corrigieron los fallos de captura en algunos portátiles Windows con la tapa cerrada y las solicitudes repetidas de permiso al reanudar la captura en Wayland. Se redujeron los cortes de audio en el escritorio y en el móvil."
   ],
   "pt-BR": [
+    "Novidades da versão 1.7.9-12",
+    "Corrigida uma falha na atualização após 45 segundos de espera mesmo com todas as janelas fechadas.",
     "Novidades da versão 1.7.9-11",
     "A atualização ficava esperando os processos antigos e era preciso tentar de novo manualmente. Isso foi corrigido.",
     "Novidades da versão 1.7.9-10",
@@ -310,6 +330,8 @@
     "Foram corrigidas falhas de captura em alguns notebooks Windows com a tampa fechada e solicitações repetidas de permissão ao retomar a captura no Wayland. As interrupções de áudio também foram reduzidas no computador e no celular."
   ],
   "tr": [
+    "1.7.9-12 sürümündeki yenilikler",
+    "Tüm pencereler kapalıyken bile güncellemenin 45 saniye bekledikten sonra başarısız olması giderildi.",
     "1.7.9-11 sürümündeki yenilikler",
     "Güncelleme eski süreçleri beklerken takılıyor ve elle yeniden denemek gerekiyordu. Bu sorun giderildi.",
     "1.7.9-10 sürümündeki yenilikler",
@@ -341,6 +363,8 @@
     "Bazı Windows dizüstü bilgisayarlarda kapak kapalıyken ekran yakalamanın çalışmaması ve Wayland’da yakalama sürdürülürken tekrar tekrar izin istenmesi giderildi. Masaüstü ve mobil istemcilerde ses kesintileri azaltıldı."
   ],
   "he": [
+    "מה חדש בגרסה 1.7.9-12",
+    "תוקנה תקלה שבה העדכון נכשל לאחר המתנה של 45 שניות גם כשכל החלונות היו סגורים.",
     "מה חדש בגרסה 1.7.9-11",
     "העדכון נתקע בהמתנה לתהליכים ישנים ונדשה לנסות שוב ידנית. הבעיה תוקנה.",
     "מה חדש בגרסה 1.7.9-10",
