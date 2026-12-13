@@ -644,6 +644,12 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         controls=new SessionControls(this,ui,video::setKeyboardInset,new SessionControls.Actions(){
             public void disconnect(){confirmDisconnect();}public void display(){selectDisplay();}public void clipboard(){MainActivity.this.clipboard();}
             public void sendFile(){chooseFile();}
+            public void layoutDocument(boolean export,java.util.function.Consumer<Uri> picked){
+                Intent intent=new Intent(export?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType(export?"application/json":"*/*");
+                if(export)intent.putExtra(Intent.EXTRA_TITLE,"CrossDesk.json");
+                openDocument(intent,null,picked);
+            }
             public void saveFile(File file){saveReceivedFile(file);}
             public void secureAttention(){MainActivity.this.secureAttention();}
             public void power(boolean reboot){confirmPower(reboot);}
@@ -688,7 +694,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             }
         });controls.setHostPlatform(hostPlatform);controls.setPowerAvailable(session.powerControl.supported());controls.setRelative(sessionDefaults.getBoolean("relativeMouse",true));controls.setMuted(muted);controls.videoSettings(videoSettings);controls.displayResolutions(displayResolutions,selectedDisplay);root.addView(controls,new LinearLayout.LayoutParams(-1,-1));getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         controls.setVirtualMouseVisible(virtualMousePreference.visible());
-        controls.attachGamePad(session,video,sessionDefaults);
+        controls.attachGamePad(session,video,sessionDefaults,history.deviceProfile(serverKey(),connectedRemote));
         video.videoBottomChanged = controls::videoBottomChanged;
         controls.attachMouseBar(videoArea,new VirtualMouseBar(ui,video.mouseInput));
         privacyChanged();
@@ -712,6 +718,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         pictureInPicture.disconnect();updatePictureInPicture();
         if(controls!=null)controls.cancelMouseInput();if(video!=null)video.releaseMouse();
         mainHandler.removeCallbacks(documentTimeout);documentSession=null;documentToSave=null;remoteServiceAvailable=false;
+        layoutResult=null;
         resetRemoteVersionCheck();
         sessionDefaults = preferences;
         resetVideoSettings();
@@ -765,7 +772,8 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         section(content, "").addView(custom);
         if (custom.isChecked()) sessionSettings(content, profile);
         custom.setOnCheckedChangeListener((button, enabled) -> {
-            SharedPreferences.Editor edit = profile.edit().clear();
+            // 开关只切换默认设置来源，已选的按键方案始终跟随这台电脑。
+            SharedPreferences.Editor edit = PadLibrary.resetDeviceDefaults(profile);
             if (enabled) {
                 edit.putBoolean("enabled", true);
                 edit.putBoolean(RemoteOrientation.AUTO_ROTATE, RemoteOrientation.enabled(preferences, preferences));
@@ -803,7 +811,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         mouse.addView(segments(new String[]{L10n.tr("显示"),L10n.tr("隐藏")},virtualMousePreference.visible()?0:1,true,
                 index->virtualMousePreference.setVisible(index==0)));
         addModeSwitch(mouse, L10n.tr("虚拟鼠标按键跟随指针"), defaults, MOUSE_BAR_FOLLOWS_POINTER, false);
-        addModeSwitch(mouse, L10n.tr("游戏模式"), defaults, "gameMode", false);
+        addModeSwitch(mouse, L10n.tr("连接时启用按键映射"), defaults, "gameMode", false);
         addModeSwitch(mouse, L10n.tr("原生触控"), defaults, "nativeTouch", false);
         LinearLayout panning = section(content, L10n.tr("光标贴边时画面行为"), MobileUi.SETTINGS_CARD_RADIUS,
                 L10n.tr("放大后可用三指拖动画面。"));
@@ -1283,21 +1291,32 @@ public final class MainActivity extends Activity implements NativeSession.Listen
                 .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,file.getName()),file);
     }
     private void openDocument(Intent intent,File toSave){
+        openDocument(intent,toSave,null);
+    }
+    private java.util.function.Consumer<Uri> layoutResult;
+    private void openDocument(Intent intent,File toSave,java.util.function.Consumer<Uri> picked){
         if(!ready||session==null||documentSession!=null)return;
         documentSession=session;documentToSave=toSave;releaseKeys();
+        layoutResult=picked;
         // 使用独立请求号，防止旧会话的迟到结果覆盖当前正在选择的文件。
         documentRequest=nextDocumentRequest++;
         pictureInPicture.choosingDocument(true);updatePictureInPicture();
         try{startActivityForResult(intent,documentRequest);mainHandler.postDelayed(documentTimeout,5*60*1000);}
-        catch(ActivityNotFoundException error){documentSession=null;documentToSave=null;pictureInPicture.choosingDocument(false);updatePictureInPicture();controlFeedback(L10n.tr("此设备没有可用的文件选择器"));}
+        catch(ActivityNotFoundException error){documentSession=null;documentToSave=null;layoutResult=null;pictureInPicture.choosingDocument(false);updatePictureInPicture();controlFeedback(L10n.tr("此设备没有可用的文件选择器"));}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(documentSession==null||request!=documentRequest)return;
         NativeSession source=documentSession;File saved=documentToSave;
+        var picked=layoutResult;layoutResult=null;
         documentSession=null;documentToSave=null;mainHandler.removeCallbacks(documentTimeout);
         pictureInPicture.choosingDocument(false);updatePictureInPicture();
         if(source!=session||!ready||result!=RESULT_OK||data==null)return;
+        // 方案文件只在手机本地处理，绝不能掉入下方的远端文件传输分支。
+        if(picked!=null){
+            if(!source.isViewOnly()&&isDocumentUri(data.getData()))picked.accept(data.getData());
+            return;
+        }
         if(saved==null)source.sendFiles(pickedFiles(data));
         else if(isDocumentUri(data.getData()))source.saveFile(saved,data.getData());
     }

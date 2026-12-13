@@ -48,6 +48,14 @@ public class PadLayoutTest {
         assertEquals(PadLibrary.OFFICE,new PadLibrary(prefs,a,false).selected);
         assertEquals(PadLibrary.TERMINAL,new PadLibrary(prefs,b,false).selected);
     }
+    @Test public void profileDefaultsCanBeResetWithoutForgettingTheChosenLayout(){
+        PadLibrary library=new PadLibrary(prefs,a,false);
+        library.select(PadLibrary.TERMINAL);
+        a.edit().putBoolean("gameMode",true).apply();
+        PadLibrary.resetDeviceDefaults(a).apply();
+        assertFalse(a.contains("gameMode"));
+        assertEquals(PadLibrary.TERMINAL,new PadLibrary(prefs,a,false).selected);
+    }
     @Test public void allTwelveLegacyProfilesRemainReadable()throws Exception{
         JSONArray layouts=new JSONArray();
         for(int i=0;i<12;i++)layouts.put(new JSONObject().put("name","legacy"+i)

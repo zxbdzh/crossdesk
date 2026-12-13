@@ -19,7 +19,7 @@ import static org.junit.Assert.*;
 /** 只验证本机交互和宿主回调，远端动作另做联调。 */
 @RunWith(AndroidJUnit4.class)
 public class SessionControlsTest {
-    private static class Actions implements SessionControls.Actions {
+    static class Actions implements SessionControls.Actions {
         int disconnects, mouseChanges, mutes, rotations, taskViews, desktops, smallWindows;
         int filePickers, clipboards;
         final List<File> savedFiles=new ArrayList<>();
@@ -49,7 +49,7 @@ public class SessionControlsTest {
         public void secureAttention(){}
     }
 
-    private static Object field(Object target,String name){
+    static Object field(Object target,String name){
         try{var f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);}
         catch(ReflectiveOperationException error){throw new AssertionError(error);}
     }
@@ -68,21 +68,21 @@ public class SessionControlsTest {
         assertNotNull(key,title);
         return title;
     }
-    private static View row(SessionControls controls,String key){return (View)panelText(controls,key).getParent().getParent();}
-    private static View quick(SessionControls controls,String key){return (View)panelText(controls,key).getParent();}
-    private static View ball(SessionControls controls){return (View)field(controls,"panelBall");}
-    private static LinearLayout bar(SessionControls controls){return (LinearLayout)field(controls,"bar");}
-    private static View barButton(SessionControls controls,String key){
+    static View row(SessionControls controls,String key){return (View)panelText(controls,key).getParent().getParent();}
+    static View quick(SessionControls controls,String key){return (View)panelText(controls,key).getParent();}
+    static View ball(SessionControls controls){return (View)field(controls,"panelBall");}
+    static LinearLayout bar(SessionControls controls){return (LinearLayout)field(controls,"bar");}
+    static View barButton(SessionControls controls,String key){
         TextView label=text(bar(controls),key);
         assertNotNull(key,label);
         return (View)label.getParent();
     }
-    private static void openPanel(SessionControls controls){barButton(controls,"操作").performClick();}
+    static void openPanel(SessionControls controls){barButton(controls,"操作").performClick();}
     private static void collapseBar(SessionControls controls){((View)field(controls,"barCollapse")).performClick();}
-    private static void closePanel(SessionControls controls){((View)field(controls,"shield")).performClick();}
+    static void closePanel(SessionControls controls){((View)field(controls,"shield")).performClick();}
     private static void openKeyboard(SessionControls controls){openPanel(controls);quick(controls,"键盘").performClick();}
     private static View drawer(SessionControls controls){return (View)field(controls,"drawer");}
-    private static void layout(View controls,int widthDp,int heightDp){
+    static void layout(View controls,int widthDp,int heightDp){
         MobileUi ui=new MobileUi(controls.getContext());
         int width=ui.dp(widthDp),height=ui.dp(heightDp);
         controls.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));

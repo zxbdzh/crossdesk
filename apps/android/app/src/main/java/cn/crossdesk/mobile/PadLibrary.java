@@ -91,6 +91,10 @@ final class PadLibrary {
     }
     PadLayout current(){return profiles.get(selected);}
     boolean template(String id){return OFFICE.equals(id)||TERMINAL.equals(id)||GAME.equals(id);}
+    static SharedPreferences.Editor resetDeviceDefaults(SharedPreferences profile){
+        String choice=profile.getString(SELECTED,null);
+        return profile.edit().clear().putString(SELECTED,choice);
+    }
     void select(String id){
         selected=profiles.containsKey(id)?id:OFFICE;
         device.edit().putString(SELECTED,selected).apply();

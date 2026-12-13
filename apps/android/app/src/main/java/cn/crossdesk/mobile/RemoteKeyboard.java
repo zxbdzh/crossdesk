@@ -206,7 +206,7 @@ final class RemoteKeyboard extends LinearLayout {
             invalidate();
         }else changeIme(!targetComputer);
     }
-    private boolean prepareShortcut(){
+    boolean prepareShortcut(){
         if(computer)return true;
         if(editor.hasPendingComposition()){Toast.makeText(getContext(),L10n.tr("请先选词或取消组词"),Toast.LENGTH_SHORT).show();return false;}
         return editor.prepareShortcut();

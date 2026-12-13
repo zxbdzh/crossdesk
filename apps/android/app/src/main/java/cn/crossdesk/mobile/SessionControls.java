@@ -15,6 +15,16 @@ import static cn.crossdesk.mobile.MobileUi.*;
 /** Android session toolbar, operation drawer and input overlays. */
 @android.annotation.SuppressLint("ViewConstructor")
 final class SessionControls extends FrameLayout {
+    interface InputSession {
+        boolean isViewOnly();
+        boolean restricted();
+        void setLocalViewing(boolean value);
+        boolean supportsNativeTouch();
+        boolean supportsRelativeMouse();
+        boolean canMapInput();
+        void mappedKey(int code,boolean down);
+        void gameInput(int control,float x,float y,int binding);
+    }
     interface Actions {
         void disconnect(); void display(); void clipboard(); void key(int code);
         void chord(int code,int[] modifiers); void shortcut(int code); void text(String value); void mute(); void mouse();
@@ -44,6 +54,7 @@ final class SessionControls extends FrameLayout {
         // 小窗模式复用系统画中画，不支持时按钮置灰。
         default boolean pictureInPictureAvailable() { return false; }
         default void enterPictureInPicture() { }
+        default void layoutDocument(boolean export,java.util.function.Consumer<android.net.Uri> picked) { }
     }
     private enum Page {
         PANEL("操作"), DISPLAY("显示"), SAFETY("安全"), MORE("更多"),
@@ -64,8 +75,8 @@ final class SessionControls extends FrameLayout {
     private static final int PANEL_BG=0xF225272C, CARD=0x243F485C, CARD_SELECTED=0xFF334B71,
             PANEL_TEXT=0xFFF2F3F5, PANEL_TEXT2=0xFFB7BDC8, ACCENT=0xFF356BD0, PANEL_DANGER=0xFFFF938A;
     private static final int BAR_BG=0xF21D1F24, RAIL_BG=0xFF1D1F24;
-    private static final int BALL_SIZE_DP=48, BALL_GAP_DP=8, BAR_HEIGHT_DP=54, COLLAPSE_DP=40;
-    private static final String[] BAR_LABELS={"操作","键盘","剪贴板","适应屏幕","显示桌面","展示所有窗口","发送文件","启用按键映射"};
+    private static final int BALL_SIZE_DP=48, BALL_GAP_DP=8, BAR_HEIGHT_DP=54, COLLAPSE_DP=48;
+    private static final String[] BAR_LABELS={"操作","键盘","剪贴板","适应屏幕","显示桌面","展示所有窗口","发送文件","按键映射"};
     private static final String[] BAR_ICONS={"sliders","keyboard","clipboard","refresh","display","windows","folder","gamepad"};
     private static final int BAR_OPERATE=0, BAR_KEYBOARD=1, BAR_CLIPBOARD=2, BAR_FIT=3,
             BAR_DESKTOP=4, BAR_TASK_VIEW=5, BAR_FILE=6, BAR_MAPPING=7;
@@ -132,6 +143,7 @@ final class SessionControls extends FrameLayout {
         super(context);this.ui=ui;this.actions=actions;
         this.keyboardInsetChanged = keyboardInsetChanged;
         keyboard=new RemoteKeyboard(context,ui,actions,()->{
+            if(gameActive)mappingChanged();
             syncVideoRail();requestLayout();positionMouse();
         });
         addView(keyboard,new LayoutParams(-1,ui.dp(44),Gravity.BOTTOM));
@@ -236,7 +248,10 @@ final class SessionControls extends FrameLayout {
         toolbarPrefs.edit().putInt("third",third).putInt("fourth",fourth).apply();
         bindTool(2);bindTool(3);updateBarAvailability();
     }
-    private void configureHiding(){
+    void layoutDocument(boolean export,java.util.function.Consumer<android.net.Uri> picked){
+        if(!viewing())actions.layoutDocument(export,picked);
+    }
+    void configureHiding(){
         String[] labels=java.util.Arrays.stream(HIDE_MODES).map(L10n::tr).toArray(String[]::new);
         new android.app.AlertDialog.Builder(getContext()).setTitle(L10n.tr("自动隐藏工具栏"))
             .setSingleChoiceItems(labels,hideMode,(d,i)->{
@@ -272,6 +287,8 @@ final class SessionControls extends FrameLayout {
             String reason=barReason(tools[i]);
             barButtons[i].setAlpha(reason==null?1f:.5f);
             barButtons[i].setContentDescription(L10n.tr(BAR_LABELS[tools[i]])+(reason==null?"":" — "+reason));
+            barButtons[i].setSelected(tools[i]==BAR_MAPPING&&gameActive);
+            barButtons[i].setBackground(barButtons[i].isSelected()?ui.background(ACCENT,8):null);
         }
     }
     private void openLocalTool(Runnable action){
@@ -301,14 +318,16 @@ final class SessionControls extends FrameLayout {
         refreshMenu(Page.SYSTEM);
         refreshMenu(Page.PANEL);
     }
-    private NativeSession gameSession;
+    private InputSession gameSession;
     private RemoteVideoView gameVideo;
     private GamePadView gamePad;
     private boolean gameActive;
     private SharedPreferences inputDefaults;
 
     // 会话偏好决定游戏模式和原生触控的初始状态。
-    void attachGamePad(NativeSession session, RemoteVideoView video, SharedPreferences defaults) {
+    private SharedPreferences padDevice;
+    void attachGamePad(InputSession session,RemoteVideoView video,SharedPreferences defaults,SharedPreferences device){
+        padDevice=device;
         gameSession = session;
         gameVideo = video;
         inputDefaults = defaults;
@@ -319,11 +338,30 @@ final class SessionControls extends FrameLayout {
     }
 
     // 不传偏好时保持纯会话行为，不读写全局默认设置。
-    void attachGamePad(NativeSession session, RemoteVideoView video) {
-        attachGamePad(session, video, null);
+    void attachGamePad(InputSession session,RemoteVideoView video){
+        attachGamePad(session,video,null,getContext().getSharedPreferences("session_pad",Context.MODE_PRIVATE));
     }
 
-    boolean gameModeActive() { return gameActive; }
+    boolean gameModeActive(){return gameActive&&gamePad.camera();}
+    private boolean editing(){return gameActive&&gamePad.editing();}
+    boolean forwardPadTouch(MotionEvent event){
+        if(editing()||viewing()||drawer!=null)return true;
+        // 同一安全区原点，保留鼠标条、多指滚动和原生触控原来的事件分发。
+        if(videoArea!=null)videoArea.dispatchTouchEvent(event);else gameVideo.dispatchTouchEvent(event);
+        return true;
+    }
+    boolean prepareMapping(){return !keyboard.isOpen()||keyboard.prepareShortcut();}
+    void padKeyboard(){if(!keyboard.isOpen())toggleKeyboard();}
+    void mappingChanged(){
+        if(gameActive){
+            boolean pause=keyboard.isOpen()&&gamePad.library.current().camera;
+            gamePad.pause(pause);
+            gamePad.setVisibility(!pause&&waiting.getVisibility()==GONE?VISIBLE:GONE);
+            gameVideo.mappingPinch=gamePad.hidden()||gamePad.settings.getBoolean("pinch",true);
+        }
+        if(editing())actions.releasePhysicalKeys();
+        refreshTouchCapability();syncVideoRail();requestLayout();
+    }
     private void toggleNativeTouch() {
         boolean enabled = !gameVideo.nativeTouchEnabled();
         if (inputDefaults != null) inputDefaults.edit().putBoolean("nativeTouch", enabled).apply();
@@ -338,9 +376,11 @@ final class SessionControls extends FrameLayout {
     void refreshTouchCapability() {
         if (gameVideo == null) return;
         if (gameSession != null) {
+            gameVideo.setGameMode(gameModeActive());
             // 游戏模式或远端能力不支持时只停用触控，不清除已保存的选择。
             if (inputDefaults != null) {
-                gameVideo.setNativeTouch(!viewing()&&!gameActive&&inputDefaults.getBoolean("nativeTouch", false));
+                gameVideo.setNativeTouch(!viewing()&&!editing()&&!gameModeActive()&&gameVideo.nextRightClick==null
+                    &&inputDefaults.getBoolean("nativeTouch",false));
             } else if (!gameSession.supportsNativeTouch() && gameVideo.nativeTouchEnabled()) {
                 gameVideo.setNativeTouch(false);
             }
@@ -362,12 +402,15 @@ final class SessionControls extends FrameLayout {
     }
     private void setGameActive(boolean active) {
         gameActive = active;
-        gameVideo.setGameMode(gameActive);
-        if (gamePad == null) {
-            gamePad = new GamePadView(getContext(), gameSession, gameVideo);
-            addView(gamePad, 0, new LayoutParams(-1, -1));
+        if(active){
+            gamePad=new GamePadView(this,gameSession,gameVideo,padDevice,
+                inputDefaults!=null&&inputDefaults.getBoolean("gameMode",false));
+            addView(gamePad,0,new LayoutParams(-1,-1));
+            mappingChanged();
+        }else{
+            gameVideo.mappingPinch=true;
+            removeView(gamePad);gamePad=null;
         }
-        gamePad.setVisibility(gameActive && waiting.getVisibility() == GONE ? VISIBLE : GONE);
         updateBarAvailability();
     }
     void attachMouseBar(SessionVideoArea videoArea, VirtualMouseBar bar) {
@@ -380,7 +423,11 @@ final class SessionControls extends FrameLayout {
         dragMouseBar(bar.dragHandle);
         bar.setVisibility(GONE);
     }
-    void cancelMouseInput(){if(gameVideo!=null)gameVideo.releaseMouse();if(mouseBar!=null)mouseBar.cancelInput(); if(gameActive)gamePad.release();}
+    void cancelMouseInput(){
+        if(gameActive)gamePad.release();
+        else if(gameVideo!=null)gameVideo.releaseMouse();
+        if(mouseBar!=null)mouseBar.cancelInput();
+    }
     void setPictureInPicture(boolean value){
         pictureInPicture=value;
         if(value){cancelMouseInput();closeMenu();closeKeyboard();}
@@ -408,7 +455,7 @@ final class SessionControls extends FrameLayout {
         // 面板打开时临时隐藏鼠标条，避免分指输入穿过模态面板。
         // 查看模式不显示指针；面板打开时临时隐藏，避免分指输入穿过模态面板。
         boolean visible=drawer==null&&(gameSession==null||!gameSession.isViewOnly())
-                &&VirtualMousePreference.shown(mouseBarEnabled(),gameActive,pictureInPicture,
+                &&VirtualMousePreference.shown(mouseBarEnabled(),gameModeActive()||editing(),pictureInPicture,
                 waiting.getVisibility()!=GONE);
         if (!visible) {
             if (mouseBar.getVisibility() == VISIBLE) cancelMouseInput();
@@ -432,7 +479,7 @@ final class SessionControls extends FrameLayout {
         if(waiting.getVisibility()!=GONE&&(hideMode==2||(hideMode==1&&gameActive)))barCollapsed=true;
         waiting.setVisibility(GONE);
         requestLayout();
-        if(gameActive)gamePad.setVisibility(VISIBLE);
+        if(gameActive)mappingChanged();
         positionMouse();
     }
     void resetVideoStatistics(){statistics(new RemoteNetworkStatistics.Snapshot(network.report,0,0,0,Double.NaN,network.rtt,network.remoteEncoder,network.localDecoder));}
@@ -546,6 +593,7 @@ final class SessionControls extends FrameLayout {
     private Page parentPage(){return menuPage==Page.NETWORK?networkParent:menuPage.parent();}
 
     boolean back(){
+        if(editing()){gamePad.cancelEdit();return true;}
         if(menuPage==null)return false;
         Page parent=parentPage();
         if(parent==null)closeMenu();else showPage(parent);
@@ -572,13 +620,13 @@ final class SessionControls extends FrameLayout {
     }
 
     // 官方新增的输入路由接口，映射到自用抽屉/面板状态。
-    boolean menuOpen() { return drawer != null; }
-    boolean acceptsTouchpadScroll() { return drawer==null && waiting.getVisibility()==GONE && !viewing(); }
+    boolean menuOpen() { return drawer!=null||editing(); }
+    boolean acceptsTouchpadScroll() { return !menuOpen() && waiting.getVisibility()==GONE && !viewing(); }
     boolean acceptsRemappedMouseButton() {
-        return acceptsTouchpadScroll() && !keyboard.isOpen() && !gameActive;
+        return acceptsTouchpadScroll()&&!keyboard.isOpen()&&!gameModeActive();
     }
     void dismissPanelOnBack() {
-        if (menuOpen()) closeMenu();
+        if(editing())gamePad.cancelEdit();else if(menuOpen())closeMenu();
         else closeKeyboard();
     }
     void refreshMicrophone() { if (menuPage != null) refreshMenu(menuPage); }
@@ -616,7 +664,7 @@ final class SessionControls extends FrameLayout {
         if(videoArea==null)return;
         // 横屏键盘打开时栏让位；竖屏底栏与键盘上下排布，无需让位。
         boolean landscape=getWidth()>getHeight();
-        videoArea.setBarVisible(!barCollapsed&&!(landscape&&keyboard.isOpen()));
+        videoArea.setBarVisible(!editing()&&!barCollapsed&&!(landscape&&keyboard.isOpen()));
     }
 
     private void openMenu(){
@@ -840,7 +888,7 @@ final class SessionControls extends FrameLayout {
     private void toggleViewing(){
         if(gameSession==null)return;
         if(gameSession.restricted()){
-            Toast.makeText(getContext(),L10n.tr("设备不支持"),Toast.LENGTH_SHORT).show();return;
+            Toast.makeText(getContext(),L10n.tr("电脑仅允许观看"),Toast.LENGTH_SHORT).show();return;
         }
         // 先排队释放按键，再禁止输入。解除时不恢复麦克风或之前持续按下的动作。
         if(!viewing()){
@@ -890,6 +938,16 @@ final class SessionControls extends FrameLayout {
 
     private void panelInput(LinearLayout body){
         toggleRow(body,"gamepad","启用按键映射",gameActive,barReason(BAR_MAPPING),this::toggleGame);
+        if(gameActive){
+            entry(body,"gamepad",L10n.tr("切换操控方案")+" · "+gamePad.library.current().name,null,gamePad.dialogs::profiles);
+            entry(body,"sliders",L10n.tr("编辑当前方案"),null,()->{
+                try{
+                    PadLayout draft=gamePad.library.draft();
+                    gamePad.dialogs.begin(draft,false);
+                }catch(java.io.IOException invalid){gamePad.message("方案无效");}
+            });
+            entry(body,"settings",L10n.tr("其他设置"),null,gamePad.dialogs::settings);
+        }
         // 操作方式放在同一张卡内，能力限制仍由各开关独立判断。
         LinearLayout input=ui.column();
         input.setBackground(ui.background(CARD,8));
@@ -898,10 +956,10 @@ final class SessionControls extends FrameLayout {
         boolean nativeTouch=gameVideo!=null&&gameVideo.nativeTouchEnabled();
         // 触控/指针切换的是绝对/相对鼠标，平板触控独立走原生多点触控。
         SegmentedControl mode=new SegmentedControl(ui,new String[]{L10n.tr("屏幕触控"),L10n.tr("鼠标指针")},
-                relative?1:0,!viewing()&&!gameActive&&!nativeTouch,index->actions.mouse());
+                relative?1:0,!viewing()&&!gameModeActive()&&!nativeTouch,index->actions.mouse());
         mode.setColors(ui,CARD_SELECTED,ACCENT,PANEL_TEXT);
         input.addView(mode,ui.size(-1,-2));
-        String gameReason=viewing()?L10n.tr("仅观看"):gameActive?L10n.tr("游戏模式中不可用"):null;
+        String gameReason=viewing()?L10n.tr("仅观看"):gameModeActive()?L10n.tr("游戏模式中不可用"):null;
         String touchReason=gameReason!=null?gameReason:gameSession==null||!gameSession.supportsNativeTouch()?L10n.tr("设备不支持"):null;
         toggleRow(input,"display","平板触控模式",nativeTouch,touchReason,this::toggleNativeTouch);
         String mouseReason=gameReason!=null?gameReason:nativeTouch?L10n.tr("原生触控开启时不可用"):null;
@@ -1159,7 +1217,7 @@ final class SessionControls extends FrameLayout {
                     :new LinearLayout.LayoutParams(ui.dp(COLLAPSE_DP),-1));
         }
         // 横屏键盘占满底部时整条竖栏让位，否则会盖住最右一列按键；竖屏底栏保持常驻。
-        boolean barVisible=waiting.getVisibility()==GONE&&!barCollapsed&&!pictureInPicture
+        boolean barVisible=waiting.getVisibility()==GONE&&!barCollapsed&&!pictureInPicture&&!editing()
                 &&!(landscape&&keyboard.isOpen());
         int rail=landscape&&barVisible?SessionVideoArea.railWidth(ui,width):0;
         LayoutParams toolbar=(LayoutParams)bar.getLayoutParams();
@@ -1173,7 +1231,11 @@ final class SessionControls extends FrameLayout {
         notice.rightMargin=rail+ui.dp(12);
         if(gamePad!=null){
             LayoutParams game=(LayoutParams)gamePad.getLayoutParams();
+            gamePad.direction=landscape?1:0;
             game.rightMargin=rail;
+            // 屏幕方向单独判断，软键盘挤矮可用区域时仍沿用竖屏布局。
+            game.bottomMargin=height-usableHeight+(barVisible&&!landscape?toolbar.height:
+                    barCollapsed&&!editing()?ui.dp(BALL_SIZE_DP+BALL_GAP_DP):0);
         }
         if(drawer!=null){
             LayoutParams panel=(LayoutParams)drawer.getLayoutParams();
@@ -1183,7 +1245,7 @@ final class SessionControls extends FrameLayout {
                     :Math.min(Math.max(0,usableHeight-toolbar.height),Math.round(height*.65f));
         }
         // 球只在整组折叠后出现；面板打开时栏仍在，面板的可见性不再影响球。
-        panelBall.setVisibility(barCollapsed&&waiting.getVisibility()==GONE&&!pictureInPicture?VISIBLE:GONE);
+        panelBall.setVisibility(!editing()&&barCollapsed&&waiting.getVisibility()==GONE&&!pictureInPicture?VISIBLE:GONE);
         super.onMeasure(widthSpec,heightSpec);
     }
     @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){

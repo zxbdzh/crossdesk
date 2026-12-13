@@ -12,17 +12,17 @@ final class RemoteMouseInput {
     private final Sender sender;
     private float x = .5f, y = .5f;
     private boolean gestureLeft, virtualLeft, virtualRight;
-    private int hardwareButtons;
+    private int hardwareButtons, mappedButtons;
     private final Set<Integer> backButtonDevices = new HashSet<>();
     private long revision;
     Runnable didCancel, aimVirtualPointer;
     float viewportWidth, viewportHeight;
 
     RemoteMouseInput(Sender sender) { this.sender = sender; }
-    boolean hasVirtualButton() { return virtualLeft || virtualRight; }
+    boolean hasVirtualButton() { return virtualLeft || virtualRight || mappedButtons!=0; }
     long revision() { return revision; }
     private int buttons() {
-        return hardwareButtons | (gestureLeft || virtualLeft ? 1 : 0) | (virtualRight || !backButtonDevices.isEmpty() ? 2 : 0);
+        return hardwareButtons | mappedButtons | (gestureLeft || virtualLeft ? 1 : 0) | (virtualRight || !backButtonDevices.isEmpty() ? 2 : 0);
     }
     static boolean isRightButtonBack(KeyEvent event) {
         // Linux BTN_RIGHT distinguishes the physical right button from a mouse's Back button.
@@ -50,6 +50,14 @@ final class RemoteMouseInput {
     void hardwareButtons(int mask) {
         int previous = buttons();
         hardwareButtons = mask & 7;
+        sendChanges(previous);
+    }
+    void mappedButton(int button, boolean down) {
+        int bit=1<<(button-1),previous=buttons();
+        if(down){
+            if(aimVirtualPointer!=null)aimVirtualPointer.run();
+            mappedButtons|=bit;revision++;
+        }else mappedButtons&=~bit;
         sendChanges(previous);
     }
     void move(float x, float y) {
@@ -109,6 +117,7 @@ final class RemoteMouseInput {
     void releaseAll() {
         int previous = buttons();
         backButtonDevices.clear();
+        mappedButtons=0;
         sendChanges(previous);
         hardwareButtons(0);
         gestureLeft(false);

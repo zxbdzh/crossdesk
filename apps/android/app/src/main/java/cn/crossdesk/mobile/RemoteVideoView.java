@@ -92,6 +92,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private int buttonsMissingFromState;
     private float wheelX, wheelY;
     private boolean gameMode, nativeTouch;
+    boolean mappingPinch=true;
+    Runnable nextRightClick;
     private int penPointer = -1, penDevice = NO_MOUSE;
     private boolean nativePenStroke;
     private final java.util.Set<Integer> contacts = new java.util.HashSet<>();
@@ -219,6 +221,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         cursor.updateHardwareIcon();
     }
     void setGameMode(boolean active) {
+        if(gameMode==active)return;
         releaseMouse();
         if (active) setHardwarePointerDevice(NO_MOUSE);
         gameMode = active;
@@ -309,6 +312,9 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             }
             @Override public boolean onSingleTapUp(MotionEvent e) {
                 if (!multiFinger && !suppressPointerGesture() && !revealHiddenPointer() && point(e, true)) {
+                    if(nextRightClick!=null){
+                        aimMouseBar();click(3,4);nextRightClick.run();return true;
+                    }
                     cursor.performClick();
                     if (!relative && e.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER) {
                         lastTapTime = e.getEventTime();
@@ -525,6 +531,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         cancelContacts();
         post(this::fit);
     }
+    void mappedWheel(int direction){sendWheel(7,direction);}
+    boolean prepareMappedMouse(){return !revealHiddenPointer();}
     private boolean revealHiddenPointer() {
         if (!relative) return false;
         float px = virtualMouse != null ? virtualX : x, py = virtualMouse != null ? virtualY : y;
@@ -1079,6 +1087,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         float tipX = viewport.left() + virtualX * viewport.width();
         float tipY = viewport.top() + virtualY * viewport.height();
         if (mode == TwoFingerGesture.Mode.PINCH) {
+            if(!mappingPinch)return;
             viewport.zoomBy(span / pinchSpan, previousFocalX, previousFocalY, moveX, moveY);
             pinchSpan = span;
         } else {

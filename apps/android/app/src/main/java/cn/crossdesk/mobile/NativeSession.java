@@ -23,7 +23,7 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
 
-final class NativeSession implements AutoCloseable {
+final class NativeSession implements AutoCloseable, SessionControls.InputSession {
     static final int MAX_CLIPBOARD_BYTES = 128 * 1024;
     static { System.loadLibrary("crossdesk_android"); }
     interface Listener {
@@ -82,9 +82,9 @@ final class NativeSession implements AutoCloseable {
     RemoteMouseInput.WheelBackend wheelBackend() { return wheelBackend; }
     // Checked on submission so releases queued before switching retain their RTC order.
     private volatile boolean viewOnly, localViewing;
-    boolean isViewOnly() { return viewOnly || localViewing; }
-    boolean restricted() { return viewOnly; }
-    void setLocalViewing(boolean value) {
+    @Override public boolean isViewOnly() { return viewOnly || localViewing; }
+    @Override public boolean restricted() { return viewOnly; }
+    @Override public void setLocalViewing(boolean value) {
         localViewing = value;
         if (value) stopMicrophone();
     }
@@ -214,6 +214,7 @@ final class NativeSession implements AutoCloseable {
         if (!direct && !remote.isEmpty() && !deviceId.isEmpty()) execute(() -> join(deviceId));
     }
     boolean isClosed() { return closed; }
+    @Override public boolean canMapInput(){return connected&&!closed&&!isViewOnly();}
     // Called only on RTC, shared by every foreground/background session and UI export.
     // This key belongs to the installation, not to a signaling server or login ID.
     private static String trustKey(Context context) throws Exception {
@@ -484,7 +485,7 @@ final class NativeSession implements AutoCloseable {
     }
     static native String gameLayout(byte[] request);
     boolean supportsTextInput() { return supportsTextInput; }
-    boolean supportsNativeTouch() { return supportsNativeTouch; }
+    @Override public boolean supportsNativeTouch() { return supportsNativeTouch; }
     boolean supportsNativePen() { return supportsNativePen; }
     void touch(float[] points, boolean pen) {
         if (isViewOnly()) return;
@@ -493,28 +494,40 @@ final class NativeSession implements AutoCloseable {
                 nTouch(handle, touchDisplay, points, pen);
         });
     }
-    boolean supportsRelativeMouse() { return supportsRelativeMouse; }
-    void gameInput(int control, float x, float y, int binding) {
+    @Override public boolean supportsRelativeMouse() { return supportsRelativeMouse; }
+    @Override public void gameInput(int control,float x,float y,int binding) {
         if (isViewOnly()) return;
         execute(() -> {
             if (connected && (control != 2 || supportsRelativeMouse))
                 nGameInput(handle, control, x, y, binding, supportsRelativeMouse);
         });
     }
+    // 映射和实体键盘各自持有按键，共用修饰键必须等双方都松开。
+    private final java.util.Set<Integer> hardwareKeys=new java.util.HashSet<>(),mappedKeys=new java.util.HashSet<>();
+    @Override public void mappedKey(int code,boolean down){
+        if(down)mappedKeys.add(code);else mappedKeys.remove(code);
+        if(!hardwareKeys.contains(code))sendKey(code,down);
+    }
     void key(int code, boolean down) {
+        if(down)hardwareKeys.add(code);else hardwareKeys.remove(code);
+        if(!mappedKeys.contains(code))sendKey(code,down);
+    }
+    private void sendKey(int code,boolean down){
         if (isViewOnly()) return;
         execute(() -> { if (connected) nKey(handle, code, down); });
     }
     void chord(int code, int[] addedModifiers, boolean releaseKey) {
         if (isViewOnly() || closed || !connected) return;
+        int[] modifiers=java.util.Arrays.stream(addedModifiers).filter(k->!mappedKeys.contains(k)).toArray();
+        boolean release=releaseKey&&!mappedKeys.contains(code);
         execute(() -> {
             if (!connected) return;
             try {
-                for (int modifier : addedModifiers) nKey(handle, modifier, true);
+                for (int modifier : modifiers) nKey(handle, modifier, true);
                 nKey(handle, code, true);
             } finally {
-                if (releaseKey) nKey(handle, code, false);
-                for (int i = addedModifiers.length - 1; i >= 0; i--) nKey(handle, addedModifiers[i], false);
+                if (release) nKey(handle, code, false);
+                for (int i = modifiers.length - 1; i >= 0; i--) nKey(handle, modifiers[i], false);
             }
         });
     }
