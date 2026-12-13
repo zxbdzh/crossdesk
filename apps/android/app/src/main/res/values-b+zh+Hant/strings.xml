@@ -482,9 +482,9 @@
     <string name="text_d0b0efe140f0cc9b" formatted="false">"全域預設設定"</string>
     <string name="text_4feba0a7897ea788" formatted="false">"使用裝置專屬設定"</string>
     <string name="text_001b6984b9c4a055" formatted="false">"切換 App 時進入子母畫面"</string>
-    <string name="text_318d2d2f701557c7" formatted="false">"放大後可用三指拖動畫面。"</string>
+    <string name="text_edbed96ed42312ad" formatted="false">"放大後，雙指不放開就能移動畫面。放開後也可用三指移動。"</string>
     <string name="text_98bb56f75aa477fa" formatted="false">"虛擬滑鼠按鍵跟隨指標"</string>
-    <string name="text_f6911c8b654def21" formatted="false">"遠端桌面：輕觸點選，拖曳移動，長按或用雙指輕點以按下右鍵，雙指捏合縮放，雙指滑動捲動，放大後用三指拖曳畫面。"</string>
+    <string name="text_d2bf18ddff90d3ae" formatted="false">"遠端桌面。滑鼠指標模式下，滑動移動指標，輕點按一下，長按後放開按右鍵，長按後滑動可拖曳。雙指輕點按右鍵，雙指滑動捲頁，捏合縮放，不放開可平移，也可用三指移動畫面。"</string>
     <string name="text_39c8af4ccad1b4c1" formatted="false">"自動旋轉螢幕"</string>
     <string name="text_373755be8efae9c8" formatted="false">"手機全螢幕工作階段中，開啟後跟隨手機方向，關閉後保持橫向。"</string>
     <string name="text_c8f69c743398c634" formatted="false">"編輯遊戲按鍵"</string>

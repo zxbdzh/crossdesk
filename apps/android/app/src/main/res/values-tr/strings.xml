@@ -482,9 +482,9 @@
     <string name="text_d0b0efe140f0cc9b" formatted="false">"Genel varsayılanlar"</string>
     <string name="text_4feba0a7897ea788" formatted="false">"Cihaza özel ayarları kullan"</string>
     <string name="text_001b6984b9c4a055" formatted="false">"Uygulama değiştirirken resim içinde resmi başlat"</string>
-    <string name="text_318d2d2f701557c7" formatted="false">"Yakınlaştırdıktan sonra görüntüyü üç parmağınızla sürükleyebilirsiniz."</string>
+    <string name="text_edbed96ed42312ad" formatted="false">"Yakınlaştırdıktan sonra iki parmağınızı kaldırmadan görüntüyü taşıyın. Parmaklarınızı kaldırdıysanız üç parmak kullanın."</string>
     <string name="text_98bb56f75aa477fa" formatted="false">"Sanal fare düğmeleri işaretçiyi takip etsin"</string>
-    <string name="text_f6911c8b654def21" formatted="false">"Uzak masaüstü: tıklamak için dokunun, hareket ettirmek için sürükleyin, sağ tıklamak için basılı tutun veya iki parmakla dokunun, yakınlaştırmak için iki parmağınızı açın veya kapatın, kaydırmak için iki parmak kullanın ve yakınlaştırılmış görüntüyü üç parmağınızla sürükleyin."</string>
+    <string name="text_d2bf18ddff90d3ae" formatted="false">"Uzak masaüstü. İşaretçi modunda hareket için kaydırın, tıklamak için dokunun. Basılı tutup bırakarak sağ tıklayın veya hareket ederek sürükleyin. İki parmakla dokunarak sağ tıklayın, kaydırarak sayfayı kaydırın, parmaklarınızı açıp kapatarak yakınlaştırın veya uzaklaştırın. Parmaklarınızı kaldırmadan ya da üç parmakla görüntüyü taşıyın."</string>
     <string name="text_39c8af4ccad1b4c1" formatted="false">"Ekranı otomatik döndür"</string>
     <string name="text_373755be8efae9c8" formatted="false">"Telefondaki tam ekran oturumlarda bu seçenek açıkken ekran telefonla birlikte döner, kapalıyken yatay kalır."</string>
     <string name="text_c8f69c743398c634" formatted="false">"Oyun kontrollerini düzenle"</string>

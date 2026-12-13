@@ -482,9 +482,9 @@
     <string name="text_d0b0efe140f0cc9b" formatted="false">"Réglages par défaut globaux"</string>
     <string name="text_4feba0a7897ea788" formatted="false">"Utiliser les réglages propres à cet appareil"</string>
     <string name="text_001b6984b9c4a055" formatted="false">"Activer l’image dans l’image lors d’un changement d’application"</string>
-    <string name="text_318d2d2f701557c7" formatted="false">"Après avoir zoomé, faites glisser trois doigts pour déplacer l’image."</string>
+    <string name="text_edbed96ed42312ad" formatted="false">"Après le zoom, gardez les deux doigts sur l’écran pour déplacer la vue. Une fois les doigts levés, utilisez trois doigts."</string>
     <string name="text_98bb56f75aa477fa" formatted="false">"Les boutons de la souris virtuelle suivent le pointeur"</string>
-    <string name="text_f6911c8b654def21" formatted="false">"Bureau à distance : touchez pour cliquer, faites glisser pour déplacer, appuyez longuement ou touchez avec deux doigts pour un clic droit, pincez pour zoomer, balayez à deux doigts pour faire défiler et faites glisser à trois doigts pour déplacer l’image agrandie."</string>
+    <string name="text_d2bf18ddff90d3ae" formatted="false">"Bureau à distance. En mode pointeur, glissez pour déplacer le pointeur et touchez pour cliquer. Appuyez longuement, puis relâchez pour un clic droit ou déplacez le doigt pour faire glisser. À deux doigts, touchez pour un clic droit, balayez pour défiler et pincez pour zoomer. Déplacez la vue sans lever les doigts ou avec trois doigts."</string>
     <string name="text_39c8af4ccad1b4c1" formatted="false">"Rotation automatique de l’écran"</string>
     <string name="text_373755be8efae9c8" formatted="false">"Lors d’une session en plein écran sur téléphone, activez cette option pour suivre l’orientation du téléphone ou désactivez-la pour rester en mode paysage."</string>
     <string name="text_c8f69c743398c634" formatted="false">"Modifier les commandes de jeu"</string>

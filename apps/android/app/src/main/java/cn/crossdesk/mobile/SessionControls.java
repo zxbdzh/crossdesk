@@ -72,7 +72,7 @@ final class SessionControls extends FrameLayout {
     private final MobileUi ui;
     private final Actions actions;
     private final LinearLayout waiting;
-    private static final int PANEL_BG=0xF225272C, CARD=0x243F485C, CARD_SELECTED=0xFF334B71,
+    private static final int PANEL_BG=0xFF25272C, CARD=0x243F485C, CARD_SELECTED=0xFF334B71,
             PANEL_TEXT=0xFFF2F3F5, PANEL_TEXT2=0xFFB7BDC8, ACCENT=0xFF356BD0, PANEL_DANGER=0xFFFF938A;
     private static final int BAR_BG=0xF21D1F24, RAIL_BG=0xFF1D1F24;
     private static final int BALL_SIZE_DP=48, BALL_GAP_DP=8, BAR_HEIGHT_DP=54, COLLAPSE_DP=48;
@@ -452,8 +452,7 @@ final class SessionControls extends FrameLayout {
     }
     private void positionMouse(){
         if(mouseBar==null)return;
-        // 面板打开时临时隐藏鼠标条，避免分指输入穿过模态面板。
-        // 查看模式不显示指针；面板打开时临时隐藏，避免分指输入穿过模态面板。
+        // 面板打开或仅观看时隐藏鼠标条，避免第二指穿透面板操作电脑。
         boolean visible=drawer==null&&(gameSession==null||!gameSession.isViewOnly())
                 &&VirtualMousePreference.shown(mouseBarEnabled(),gameModeActive()||editing(),pictureInPicture,
                 waiting.getVisibility()!=GONE);
@@ -739,8 +738,8 @@ final class SessionControls extends FrameLayout {
                 group(body,Page.VIDEO,"sliders");group(body,Page.ZOOM,"display");
                 break;
             case MORE:
-                entry(body,"sliders",L10n.tr("自定义工具栏"),null,this::configureToolbar);
-                entry(body,"eye",L10n.tr("自动隐藏工具栏")+" · "+L10n.tr(HIDE_MODES[hideMode]),null,this::configureHiding);
+                group(body,"sliders",L10n.tr("自定义工具栏"),this::configureToolbar);
+                group(body,"eye",L10n.tr("自动隐藏工具栏")+" · "+L10n.tr(HIDE_MODES[hideMode]),this::configureHiding);
                 group(body,Page.NETWORK,"chart");
                 break;
             case FILES:
@@ -939,14 +938,14 @@ final class SessionControls extends FrameLayout {
     private void panelInput(LinearLayout body){
         toggleRow(body,"gamepad","启用按键映射",gameActive,barReason(BAR_MAPPING),this::toggleGame);
         if(gameActive){
-            entry(body,"gamepad",L10n.tr("切换操控方案")+" · "+gamePad.library.current().name,null,gamePad.dialogs::profiles);
-            entry(body,"sliders",L10n.tr("编辑当前方案"),null,()->{
+            group(body,"gamepad",L10n.tr("切换操控方案")+" · "+gamePad.library.current().name,gamePad.dialogs::profiles);
+            group(body,"sliders",L10n.tr("编辑当前方案"),()->{
                 try{
                     PadLayout draft=gamePad.library.draft();
                     gamePad.dialogs.begin(draft,false);
                 }catch(java.io.IOException invalid){gamePad.message("方案无效");}
             });
-            entry(body,"settings",L10n.tr("其他设置"),null,gamePad.dialogs::settings);
+            group(body,"settings",L10n.tr("其他设置"),gamePad.dialogs::settings);
         }
         // 操作方式放在同一张卡内，能力限制仍由各开关独立判断。
         LinearLayout input=ui.column();
@@ -990,7 +989,11 @@ final class SessionControls extends FrameLayout {
     }
 
     private void group(LinearLayout body,Page page,String icon){
-        LinearLayout row=entry(body,icon,L10n.tr(page.title),null,()->showPage(page));
+        group(body,icon,L10n.tr(page.title),()->showPage(page));
+    }
+    private void group(LinearLayout body,String icon,String title,Runnable open){
+        LinearLayout row=entry(body,icon,title,null,open);
+        row.setMinimumHeight(ui.dp(48));
         View arrow=ui.icon("back",PANEL_TEXT2);arrow.setScaleX(-1);row.addView(arrow,ui.size(16,16));
     }
 

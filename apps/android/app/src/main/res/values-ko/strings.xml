@@ -482,9 +482,9 @@
     <string name="text_d0b0efe140f0cc9b" formatted="false">"공통 기본 설정"</string>
     <string name="text_4feba0a7897ea788" formatted="false">"이 기기 전용 설정 사용"</string>
     <string name="text_001b6984b9c4a055" formatted="false">"앱 전환 시 화면 속 화면 시작"</string>
-    <string name="text_318d2d2f701557c7" formatted="false">"확대 후 세 손가락으로 드래그해 화면을 이동할 수 있습니다."</string>
+    <string name="text_edbed96ed42312ad" formatted="false">"확대 후 두 손가락을 떼지 않고 화면을 옮기세요. 손을 뗀 뒤에는 세 손가락으로 옮길 수 있습니다."</string>
     <string name="text_98bb56f75aa477fa" formatted="false">"가상 마우스 버튼이 포인터를 따라 이동"</string>
-    <string name="text_f6911c8b654def21" formatted="false">"원격 데스크톱: 탭하여 클릭, 드래그하여 이동, 길게 누르거나 두 손가락으로 탭하여 우클릭, 두 손가락을 오므리거나 벌려 확대·축소, 두 손가락으로 스크롤, 확대 후 세 손가락으로 화면 이동."</string>
+    <string name="text_d2bf18ddff90d3ae" formatted="false">"원격 데스크톱. 포인터 모드에서는 밀어서 이동하고 탭하여 클릭합니다. 길게 누른 후 떼면 우클릭, 움직이면 드래그합니다. 두 손가락으로 탭하면 우클릭, 밀면 스크롤합니다. 두 손가락으로 확대하거나 축소한 뒤 손을 떼지 않고 화면을 옮기세요. 세 손가락으로도 옮길 수 있습니다."</string>
     <string name="text_39c8af4ccad1b4c1" formatted="false">"화면 자동 회전"</string>
     <string name="text_373755be8efae9c8" formatted="false">"휴대전화 전체 화면 세션에서 켜면 휴대전화 방향에 따라 화면이 회전하고, 끄면 가로 방향으로 고정됩니다."</string>
     <string name="text_c8f69c743398c634" formatted="false">"게임 버튼 편집"</string>

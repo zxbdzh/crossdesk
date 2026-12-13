@@ -369,7 +369,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             }
             return true;
         });
-        setContentDescription(L10n.tr("远程桌面：轻触点击，拖动移动，长按或双指轻点右键，双指捏合缩放，双指滑动滚动，放大后三指拖动画面"));
+        setContentDescription(L10n.tr("远程桌面。鼠标指针模式下，滑动移动指针，轻点单击，长按后松开点右键，长按后滑动可拖拽。双指轻点右键，双指滑动滚页，捏合缩放，不松手可平移，也可用三指移动画面。"));
     }
     void videoSize(int width, int height) {
         if (width <= 0 || height <= 0) return;

@@ -482,9 +482,9 @@
     <string name="text_d0b0efe140f0cc9b" formatted="false">"Valores predeterminados globales"</string>
     <string name="text_4feba0a7897ea788" formatted="false">"Usar ajustes específicos del dispositivo"</string>
     <string name="text_001b6984b9c4a055" formatted="false">"Activar imagen en imagen al cambiar de aplicación"</string>
-    <string name="text_318d2d2f701557c7" formatted="false">"Tras ampliar, arrastra con tres dedos para mover la imagen."</string>
+    <string name="text_edbed96ed42312ad" formatted="false">"Tras ampliar, mueve la vista sin levantar los dos dedos. Si los levantas, usa tres dedos."</string>
     <string name="text_98bb56f75aa477fa" formatted="false">"Los botones del ratón virtual siguen al puntero"</string>
-    <string name="text_f6911c8b654def21" formatted="false">"Escritorio remoto: toca para hacer clic, arrastra para mover, mantén pulsado o toca con dos dedos para hacer clic derecho, pellizca para ajustar el zoom, desliza con dos dedos para desplazarte y arrastra con tres dedos para mover la imagen ampliada."</string>
+    <string name="text_d2bf18ddff90d3ae" formatted="false">"Escritorio remoto. En modo puntero, desliza para mover y toca para hacer clic. Mantén pulsado y suelta para hacer clic derecho o mueve el dedo para arrastrar. Con dos dedos, toca para hacer clic derecho, desliza para desplazarte y pellizca para ajustar el zoom. Mueve la vista sin levantar los dedos o con tres dedos."</string>
     <string name="text_39c8af4ccad1b4c1" formatted="false">"Girar pantalla automáticamente"</string>
     <string name="text_373755be8efae9c8" formatted="false">"En sesiones a pantalla completa en el teléfono, activa esta opción para seguir la orientación del teléfono o desactívala para mantener la pantalla en horizontal."</string>
     <string name="text_c8f69c743398c634" formatted="false">"Editar controles de juego"</string>

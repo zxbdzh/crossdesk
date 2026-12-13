@@ -482,9 +482,9 @@
     <string name="text_d0b0efe140f0cc9b" formatted="false">"ברירות מחדל כלליות"</string>
     <string name="text_4feba0a7897ea788" formatted="false">"שימוש בהגדרות ייחודיות למכשיר"</string>
     <string name="text_001b6984b9c4a055" formatted="false">"מעבר לתמונה בתוך תמונה בעת החלפת אפליקציה"</string>
-    <string name="text_318d2d2f701557c7" formatted="false">"לאחר ההגדלה אפשר לגרור את התמונה בשלוש אצבעות."</string>
+    <string name="text_edbed96ed42312ad" formatted="false">"לאחר הגדלה, הזיזו את התצוגה בלי להרים את שתי האצבעות. לאחר הרמתן, השתמשו בשלוש אצבעות."</string>
     <string name="text_98bb56f75aa477fa" formatted="false">"לחצני העכבר הווירטואלי עוקבים אחרי המצביע"</string>
-    <string name="text_f6911c8b654def21" formatted="false">"שולחן עבודה מרוחק: הקישו ללחיצה, גררו להזזה, לחצו לחיצה ארוכה או הקישו בשתי אצבעות לקליק ימני, צבטו בשתי אצבעות לשינוי הזום, החליקו בשתי אצבעות לגלילה וגררו בשלוש אצבעות להזזת התצוגה המוגדלת."</string>
+    <string name="text_d2bf18ddff90d3ae" formatted="false">"שולחן עבודה מרוחק. במצב מצביע, החליקו להזזה והקישו ללחיצה. לחצו לחיצה ארוכה ושחררו לקליק ימני או הזיזו לגרירה. בשתי אצבעות הקישו לקליק ימני, החליקו לגלילה וצבטו לשינוי הזום. הזיזו את התצוגה בלי להרים את האצבעות או בעזרת שלוש אצבעות."</string>
     <string name="text_39c8af4ccad1b4c1" formatted="false">"סיבוב מסך אוטומטי"</string>
     <string name="text_373755be8efae9c8" formatted="false">"במהלך חיבור במסך מלא בטלפון, הפעלת האפשרות מסובבת את המסך בהתאם לכיוון הטלפון. כשהאפשרות כבויה, המסך נשאר במצב אופקי."</string>
     <string name="text_c8f69c743398c634" formatted="false">"עריכת פקדי המשחק"</string>

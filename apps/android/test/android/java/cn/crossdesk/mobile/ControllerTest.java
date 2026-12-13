@@ -68,6 +68,20 @@ public class ControllerTest {
             instrumentation.waitForIdleSync();assertEquals("One desktop connection must notify the UI only once",1,notifications.get());
         }finally{session.close();worker.submit(()->{}).get(5,TimeUnit.SECONDS);}
     }
+    @Test public void textInputExplainsOnlyTheConfirmedFailure()throws Exception{
+        Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        try(NativeSession session=new NativeSession(context,"127.0.0.1",1,"test-pc","",null)){
+            assertEquals("连接已断开",session.textEdit(1,"中文"));
+            // 只模拟连接标志，不创建远端。整段校验失败时不能先发送退格。
+            Field connected=NativeSession.class.getDeclaredField("connected");
+            connected.setAccessible(true);connected.setBoolean(session,true);
+            session.setLocalViewing(true);
+            assertEquals("仅观看",session.textEdit(1,"中文"));
+            session.setLocalViewing(false);
+            assertEquals("指令发送失败，请重试",session.textEdit(1,"a\0b"));
+            assertEquals("这台电脑暂不支持直接输入这段文字，可用剪贴板发送。",session.textEdit(1,"a中"));
+        }
+    }
     @Test public void keyboardSupportsDesktopVirtualKeys() {
         assertEquals(0x41, KeyMap.windowsCode(KeyEvent.KEYCODE_A));
         assertEquals(0x2E, KeyMap.windowsCode(KeyEvent.KEYCODE_FORWARD_DEL));

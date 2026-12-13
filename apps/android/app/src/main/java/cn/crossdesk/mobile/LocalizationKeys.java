@@ -488,9 +488,9 @@ final class LocalizationKeys {
         IDS.put("全局默认设置", R.string.text_d0b0efe140f0cc9b);
         IDS.put("使用设备专属设置", R.string.text_4feba0a7897ea788);
         IDS.put("切换应用时进入画中画", R.string.text_001b6984b9c4a055);
-        IDS.put("放大后可用三指拖动画面。", R.string.text_318d2d2f701557c7);
+        IDS.put("放大后，双指不松手就能移动画面。松手后也可用三指移动。", R.string.text_edbed96ed42312ad);
         IDS.put("虚拟鼠标按键跟随指针", R.string.text_98bb56f75aa477fa);
-        IDS.put("远程桌面：轻触点击，拖动移动，长按或双指轻点右键，双指捏合缩放，双指滑动滚动，放大后三指拖动画面", R.string.text_f6911c8b654def21);
+        IDS.put("远程桌面。鼠标指针模式下，滑动移动指针，轻点单击，长按后松开点右键，长按后滑动可拖拽。双指轻点右键，双指滑动滚页，捏合缩放，不松手可平移，也可用三指移动画面。", R.string.text_d2bf18ddff90d3ae);
         IDS.put("自动旋转屏幕", R.string.text_39c8af4ccad1b4c1);
         IDS.put("手机全屏会话中，开启后跟随手机方向，关闭后保持横屏。", R.string.text_373755be8efae9c8);
         IDS.put("编辑游戏按键", R.string.text_c8f69c743398c634);

@@ -108,7 +108,8 @@ final class RemotePrivacyScreen {
     }
     String status(long now) {
         if (!failure.isEmpty()) return failure;
-        if (!received) return L10n.tr("等待电脑返回隐私屏状态；旧版电脑端可能不支持");
+        // 首条状态尚未到达时无法判断主机版本或隐私屏能力。
+        if (!received) return L10n.tr("隐私屏状态待确认");
         if (!fresh(now)) return L10n.tr("隐私屏状态已过期，等待电脑确认");
         if (state == 2) return L10n.tr("正在开启隐私屏…");
         if (state == 4) return L10n.tr("正在关闭隐私屏…");

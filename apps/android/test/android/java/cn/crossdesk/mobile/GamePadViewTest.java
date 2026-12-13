@@ -66,6 +66,7 @@ public class GamePadViewTest implements SessionControls.InputSession,RemoteVideo
             controls=new SessionControls(c,ui,video::setKeyboardInset,new Actions());
             root.addView(controls);controls.setHostPlatform("windows");
             controls.attachGamePad(this,video,null,c.getSharedPreferences("device",0));
+            controls.attachMouseBar(area,new VirtualMouseBar(ui,video.mouseInput));
             controls.setRelative(true);video.setRelative(true);
             window=new Dialog(activity,android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
             window.setContentView(root);window.show();
@@ -146,9 +147,13 @@ public class GamePadViewTest implements SessionControls.InputSession,RemoteVideo
             assertNotEquals(before,after);
             layout(root,800,400);
             assertEquals(1,pad.direction);assertEquals(before,pad.draft.buttons.get(0).places[1]);
+            assertEquals(root.getWidth(),video.getWidth());
+            assertEquals(video.getWidth(),pad.getWidth());
             assertTrue(controls.back());layout(root,800,400);
             assertEquals(original,pad.library.current().encode());
             assertEquals(View.VISIBLE,bar(controls).getVisibility());
+            assertEquals(bar(controls).getLeft(),video.getRight());
+            assertEquals(video.getWidth(),pad.getWidth());
             openPanel(controls);row(controls,"编辑当前方案").performClick();
             pad.draft.name="custom";pad.draft.buttons.get(0).places[0]=after;
             pad.dialogs.saveDraft();layout(root,800,400);
@@ -175,6 +180,49 @@ public class GamePadViewTest implements SessionControls.InputSession,RemoteVideo
             tap(2);layout(root,400,800);assertTrue(pad.hidden());
             ((View)field(pad,"status")).performClick();layout(root,400,800);
             assertFalse(pad.hidden());assertEquals(List.of(3,4),mouse);
+        });
+    }
+    @Test public void quickZoomFitAndInputKeepOfficeKeysUsableWithoutClicking(){
+        scenario.onActivity(activity->{
+            PadLayout p=pad.library.current();
+            p.buttons.add(new Button("zoom",Kind.ZOOM,200,180));
+            p.buttons.add(new Button("input",Kind.INPUT,800,180));
+            pad.rebuild();layout(root,800,400);
+            RemoteViewport viewport=(RemoteViewport)field(video,"viewport");
+            tap(4);assertEquals(1.5f,viewport.scale(),.01f);
+            barButton(controls,"适应屏幕").performClick();
+            assertEquals(1,viewport.scale(),.01f);
+            tap(5);layout(root,800,400);
+            RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
+            assertTrue(keyboard.isOpen());assertFalse(keyboard.isComputer());
+            assertEquals(View.VISIBLE,pad.getVisibility());
+            assertEquals(root.getWidth(),video.getWidth());
+            assertEquals(keyboard.getTop(),pad.getBottom());
+            assertTrue(keys.isEmpty()&&mouse.isEmpty()&&game.isEmpty());
+        });
+    }
+    @Test public void phoneKeyboardInsetsKeepMappingsAboveTheKeyboardAcrossRotation(){
+        if(android.os.Build.VERSION.SDK_INT<30)return; // 旧版由系统调整窗口高度。
+        scenario.onActivity(activity->{
+            MobileUi ui=new MobileUi(root.getContext());
+            pad.use(PadLibrary.TERMINAL);layout(root,800,400);
+            barButton(controls,"键盘").performClick();
+            RemoteKeyboard keyboard=(RemoteKeyboard)field(controls,"keyboard");
+            // 即使模拟器把物理键盘当作输入法，也覆盖手机键盘实际占据底部的情况。
+            controls.keyboardInsets(ui.dp(170),true,0);layout(root,800,400);
+            assertEquals(root.getHeight()-ui.dp(170),keyboard.getBottom());
+            assertEquals(keyboard.getTop(),pad.getBottom());
+            assertEquals(View.GONE,bar(controls).getVisibility());
+            assertEquals(1,pad.direction);
+            controls.keyboardInsets(ui.dp(300),true,0);layout(root,400,800);
+            assertEquals(root.getHeight()-ui.dp(300),keyboard.getBottom());
+            assertEquals(keyboard.getTop(),bar(controls).getBottom());
+            assertEquals(bar(controls).getTop(),pad.getBottom());
+            assertEquals(0,pad.direction);
+            controls.keyboardInsets(0,false,0);layout(root,400,800);
+            assertFalse(keyboard.isOpen());
+            assertEquals(root.getHeight(),bar(controls).getBottom());
+            assertTrue(keys.isEmpty()&&mouse.isEmpty());
         });
     }
     @Test public void hiddenPointerStopsMouseMacroBeforeClickOrNextStep(){

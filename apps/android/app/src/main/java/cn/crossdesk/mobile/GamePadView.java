@@ -368,8 +368,10 @@ final class GamePadView extends FrameLayout {
             }else{
                 paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(Math.min(15*density,r*.5f));
                 float max=1.8f*r;
-                if(paint.measureText(b.name)>max)paint.setTextSize(Math.max(10*density,paint.getTextSize()*max/paint.measureText(b.name)));
                 String label=b.name;
+                // 按实际字宽逐像素缩小，避免字体取整后把四字键名的末字挤成省略号。
+                while(paint.getTextSize()>10*density&&paint.measureText(label)>max)
+                    paint.setTextSize(Math.max(10*density,paint.getTextSize()-1));
                 if(paint.measureText(label)>max)label=label.substring(0,paint.breakText(label,true,max-paint.measureText("…"),null))+"…";
                 c.drawText(label,radius,radius-(paint.ascent()+paint.descent())/2,paint);
             }

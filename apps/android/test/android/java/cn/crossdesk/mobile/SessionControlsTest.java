@@ -721,6 +721,7 @@ public class SessionControlsTest {
         onMain(()->{
             SessionControls controls=controls(new Actions());
             openPanel(controls);layout(controls,800,400);
+            assertNotNull(panelText(controls,"隐私屏状态待确认"));
             ViewGroup menu=(ViewGroup)field(controls,"menu");
             assertNull("首页不再占用独立的大标题行",text(menu,"操作"));
             View collapse=panelText(controls,"收起");
