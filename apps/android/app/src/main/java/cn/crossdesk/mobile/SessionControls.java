@@ -75,7 +75,8 @@ final class SessionControls extends FrameLayout {
     private static final int PANEL_BG=0xFF25272C, CARD=0x243F485C, CARD_SELECTED=0xFF334B71,
             PANEL_TEXT=0xFFF2F3F5, PANEL_TEXT2=0xFFB7BDC8, ACCENT=0xFF356BD0, PANEL_DANGER=0xFFFF938A;
     private static final int BAR_BG=0xF21D1F24, RAIL_BG=0xFF1D1F24;
-    private static final int BALL_SIZE_DP=48, BALL_GAP_DP=8, BAR_HEIGHT_DP=54, COLLAPSE_DP=48;
+    static final int BAR_HEIGHT_DP=54;
+    private static final int BALL_SIZE_DP=48, BALL_GAP_DP=8, COLLAPSE_DP=48;
     private static final String[] BAR_LABELS={"操作","键盘","剪贴板","适应屏幕","显示桌面","展示所有窗口","发送文件","按键映射"};
     private static final String[] BAR_ICONS={"sliders","keyboard","clipboard","refresh","display","windows","folder","gamepad"};
     private static final int BAR_OPERATE=0, BAR_KEYBOARD=1, BAR_CLIPBOARD=2, BAR_FIT=3,
@@ -415,7 +416,7 @@ final class SessionControls extends FrameLayout {
     }
     void attachMouseBar(SessionVideoArea videoArea, VirtualMouseBar bar) {
         this.videoArea=videoArea;
-        videoArea.setBarVisible(!barCollapsed);
+        syncVideoRail();
         mouseBar=bar;
         // 与视频共享画面区域坐标，仍可一指按键、另一指操作画面。
         videoArea.addMouseBar(bar);
@@ -431,6 +432,7 @@ final class SessionControls extends FrameLayout {
     void setPictureInPicture(boolean value){
         pictureInPicture=value;
         if(value){cancelMouseInput();closeMenu();closeKeyboard();}
+        syncVideoRail();
         setVisibility(value?GONE:VISIBLE);requestLayout();positionMouse();
     }
     private boolean mouseBarEnabled(){return relative?pointerButtonsVisible:touchMouseVisible;}
@@ -477,6 +479,7 @@ final class SessionControls extends FrameLayout {
     void videoSize(int width,int height){
         if(waiting.getVisibility()!=GONE&&(hideMode==2||(hideMode==1&&gameActive)))barCollapsed=true;
         waiting.setVisibility(GONE);
+        syncVideoRail();
         requestLayout();
         if(gameActive)mappingChanged();
         positionMouse();
@@ -659,11 +662,11 @@ final class SessionControls extends FrameLayout {
         requestLayout();positionMouse();
     }
 
+    private boolean barExpanded(){
+        return waiting.getVisibility()==GONE&&!barCollapsed&&!pictureInPicture&&!editing();
+    }
     private void syncVideoRail(){
-        if(videoArea==null)return;
-        // 横屏键盘打开时栏让位；竖屏底栏与键盘上下排布，无需让位。
-        boolean landscape=getWidth()>getHeight();
-        videoArea.setBarVisible(!editing()&&!barCollapsed&&!(landscape&&keyboard.isOpen()));
+        if(videoArea!=null)videoArea.setBarState(barExpanded(),keyboard.isOpen());
     }
 
     private void openMenu(){
@@ -1220,15 +1223,12 @@ final class SessionControls extends FrameLayout {
                     :new LinearLayout.LayoutParams(ui.dp(COLLAPSE_DP),-1));
         }
         // 横屏键盘占满底部时整条竖栏让位，否则会盖住最右一列按键；竖屏底栏保持常驻。
-        boolean barVisible=waiting.getVisibility()==GONE&&!barCollapsed&&!pictureInPicture&&!editing()
-                &&!(landscape&&keyboard.isOpen());
+        boolean barVisible=barExpanded()&&!(landscape&&keyboard.isOpen());
         int rail=landscape&&barVisible?SessionVideoArea.railWidth(ui,width):0;
         LayoutParams toolbar=(LayoutParams)bar.getLayoutParams();
         toolbar.width=landscape?rail:width;
         toolbar.height=landscape?usableHeight:Math.min(usableHeight,ui.dp(BAR_HEIGHT_DP));
         bar.setVisibility(barVisible?VISIBLE:GONE);
-        // 栏收起或让位时同步释放画面右侧占位，让视频和触摸一起恢复全宽。
-        if(videoArea!=null)videoArea.setBarVisible(barVisible);
         LayoutParams notice=(LayoutParams)privacyNotice.getLayoutParams();
         notice.leftMargin=ui.dp(12);
         notice.rightMargin=rail+ui.dp(12);

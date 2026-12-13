@@ -237,10 +237,16 @@ public class GamePadViewTest implements SessionControls.InputSession,RemoteVideo
             assertEquals(root.getHeight()-ui.dp(300),keyboard.getBottom());
             assertEquals(keyboard.getTop(),bar(controls).getBottom());
             assertEquals(bar(controls).getTop(),pad.getBottom());
+            // 整个场景在主线程同一轮内，模拟转屏布局后到达的视频尺寸回调。
+            video.videoSize(1920,1080);
+            RemoteViewport viewport=(RemoteViewport)field(video,"viewport");
+            // 输入法和底栏都挡住了桌面，指针找回和输入避让要用同一条可见边界。
+            assertEquals(bar(controls).getTop(),viewport.visibleHeight());
             assertEquals(0,pad.direction);
             controls.keyboardInsets(0,false,0);layout(root,400,800);
             assertFalse(keyboard.isOpen());
             assertEquals(root.getHeight(),bar(controls).getBottom());
+            assertEquals(bar(controls).getTop(),viewport.visibleHeight());
             assertTrue(keys.isEmpty()&&mouse.isEmpty());
         });
     }

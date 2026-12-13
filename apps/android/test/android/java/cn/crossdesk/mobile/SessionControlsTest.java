@@ -227,6 +227,12 @@ public class SessionControlsTest {
             // 横屏键盘弹出时栏让位，收起后栏与占位一起回来。
             openKeyboard(controls);layout(parent,440,400);
             assertEquals(parent.getWidth(),remote.getRight());
+            // 保持键盘打开转屏，第一帧就应按新方向给底栏留位、给侧栏让位。
+            layout(parent,400,800);
+            assertEquals(parent.getHeight()-bar(controls).getHeight(),remote.getBottom());
+            layout(parent,440,400);
+            assertEquals(parent.getWidth(),remote.getRight());
+            assertEquals(parent.getHeight(),remote.getBottom());
             controls.closeKeyboard();layout(parent,440,400);
             assertEquals(parent.getWidth()-rail,remote.getRight());
 
@@ -241,6 +247,11 @@ public class SessionControlsTest {
             assertEquals(0,remote.getLeft());assertEquals(parent.getWidth(),remote.getRight());
             remote.setPictureInPicture(false);controls.setPictureInPicture(false);layout(parent,400,800);
             assertEquals(0,remote.getLeft());assertEquals(parent.getWidth(),remote.getRight());
+            assertEquals(parent.getHeight(),remote.getBottom());
+            ball(controls).performClick();layout(parent,400,800);
+            assertEquals(bar(controls).getTop(),remote.getBottom());
+            collapseBar(controls);layout(parent,400,800);
+            assertEquals(parent.getHeight(),remote.getBottom());
         });
     }
 
