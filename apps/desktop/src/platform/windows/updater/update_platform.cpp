@@ -220,7 +220,7 @@ int RunElevated(const fs::path& executable, const fs::path& job) {
   return Run(executable, {"--install", job.u8string()}, true);
 }
 
-std::vector<DWORD> RunningInstances(const fs::path& application) {
+std::vector<DWORD> RunningInstances(const fs::path& application, bool* unknown) {
   const auto expected = Normalized(application);
   const auto name = application.filename();
   std::vector<DWORD> instances;
@@ -233,14 +233,15 @@ std::vector<DWORD> RunningInstances(const fs::path& application) {
     HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE,
                                  entry.th32ProcessID);
     if (!process) {
-      // 打不开的实例按存活处理，交给后面的结束步骤再试一次。
-      instances.push_back(entry.th32ProcessID);
+      // 查不到镜像路径的实例只作为"仍在运行"的信号，不列入待结束列表，
+      // 否则会把同名但来自其他安装目录的进程误杀。
+      *unknown = true;
       continue;
     }
     wchar_t image[32768];
     DWORD size = 32768;
     if (!QueryFullProcessImageNameW(process, 0, image, &size)) {
-      instances.push_back(entry.th32ProcessID);
+      *unknown = true;
     } else if (Normalized(fs::path(std::wstring(image, size))) == expected &&
                WaitForSingleObject(process, 0) == WAIT_TIMEOUT) {
       instances.push_back(entry.th32ProcessID);
@@ -260,8 +261,9 @@ void WaitForApplicationExit(const fs::path& application) {
   const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(45);
   bool terminated = false;
   while (true) {
-    const auto running = RunningInstances(application);
-    if (running.empty()) return;
+    bool unknown = false;
+    const auto running = RunningInstances(application, &unknown);
+    if (running.empty() && !unknown) return;
     if (!terminated && std::chrono::steady_clock::now() >= polite_deadline) {
       for (const DWORD pid : running) {
         HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
