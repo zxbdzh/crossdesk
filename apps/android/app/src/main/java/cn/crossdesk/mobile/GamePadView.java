@@ -36,6 +36,7 @@ final class GamePadView extends FrameLayout {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float density;
     private PadKey wheel;
+    private float wheelX,wheelY,wheelDownX,wheelDownY;
     private int choice=-1;
     private boolean hidden,paused,looking;
     private float lastX,lastY,span;
@@ -321,7 +322,12 @@ final class GamePadView extends FrameLayout {
                     case REPEAT,ONCE -> dialogs.macro(b);
                     case RADIAL -> {
                         if(wheel!=null){reset();return true;}
-                        wheel=this;choice=-1;GamePadView.this.invalidate();
+                        wheel=this;choice=-1;
+                        // 贴边时轮盘会向内移动，绘制、选向和中心取消必须共用同一圆心。
+                        int marginX=ui.dp(78)+ui.dp(38),marginY=ui.dp(78)+ui.dp(22);
+                        wheelX=Math.max(marginX,Math.min(GamePadView.this.getWidth()-marginX,cx));
+                        wheelY=Math.max(marginY,Math.min(GamePadView.this.getHeight()-marginY,cy));
+                        wheelDownX=e.getX();wheelDownY=e.getY();
                     }
                     default -> {}
                 }
@@ -335,7 +341,12 @@ final class GamePadView extends FrameLayout {
                 if(b.kind==Kind.STICK&&(a==MotionEvent.ACTION_MOVE||a==MotionEvent.ACTION_DOWN))stick(dx,dy);
                 if(wheel==this){
                     int n=b.steps.size();
-                    choice=Math.hypot(dx,dy)<ui.dp(24)?-1:Math.floorMod((int)Math.round((Math.atan2(dy,dx)+Math.PI/2)*n/(2*Math.PI)),n);
+                    float x=cx+dx-wheelX,y=cy+dy-wheelY;
+                    // 从按键边缘落指、没有滑动或退回起点时都不执行。
+                    boolean atStart=Math.hypot(e.getX(at)-wheelDownX,e.getY(at)-wheelDownY)
+                            <=ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                    choice=atStart||Math.hypot(x,y)<ui.dp(24)?-1:
+                            Math.floorMod((int)Math.round((Math.atan2(y,x)+Math.PI/2)*n/(2*Math.PI)),n);
                     GamePadView.this.invalidate();
                 }
                 if((a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_POINTER_UP)&&idx==at){
@@ -381,9 +392,7 @@ final class GamePadView extends FrameLayout {
         super.dispatchDraw(c);
         if(wheel==null)return;
         int n=wheel.b.steps.size();
-        // 边缘轮盘向内让位，仍按相对起点的滑动方向选中，退回起点取消。
-        float arm=ui.dp(78),cx=Math.max(arm+ui.dp(38),Math.min(getWidth()-arm-ui.dp(38),wheel.cx));
-        float cy=Math.max(arm+ui.dp(22),Math.min(getHeight()-arm-ui.dp(22),wheel.cy));
+        float arm=ui.dp(78),cx=wheelX,cy=wheelY;
         paint.setStyle(Paint.Style.FILL);paint.setColor(0xde151b25);c.drawCircle(cx,cy,arm+ui.dp(25),paint);
         paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(ui.dp(13));paint.setColor(0xffffffff);
         c.drawText(L10n.tr("取消"),cx,cy+ui.dp(4),paint);

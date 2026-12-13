@@ -162,6 +162,25 @@ public class GamePadViewTest implements SessionControls.InputSession,RemoteVideo
             assertTrue(keys.isEmpty()&&mouse.isEmpty());
         });
     }
+    @Test public void edgeWheelUsesTheVisibleCenterAndIgnoresStationaryTouches(){
+        scenario.onActivity(activity->{
+            MobileUi ui=new MobileUi(root.getContext());
+            PadLayout p=pad.library.current();p.buttons.clear();
+            p.buttons.add(new Button("menu",Kind.RADIAL,0,500,new Step(27),new Step(9),new Step(13),new Step(32)));
+            pad.rebuild();layout(root,400,800);
+            // 贴左边的轮盘向内移，手指退回画出的「取消」才算取消。
+            float center=ui.dp(78)+ui.dp(38),y=y(0);
+            send(ACTION_DOWN,x(0),y);send(ACTION_MOVE,center,y-ui.dp(78));send(ACTION_UP,center,y);
+            assertTrue(keys.isEmpty());
+            send(ACTION_DOWN,x(0),y);send(ACTION_UP,center,y-ui.dp(78));
+            assertEquals(List.of(27,-27),keys);
+            // 从键边缘落下但没有滑动，也不能误选方向。
+            float rim=x(0)+ui.dp(25);
+            send(ACTION_DOWN,rim,y);send(ACTION_UP,rim,y);
+            assertEquals(List.of(27,-27),keys);
+            assertTrue(mouse.isEmpty());
+        });
+    }
     @Test public void wheelRightClickAndHideNeverLeakAnExtraClick(){
         scenario.onActivity(activity->{
             PadLayout p=pad.library.current();p.buttons.clear();
