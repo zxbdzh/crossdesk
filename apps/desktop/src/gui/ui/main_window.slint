@@ -956,6 +956,7 @@ export component MainWindow inherits Window {
     in property <[string]> language-options;
     in property <[string]> slint-backend-options;
     in-out property <int> slint-backend-index: 0;
+    in property <bool> cpu-codec-available: false;
     in-out property <int> codec-index: 0;
     in-out property <int> network-mode-index: 2;
     out property <bool> ip-direct-enabled-draft: root.network-mode-index != 0;
@@ -3518,7 +3519,9 @@ export component MainWindow inherits Window {
                                 codec-select := SettingsSelect {
                                     x: parent.width - self.width - 12px; y: 4px; width: 104px;
                                     enabled: !root.settings-session-active;
-                                    model: ["H.264", "H.265", "AV1"];
+                                    model: root.cpu-codec-available
+                                        ? ["H.264", "H.265", "AV1", "H.264 (CPU)"]
+                                        : ["H.264", "H.265", "AV1"];
                                     current-index <=> root.codec-index;
                                 }
                             }

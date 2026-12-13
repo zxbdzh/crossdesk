@@ -173,7 +173,7 @@ bool VerifyWorkbenchPopups(RenderTestPlatform& platform) {
   if (!Check(main->get_language_index() == 1, "Settings dropdown must apply a selected row")) return false;
   // A session starting while a codec menu is open disables the setting.
   // Existing popup rows must not remain actionable after that transition.
-  const int codec_y = int(settings_y + 224);
+  const int codec_y = int(settings_y + 296);
   screen.Click(combo_x, codec_y);
   main->set_settings_session_active(true);
   screen.Settle();
@@ -181,6 +181,20 @@ bool VerifyWorkbenchPopups(RenderTestPlatform& platform) {
   if (!Check(main->get_codec_index() == 0,
              "A disabled codec dropdown must close and reject its stale options")) return false;
   main->set_settings_session_active(false);
+  // 两个 H.264 选项必须能双向切换，且不能改变旧选项的索引。
+  main->set_cpu_codec_available(true);
+  screen.Settle();
+  screen.Click(combo_x, codec_y);
+  if (const char* path = std::getenv("CROSSDESK_CODEC_UI_SNAPSHOT")) {
+    std::ofstream out(path, std::ios::binary);
+    out << "P6\n" << screen.extent.width << ' ' << screen.extent.height << "\n255\n";
+    for (const auto pixel : screen.pixels) { out.put(pixel.r); out.put(pixel.g); out.put(pixel.b); }
+  }
+  screen.Click(combo_x, codec_y + 102, 4);
+  if (!Check(main->get_codec_index() == 3, "CPU H.264 must be selectable")) return false;
+  screen.Click(combo_x, codec_y);
+  screen.Click(combo_x, codec_y + 32, 4);
+  if (!Check(main->get_codec_index() == 0, "Hardware H.264 must remain selectable")) return false;
   screen.Click(width / 2 + 32, settings_y + 412);
   if (!Check(!main->get_settings_open(), "Settings Cancel must close the dialog immediately")) return false;
   screen.Click(width - 38, 20);

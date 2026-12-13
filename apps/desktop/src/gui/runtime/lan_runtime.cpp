@@ -88,7 +88,7 @@ void GuiRuntime::InitializeLan() {
     // Direct initialization must not depend on cloud login/configuration having
     // successfully populated the managed peer's MiniRtcParams snapshot.
     MiniRtcParams params{};
-    params.hardware_acceleration = true;
+    params.hardware_acceleration = config_center_->UseHardwareAcceleration();
 #if !defined(__OHOS__)
     params.native_video_output = true;
 #endif

@@ -478,7 +478,7 @@ int GuiRuntime::CreateConnectionPeer() {
   params_.signal_server_ip[sizeof(params_.signal_server_ip) - 1] = '\0';
   params_.signal_server_port = signal_server_port;
   // MiniRTC selects the available hardware backend and falls back to software.
-  params_.hardware_acceleration = true;
+  params_.hardware_acceleration = config_center_->UseHardwareAcceleration();
 #if defined(_WIN32) || (defined(__linux__) && !defined(__OHOS__)) || defined(__APPLE__)
   // Retain decoder textures or pooled planes for presentation. Snapshots and
   // renderers without native interop can still request packed CPU NV12.

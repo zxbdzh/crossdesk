@@ -4523,6 +4523,7 @@ void GuiApplication::UpdateLocalization() {
   const bool available = SupportsServiceAutostart();
   for (const auto& main : {ui_->main, ui_->wall}) {
     main->set_service_autostart_platform(true);
+    main->set_cpu_codec_available(true);
     main->set_autostart_available(available);
     main->set_service_autostart_hint(UiText(localization::Literal(available
         ? "开机后无需登录即可连接；登录后继续使用同一 ID、密码和完整功能。建议为无人值守设备开启“连接断开后锁屏”。"
@@ -7626,14 +7627,17 @@ void GuiApplication::ApplySettingsFromConfig(bool reconnect) {
   } else {
     MiniRtcConnectionParams params{};
     params.video_codec = config_center_->GetPreferredVideoCodec();
-    params.hardware_acceleration = true;
+    params.hardware_acceleration = config_center_->UseHardwareAcceleration();
     params.turn_mode = static_cast<MiniRtcTurnMode>(config_center_->GetTurnMode());
     params.desktop_encoding_mode = config_center_->GetDesktopEncodingMode();
-    if (params.video_codec != preferred_video_codec_ || params.turn_mode != params_.turn_mode ||
+    // 普通 H.264 与 CPU 模式的协议相同，切换时仍须更新监听端。
+    if (params.hardware_acceleration != params_.hardware_acceleration ||
+        params.video_codec != preferred_video_codec_ || params.turn_mode != params_.turn_mode ||
         params.desktop_encoding_mode != params_.desktop_encoding_mode) {
       // Keep the outgoing peer template in sync with the listener.
       if (!peer_ || PeerUpdateConnectionParams(peer_, params) == 0) {
         preferred_video_codec_ = params.video_codec;
+        params_.hardware_acceleration = params.hardware_acceleration;
         params_.turn_mode = params.turn_mode;
         params_.desktop_encoding_mode = params.desktop_encoding_mode;
       } else {

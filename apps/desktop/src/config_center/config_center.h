@@ -41,10 +41,14 @@ class ConfigCenter {
   static int LanguageSettingValue(LANGUAGE language);
   enum class CONNECTION_MODE { DEVICE_ID = 0, DIRECT_IP = 1 };
   // Persisted values. Zero was the combined H.264/H.265 option.
-  enum class VIDEO_ENCODE_FORMAT { H264 = 3, H265 = 2, AV1 = 1 };
+  enum class VIDEO_ENCODE_FORMAT { H264 = 3, H265 = 2, AV1 = 1, H264_CPU = 4 };
   // Display order shared by the desktop and console settings.
   static constexpr std::array kVideoEncodeFormats{
-      VIDEO_ENCODE_FORMAT::H264, VIDEO_ENCODE_FORMAT::H265, VIDEO_ENCODE_FORMAT::AV1};
+      VIDEO_ENCODE_FORMAT::H264, VIDEO_ENCODE_FORMAT::H265, VIDEO_ENCODE_FORMAT::AV1,
+#ifdef _WIN32
+      VIDEO_ENCODE_FORMAT::H264_CPU,
+#endif
+  };
   enum class TURN_MODE {
     DISABLED = 0,
     AUTO_UDP_TCP = 1,
@@ -137,6 +141,7 @@ class ConfigCenter {
   VIDEO_ENCODE_FORMAT GetVideoEncodeFormat() const;
   int GetVideoEncodeFormatIndex() const;
   MiniRtcVideoCodec GetPreferredVideoCodec() const;
+  bool UseHardwareAcceleration() const { return GetVideoEncodeFormat() != VIDEO_ENCODE_FORMAT::H264_CPU; }
   bool IsDesktopRealtimeRateControlEnabled() const { return desktop_realtime_rate_control_.load(); }
   MiniRtcDesktopEncodingMode GetDesktopEncodingMode() const {
     return IsDesktopRealtimeRateControlEnabled() ? MiniRtcDesktopEncodingMode::LowLoad

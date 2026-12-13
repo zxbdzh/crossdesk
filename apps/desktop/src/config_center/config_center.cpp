@@ -71,6 +71,10 @@ std::optional<ConfigCenter::VIDEO_ENCODE_FORMAT> VideoFormatFromSetting(long val
     case 0:  // Combined H.264/H.265 in the previous release.
     case static_cast<long>(Format::H265):
       return Format::H265;
+#ifdef _WIN32
+    case static_cast<long>(Format::H264_CPU):
+      return Format::H264_CPU;
+#endif
     case static_cast<long>(Format::H264):
       return Format::H264;
     case static_cast<long>(Format::AV1):
@@ -1215,6 +1219,8 @@ int ConfigCenter::GetVideoEncodeFormatIndex() const {
 
 MiniRtcVideoCodec ConfigCenter::GetPreferredVideoCodec() const {
   switch (video_encode_format_) {
+    // 软件模式同样只协商 H.264，避免额外探测 H.265 硬件能力。
+    case VIDEO_ENCODE_FORMAT::H264_CPU:
     case VIDEO_ENCODE_FORMAT::H264: return MiniRtcVideoCodec::H264Only;
     case VIDEO_ENCODE_FORMAT::AV1: return MiniRtcVideoCodec::AV1;
     case VIDEO_ENCODE_FORMAT::H265: return MiniRtcVideoCodec::H265;
