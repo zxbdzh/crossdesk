@@ -1,3 +1,55 @@
+diff --git a/src/media/nvcodec/nv_encoder_d3d11.cpp b/src/media/nvcodec/nv_encoder_d3d11.cpp
+index f94d3ff..d7885fa 100644
+--- a/src/media/nvcodec/nv_encoder_d3d11.cpp
++++ b/src/media/nvcodec/nv_encoder_d3d11.cpp
+@@ -2,14 +2,16 @@
+ #include "nv_encoder_d3d11.h"
+ 
+ #include <dxgi1_2.h>
++#include <atomic>
+ 
+ #include "log.h"
+ 
+ namespace minirtc {
+ using Microsoft::WRL::ComPtr;
+ 
+-std::unique_ptr<NvEncoderD3D11> NvEncoderD3D11::Create(uint32_t width,
+-                                                       uint32_t height) {
++// 设备短暂恢复也不能证明 CUDA 已安全，进程重启前只允许重试 DirectX。
++static std::atomic<bool> device_failed{false};
++static ComPtr<ID3D11Device> CreateNvidiaDevice() {
+   ComPtr<IDXGIFactory1> factory;
+   if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return {};
+   ComPtr<IDXGIAdapter1> adapter;
+@@ -25,12 +27,26 @@ std::unique_ptr<NvEncoderD3D11> NvEncoderD3D11::Create(uint32_t width,
+                                     nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                                     nullptr, 0, D3D11_SDK_VERSION, &device,
+                                     nullptr, nullptr)))
+-      return std::unique_ptr<NvEncoderD3D11>(
+-          new NvEncoderD3D11(device.Get(), width, height));
++      return device;
+   }
+   return {};
+ }
+ 
++bool CanOpenNvidiaDevice() {
++  return !device_failed.load() && CreateNvidiaDevice() != nullptr;
++}
++
++std::unique_ptr<NvEncoderD3D11> NvEncoderD3D11::Create(uint32_t width,
++                                                       uint32_t height) {
++  auto device = CreateNvidiaDevice();
++  if (!device) {
++    device_failed.store(true);
++    return {};
++  }
++  return std::unique_ptr<NvEncoderD3D11>(
++      new NvEncoderD3D11(device.Get(), width, height));
++}
++
+ NvEncoderD3D11::NvEncoderD3D11(ID3D11Device* device, uint32_t width,
+                                uint32_t height)
+     : NvEncoder(NV_ENC_DEVICE_TYPE_DIRECTX, device, width, height,
 diff --git a/src/media/nvcodec/nvcodec_common.cpp b/src/media/nvcodec/nvcodec_common.cpp
 index ac97a29..7d28170 100644
 --- a/src/media/nvcodec/nvcodec_common.cpp
@@ -89,60 +141,14 @@ index ac97a29..7d28170 100644
      return hevc;
    }
    return false;
-diff --git a/src/media/nvcodec/nv_encoder_d3d11.cpp b/src/media/nvcodec/nv_encoder_d3d11.cpp
-index f94d3ff..d7885fa 100644
---- a/src/media/nvcodec/nv_encoder_d3d11.cpp
-+++ b/src/media/nvcodec/nv_encoder_d3d11.cpp
-@@ -3,4 +3,5 @@
-
- #include <dxgi1_2.h>
-+#include <atomic>
-
- #include "log.h"
-@@ -9,6 +10,7 @@ namespace minirtc {
- using Microsoft::WRL::ComPtr;
-
--std::unique_ptr<NvEncoderD3D11> NvEncoderD3D11::Create(uint32_t width,
--                                                       uint32_t height) {
-+// 设备短暂恢复也不能证明 CUDA 已安全，进程重启前只允许重试 DirectX。
-+static std::atomic<bool> device_failed{false};
-+static ComPtr<ID3D11Device> CreateNvidiaDevice() {
-   ComPtr<IDXGIFactory1> factory;
-   if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return {};
-@@ -26,10 +28,24 @@ std::unique_ptr<NvEncoderD3D11> NvEncoderD3D11::Create(uint32_t width,
-                                     nullptr, 0, D3D11_SDK_VERSION, &device,
-                                     nullptr, nullptr)))
--      return std::unique_ptr<NvEncoderD3D11>(
--          new NvEncoderD3D11(device.Get(), width, height));
-+      return device;
-   }
-   return {};
- }
-
-+bool CanOpenNvidiaDevice() {
-+  return !device_failed.load() && CreateNvidiaDevice() != nullptr;
-+}
-+
-+std::unique_ptr<NvEncoderD3D11> NvEncoderD3D11::Create(uint32_t width,
-+                                                       uint32_t height) {
-+  auto device = CreateNvidiaDevice();
-+  if (!device) {
-+    device_failed.store(true);
-+    return {};
-+  }
-+  return std::unique_ptr<NvEncoderD3D11>(
-+      new NvEncoderD3D11(device.Get(), width, height));
-+}
-+
- NvEncoderD3D11::NvEncoderD3D11(ID3D11Device* device, uint32_t width,
-                                uint32_t height)
 diff --git a/src/media/nvcodec/nvcodec_common.h b/src/media/nvcodec/nvcodec_common.h
 index 099f31d..d226dae 100644
 --- a/src/media/nvcodec/nvcodec_common.h
 +++ b/src/media/nvcodec/nvcodec_common.h
-@@ -24,8 +24,18 @@
+@@ -23,10 +23,20 @@
+ 
  namespace minirtc {
-
+ 
 +#ifdef _WIN32
 +bool CanOpenNvidiaDevice();
 +#endif
@@ -159,6 +165,7 @@ index 099f31d..d226dae 100644
 +#endif
        if (LoadCudaDriver() != 0) {
          return false;
+       }
 diff --git a/tests/nvenc_d3d11_probe_test.cpp b/tests/nvenc_d3d11_probe_test.cpp
 new file mode 100644
 index 0000000..7626a6f
