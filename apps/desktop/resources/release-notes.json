@@ -1,5 +1,8 @@
 {
   "zh-CN": [
+    "1.7.9-13 更新内容",
+    "新增 H.264 软件编码选项。硬件加速不可用时可以关掉它，设备 ID 与局域网连接都会按这个设置生效。",
+    "修复没有可用 NVIDIA 显卡时客户端可能卡在初始化的问题，现在会跳过 CUDA 并尝试其他硬件编码器。",
     "1.7.9-12 更新内容",
     "修复旧窗口已经关闭，更新仍等待约 45 秒后失败的问题。",
     "1.7.9-11 更新内容",
@@ -33,6 +36,9 @@
     "修复部分 Windows 笔记本合盖后采不到画面，以及 Wayland 恢复采集时反复提示授权的问题。减少桌面端和移动端的声音断续。"
   ],
   "en-US": [
+    "What’s New in 1.7.9-13",
+    "Added an H.264 software encoding option. Turn it on when hardware acceleration is unavailable; the setting applies to both device ID and LAN connections.",
+    "Fixed the client getting stuck during initialization when no NVIDIA GPU is available. It now skips CUDA and tries other hardware encoders.",
     "What’s New in 1.7.9-12",
     "Fixed an update failure that could occur after a 45-second wait even when all windows had closed.",
     "What’s New in 1.7.9-11",
@@ -66,6 +72,9 @@
     "Fixed capture failures on some Windows laptops with the lid closed and repeated permission prompts when restoring Wayland capture. Reduced audio dropouts on desktop and mobile."
   ],
   "zh-Hant": [
+    "1.7.9-13 更新內容",
+    "新增 H.264 軟體編碼選項。硬體加速不可用時可以關掉它，裝置 ID 與區域網路連線都會依這個設定生效。",
+    "修正沒有可用 NVIDIA 顯示卡時用戶端可能卡在初始化的問題，現在會略過 CUDA 並嘗試其他硬體編碼器。",
     "1.7.9-12 更新內容",
     "修正舊視窗已經關閉，更新仍等待約 45 秒後失敗的問題。",
     "1.7.9-11 更新內容",
@@ -99,6 +108,9 @@
     "修正部分 Windows 筆電闔蓋後無法擷取畫面，以及 Wayland 恢復擷取時重複要求授權的問題。桌面版與行動版的音訊播放也減少了中斷。"
   ],
   "ru-RU": [
+    "Что нового в 1.7.9-13",
+    "Добавлен режим программного кодирования H.264. Его можно включить, когда аппаратное ускорение недоступно; настройка действует для подключения по ID устройства и по локальной сети.",
+    "Исправлено зависание при инициализации, когда нет доступной видеокарты NVIDIA: теперь CUDA пропускается, и клиент пробует другие аппаратные кодировщики.",
     "Что нового в 1.7.9-12",
     "Исправлена ошибка обновления после 45 секунд ожидания, даже если все окна уже закрыты.",
     "Что нового в 1.7.9-11",
@@ -132,6 +144,9 @@
     "Исправлены сбои захвата на некоторых ноутбуках с Windows при закрытой крышке и повторные запросы разрешения при восстановлении захвата в Wayland. Уменьшились перебои со звуком на компьютерах и мобильных устройствах."
   ],
   "ja": [
+    "1.7.9-13 の更新内容",
+    "H.264 のソフトウェアエンコードを選べるようにしました。ハードウェアアクセラレーションが使えない場合に切り替えられ、デバイス ID 接続と LAN 接続の両方に適用されます。",
+    "利用可能な NVIDIA GPU がない場合に初期化で止まることがある問題を修正しました。CUDA をスキップし、他のハードウェアエンコーダーを試します。",
     "1.7.9-12 の更新内容",
     "すべてのウィンドウを閉じても、約45秒待った後に更新が失敗する問題を修正しました。",
     "1.7.9-11 の更新内容",
@@ -165,6 +180,9 @@
     "一部の Windows ノート PC でふたを閉じると画面を取得できない問題と、Wayland で画面共有を再開すると許可を繰り返し求められる問題を修正しました。デスクトップ版とモバイル版で音切れも軽減しました。"
   ],
   "ko": [
+    "1.7.9-13 업데이트 내용",
+    "H.264 소프트웨어 인코딩 옵션을 추가했습니다. 하드웨어 가속을 사용할 수 없을 때 선택할 수 있으며, 장치 ID 연결과 LAN 연결 모두에 적용됩니다.",
+    "사용 가능한 NVIDIA GPU가 없을 때 초기화에서 멈출 수 있는 문제를 수정했습니다. 이제 CUDA를 건너뛰고 다른 하드웨어 인코더를 시도합니다.",
     "1.7.9-12 업데이트 내용",
     "모든 창을 닫은 뒤에도 약 45초 후에 업데이트가 실패하는 문제를 수정했습니다.",
     "1.7.9-11 업데이트 내용",
@@ -198,6 +216,9 @@
     "일부 Windows 노트북에서 덮개를 닫으면 화면을 캡처할 수 없던 문제와 Wayland에서 캡처를 재개할 때 권한을 반복 요청하던 문제를 수정했습니다. 데스크톱과 모바일의 오디오 끊김도 줄였습니다."
   ],
   "de": [
+    "Neuerungen in 1.7.9-13",
+    "Option für H.264-Softwarecodierung hinzugefügt. Sie lässt sich wählen, wenn keine Hardwarebeschleunigung verfügbar ist; die Einstellung gilt für Verbindungen per Geräte-ID und im lokalen Netzwerk.",
+    "Behoben: Der Client konnte bei der Initialisierung hängen bleiben, wenn keine NVIDIA-Grafikkarte verfügbar war. CUDA wird nun übersprungen und andere Hardware-Encoder werden versucht.",
     "Neuerungen in 1.7.9-12",
     "Updates scheiterten manchmal nach 45 Sekunden, obwohl alle Fenster geschlossen waren. Das ist behoben.",
     "Neuerungen in 1.7.9-11",
@@ -231,6 +252,9 @@
     "Probleme bei der Bildschirmaufnahme auf manchen zugeklappten Windows-Notebooks und wiederholte Berechtigungsabfragen beim Fortsetzen der Aufnahme unter Wayland wurden behoben. Tonaussetzer auf Computern und Mobilgeräten wurden reduziert."
   ],
   "fr": [
+    "Nouveautés de la version 1.7.9-13",
+    "Ajout d’une option d’encodage H.264 logiciel. Elle peut être choisie lorsque l’accélération matérielle est indisponible ; le réglage s’applique aux connexions par ID d’appareil et au réseau local.",
+    "Correction d’un blocage à l’initialisation lorsqu’aucune carte NVIDIA n’est disponible : CUDA est désormais ignoré et d’autres encodeurs matériels sont essayés.",
     "Nouveautés de la version 1.7.9-12",
     "Correction d’un échec de la mise à jour après 45 secondes d’attente alors que toutes les fenêtres étaient fermées.",
     "Nouveautés de la version 1.7.9-11",
@@ -264,6 +288,9 @@
     "Correction d’échecs de capture sur certains portables Windows lorsque le capot est fermé et de demandes d’autorisation répétées à la reprise de la capture sous Wayland. Les coupures audio sont moins fréquentes sur ordinateur et sur mobile."
   ],
   "es": [
+    "Novedades de la versión 1.7.9-13",
+    "Se añadió la opción de codificación H.264 por software. Puede elegirse cuando la aceleración por hardware no está disponible; el ajuste se aplica a las conexiones por ID de dispositivo y por red local.",
+    "Se corrigió un bloqueo durante el inicio cuando no hay una tarjeta NVIDIA disponible: ahora se omite CUDA y se prueban otros codificadores por hardware.",
     "Novedades de la versión 1.7.9-12",
     "Se corrigió un fallo de actualización tras 45 segundos de espera con todas las ventanas cerradas.",
     "Novedades de la versión 1.7.9-11",
@@ -297,6 +324,9 @@
     "Se corrigieron los fallos de captura en algunos portátiles Windows con la tapa cerrada y las solicitudes repetidas de permiso al reanudar la captura en Wayland. Se redujeron los cortes de audio en el escritorio y en el móvil."
   ],
   "pt-BR": [
+    "Novidades da versão 1.7.9-13",
+    "Adicionada a opção de codificação H.264 por software. Pode ser escolhida quando a aceleração de hardware não estiver disponível; a configuração vale para conexões por ID de dispositivo e por rede local.",
+    "Corrigido um travamento na inicialização quando não há placa NVIDIA disponível: agora o CUDA é ignorado e outros codificadores de hardware são testados.",
     "Novidades da versão 1.7.9-12",
     "Corrigida uma falha na atualização após 45 segundos de espera mesmo com todas as janelas fechadas.",
     "Novidades da versão 1.7.9-11",
@@ -330,6 +360,9 @@
     "Foram corrigidas falhas de captura em alguns notebooks Windows com a tampa fechada e solicitações repetidas de permissão ao retomar a captura no Wayland. As interrupções de áudio também foram reduzidas no computador e no celular."
   ],
   "tr": [
+    "1.7.9-13 sürümündeki yenilikler",
+    "H.264 yazılım kodlama seçeneği eklendi. Donanım hızlandırma kullanılamadığında seçilebilir; ayar hem cihaz kimliği hem de yerel ağ bağlantıları için geçerlidir.",
+    "Kullanılabilir NVIDIA ekran kartı yokken istemcinin başlatmada takılması düzeltildi. Artık CUDA atlanıyor ve diğer donanım kodlayıcıları deneniyor.",
     "1.7.9-12 sürümündeki yenilikler",
     "Tüm pencereler kapalıyken bile güncellemenin 45 saniye bekledikten sonra başarısız olması giderildi.",
     "1.7.9-11 sürümündeki yenilikler",
@@ -363,6 +396,9 @@
     "Bazı Windows dizüstü bilgisayarlarda kapak kapalıyken ekran yakalamanın çalışmaması ve Wayland’da yakalama sürdürülürken tekrar tekrar izin istenmesi giderildi. Masaüstü ve mobil istemcilerde ses kesintileri azaltıldı."
   ],
   "he": [
+    "מה חדש בגרסה 1.7.9-13",
+    "נוספה אפשרות קידוד H.264 בתוכנה. ניתן לבחור אותה כאשר אין האצת חומרה; ההגדרה חלה על חיבורים לפי מזהה מכשיר ועל רשת מקומית.",
+    "תוקנה תקיעה באתחול כשאין כרטיס NVIDIA זמין: כעת CUDA מדולג ומנסים מקודדי חומרה אחרים.",
     "מה חדש בגרסה 1.7.9-12",
     "תוקנה תקלה שבה העדכון נכשל לאחר המתנה של 45 שניות גם כשכל החלונות היו סגורים.",
     "מה חדש בגרסה 1.7.9-11",
