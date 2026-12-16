@@ -561,4 +561,11 @@
     <string name="text_623290ddcbfe5641" formatted="false">"As operações de energia remota estão desativadas no computador."</string>
     <string name="text_64ceeb74417074dd" formatted="false">"A conexão não está autorizada."</string>
     <string name="text_dcee1d12ace9b297" formatted="false">"O computador recusou ou não pôde executar a solicitação de energia ({0})."</string>
+    <string name="text_fadb1cd6229d3aee" formatted="false">"Editar senha de conexão"</string>
+    <string name="text_cf5aed850da24113" formatted="false">"Use exatamente 6 letras (A–Z, a–z) ou dígitos (0–9). Maiúsculas e minúsculas."</string>
+    <string name="text_e1e52edecc120102" formatted="false">"Conecte-se uma vez e salve a senha primeiro."</string>
+    <string name="text_aeb20e126961be55" formatted="false">"Não foi possível salvar a senha. Verifique o cofre de credenciais e tente novamente."</string>
+    <string name="text_b08f0d47115e676e" formatted="false">"Preparando a solicitação de energia. Aguardando a resposta do computador…"</string>
+    <string name="text_c6bf1eff5a1c7e10" formatted="false">"O computador não oferece suporte a operações de energia remota."</string>
+    <string name="text_2662c3aab4f3ab11" formatted="false">"Não foi possível reconectar. Verifique o host, encerre as sessões ativas e tente novamente."</string>
 </resources>

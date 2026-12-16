@@ -561,4 +561,11 @@
     <string name="text_623290ddcbfe5641" formatted="false">"Remote-Energievorgänge sind auf dem Computer deaktiviert."</string>
     <string name="text_64ceeb74417074dd" formatted="false">"Die Verbindung ist nicht autorisiert."</string>
     <string name="text_dcee1d12ace9b297" formatted="false">"Der Computer hat die Energieanfrage abgelehnt oder konnte sie nicht ausführen ({0})."</string>
+    <string name="text_fadb1cd6229d3aee" formatted="false">"Verbindungspasswort bearbeiten"</string>
+    <string name="text_cf5aed850da24113" formatted="false">"Verwenden Sie genau 6 Buchstaben (A–Z, a–z) oder Ziffern (0–9). Groß- und Kleinschreibung beachten."</string>
+    <string name="text_e1e52edecc120102" formatted="false">"Stellen Sie zuerst einmal eine Verbindung her und speichern Sie das Passwort."</string>
+    <string name="text_aeb20e126961be55" formatted="false">"Passwort konnte nicht gespeichert werden. Prüfen Sie den Anmeldedatenspeicher und versuchen Sie es erneut."</string>
+    <string name="text_b08f0d47115e676e" formatted="false">"Die Energieanfrage wird vorbereitet. Warten auf die Antwort des Computers…"</string>
+    <string name="text_c6bf1eff5a1c7e10" formatted="false">"Der Computer unterstützt keine Remote-Energieoperationen."</string>
+    <string name="text_2662c3aab4f3ab11" formatted="false">"Verbindungsaufbau fehlgeschlagen. Host prüfen, aktive Sitzungen beenden und erneut versuchen."</string>
 </resources>

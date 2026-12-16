@@ -561,4 +561,11 @@
     <string name="text_623290ddcbfe5641" formatted="false">"コンピューターでリモート電源操作が許可されていません。"</string>
     <string name="text_64ceeb74417074dd" formatted="false">"接続が承認されていません。"</string>
     <string name="text_dcee1d12ace9b297" formatted="false">"コンピューターが電源要求を拒否したか、実行できませんでした（{0}）。"</string>
+    <string name="text_fadb1cd6229d3aee" formatted="false">"接続パスワードを編集"</string>
+    <string name="text_cf5aed850da24113" formatted="false">"正確に 6 つの文字 (A ～ Z、a ～ z) または数字 (0 ～ 9) を使用してください。大文字と小文字を区別。"</string>
+    <string name="text_e1e52edecc120102" formatted="false">"先に一度接続してパスワードを保存してください。"</string>
+    <string name="text_aeb20e126961be55" formatted="false">"保存できませんでした。システムの資格情報ストアを確認して再試行してください。"</string>
+    <string name="text_b08f0d47115e676e" formatted="false">"電源要求を準備しています。コンピューターの応答を待っています…"</string>
+    <string name="text_c6bf1eff5a1c7e10" formatted="false">"コンピューターはリモート電源操作に対応していません。"</string>
+    <string name="text_2662c3aab4f3ab11" formatted="false">"再接続を開始できません。ホストの準備を確認し、使用中のセッションを終了して再試行してください。"</string>
 </resources>

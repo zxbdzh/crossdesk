@@ -561,4 +561,11 @@
     <string name="text_623290ddcbfe5641" formatted="false">"Les opérations d’alimentation à distance sont désactivées sur l’ordinateur."</string>
     <string name="text_64ceeb74417074dd" formatted="false">"La connexion n’est pas autorisée."</string>
     <string name="text_dcee1d12ace9b297" formatted="false">"L’ordinateur a refusé ou n’a pas pu exécuter la demande d’alimentation ({0})."</string>
+    <string name="text_fadb1cd6229d3aee" formatted="false">"Modifier le mot de passe de connexion"</string>
+    <string name="text_cf5aed850da24113" formatted="false">"Utilisez exactement 6 lettres (A–Z, a–z) ou chiffres (0–9). Sensible aux majuscules et minuscules."</string>
+    <string name="text_e1e52edecc120102" formatted="false">"Connectez-vous une fois et enregistrez le mot de passe au préalable."</string>
+    <string name="text_aeb20e126961be55" formatted="false">"Échec de l’enregistrement. Vérifiez le trousseau système et réessayez."</string>
+    <string name="text_b08f0d47115e676e" formatted="false">"Préparation de la demande d’alimentation. En attente de la réponse de l’ordinateur…"</string>
+    <string name="text_c6bf1eff5a1c7e10" formatted="false">"L’ordinateur ne prend pas en charge les opérations d’alimentation à distance."</string>
+    <string name="text_2662c3aab4f3ab11" formatted="false">"Reconnexion impossible. Vérifiez que l’hôte est prêt, fermez les sessions actives et réessayez."</string>
 </resources>

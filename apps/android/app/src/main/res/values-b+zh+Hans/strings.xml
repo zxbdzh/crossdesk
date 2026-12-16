@@ -561,4 +561,11 @@
     <string name="text_623290ddcbfe5641" formatted="false">"电脑未允许远程电源操作"</string>
     <string name="text_64ceeb74417074dd" formatted="false">"连接未获授权"</string>
     <string name="text_dcee1d12ace9b297" formatted="false">"电脑拒绝或无法执行电源请求（{0}）"</string>
+    <string name="text_fadb1cd6229d3aee" formatted="false">"修改连接密码"</string>
+    <string name="text_cf5aed850da24113" formatted="false">"访问密码必须为 6 位英文字母或数字，区分大小写。"</string>
+    <string name="text_e1e52edecc120102" formatted="false">"请先连接一次并保存密码"</string>
+    <string name="text_aeb20e126961be55" formatted="false">"无法保存密码，请检查系统凭据库后重试。"</string>
+    <string name="text_b08f0d47115e676e" formatted="false">"正在准备电源请求，等待电脑响应…"</string>
+    <string name="text_c6bf1eff5a1c7e10" formatted="false">"电脑未开启远程电源功能或暂不支持该操作"</string>
+    <string name="text_2662c3aab4f3ab11" formatted="false">"无法开始重连。请确认被控端已就绪并结束活动会话后重试。"</string>
 </resources>

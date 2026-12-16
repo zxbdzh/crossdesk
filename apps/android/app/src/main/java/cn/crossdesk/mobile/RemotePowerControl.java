@@ -19,6 +19,8 @@ final class RemotePowerControl {
     }
 
     boolean supported() { return supported; }
+    // 卡片菜单据此置灰：已有一个待确认请求时不允许再发起第二个。
+    boolean pending() { return pending; }
 
     long begin(boolean reboot, long now) {
         if (!supported || pending) return -1;

@@ -561,4 +561,11 @@
     <string name="text_623290ddcbfe5641" formatted="false">"פעולות חשמל מרחוק מושבתות במחשב."</string>
     <string name="text_64ceeb74417074dd" formatted="false">"החיבור אינו מורשה."</string>
     <string name="text_dcee1d12ace9b297" formatted="false">"המחשב סירב או לא הצליח לבצע את בקשת החשמל ({0})."</string>
+    <string name="text_fadb1cd6229d3aee" formatted="false">"עריכת סיסמת החיבור"</string>
+    <string name="text_cf5aed850da24113" formatted="false">"בדיוק 6 אותיות באנגלית (A–Z, a–z) או ספרות (0–9). יש הבחנה בין אותיות גדולות לקטנות."</string>
+    <string name="text_e1e52edecc120102" formatted="false">"התחברו פעם אחת ושמרו את הסיסמה תחילה."</string>
+    <string name="text_aeb20e126961be55" formatted="false">"שמירת הסיסמה נכשלה. יש לבדוק את מאגר האישורים ולנסות שוב."</string>
+    <string name="text_b08f0d47115e676e" formatted="false">"בקשת החשמל בהכנה. ממתינים לתגובת המחשב…"</string>
+    <string name="text_c6bf1eff5a1c7e10" formatted="false">"המחשב אינו תומך בפעולות חשמל מרחוק."</string>
+    <string name="text_2662c3aab4f3ab11" formatted="false">"לא ניתן להתחיל בחיבור מחדש. יש לבדוק שהמארח מוכן, לסיים חיבורים פעילים ולנסות שוב."</string>
 </resources>

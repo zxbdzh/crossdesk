@@ -1424,7 +1424,6 @@ inline constexpr const char* kSlintLiterals[] = {
   "停止 ID 登录并断开所有 ID 会话。现有 IP 会话和认证保持不变。",
   "当前运行模式无法更改此设置；Windows 需使用能确认状态的同版本宿主。",
   "Windows 登录前无法通过 IP 连接。",
-  "IP连接已启用",
   "修改连接密码",
   "修改锁屏密码",
   "保存在本机，供下次连接此设备时使用。",

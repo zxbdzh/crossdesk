@@ -561,4 +561,11 @@
     <string name="text_623290ddcbfe5641" formatted="false">"Las operaciones de energía remota están desactivadas en el equipo."</string>
     <string name="text_64ceeb74417074dd" formatted="false">"La conexión no está autorizada."</string>
     <string name="text_dcee1d12ace9b297" formatted="false">"El equipo rechazó o no pudo realizar la solicitud de energía ({0})."</string>
+    <string name="text_fadb1cd6229d3aee" formatted="false">"Editar contraseña de conexión"</string>
+    <string name="text_cf5aed850da24113" formatted="false">"Utilice exactamente 6 letras (A–Z, a–z) o dígitos (0–9). Distingue mayúsculas y minúsculas."</string>
+    <string name="text_e1e52edecc120102" formatted="false">"Conéctate una vez y guarda la contraseña primero."</string>
+    <string name="text_aeb20e126961be55" formatted="false">"No se pudo guardar la contraseña. Comprueba el almacén de credenciales y vuelve a intentarlo."</string>
+    <string name="text_b08f0d47115e676e" formatted="false">"Preparando la solicitud de energía. Esperando la respuesta del equipo…"</string>
+    <string name="text_c6bf1eff5a1c7e10" formatted="false">"El equipo no admite operaciones de energía remota."</string>
+    <string name="text_2662c3aab4f3ab11" formatted="false">"No se pudo iniciar la reconexión. Compruebe el host, cierre las sesiones activas y vuelva a intentarlo."</string>
 </resources>

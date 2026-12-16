@@ -561,4 +561,11 @@
     <string name="text_623290ddcbfe5641" formatted="false">"Remote power is disabled on the computer."</string>
     <string name="text_64ceeb74417074dd" formatted="false">"The connection is not authorized."</string>
     <string name="text_dcee1d12ace9b297" formatted="false">"The computer refused or could not perform the power request ({0})."</string>
+    <string name="text_fadb1cd6229d3aee" formatted="false">"Edit connection password"</string>
+    <string name="text_cf5aed850da24113" formatted="false">"Use exactly 6 letters (A–Z, a–z) or digits (0–9). Case-sensitive."</string>
+    <string name="text_e1e52edecc120102" formatted="false">"Connect once and save the password first."</string>
+    <string name="text_aeb20e126961be55" formatted="false">"Could not save the password. Check the system credential store and try again."</string>
+    <string name="text_b08f0d47115e676e" formatted="false">"Preparing the power request. Waiting for the computer to respond…"</string>
+    <string name="text_c6bf1eff5a1c7e10" formatted="false">"Remote power is not enabled on the computer, or this version does not support it."</string>
+    <string name="text_2662c3aab4f3ab11" formatted="false">"Could not start reconnecting. Check that the host is ready, end any active sessions, and retry."</string>
 </resources>

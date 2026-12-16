@@ -561,4 +561,11 @@
     <string name="text_623290ddcbfe5641" formatted="false">"컴퓨터에서 원격 전원 작업이 허용되지 않았습니다."</string>
     <string name="text_64ceeb74417074dd" formatted="false">"연결이 승인되지 않았습니다."</string>
     <string name="text_dcee1d12ace9b297" formatted="false">"컴퓨터가 전원 요청을 거부했거나 실행할 수 없습니다({0})."</string>
+    <string name="text_fadb1cd6229d3aee" formatted="false">"연결 암호 수정"</string>
+    <string name="text_cf5aed850da24113" formatted="false">"정확히 6개의 문자(A–Z, a–z) 또는 숫자(0–9)를 사용하세요. 대소문자를 구분합니다."</string>
+    <string name="text_e1e52edecc120102" formatted="false">"먼저 한 번 연결하고 비밀번호를 저장하세요."</string>
+    <string name="text_aeb20e126961be55" formatted="false">"암호를 저장할 수 없습니다. 시스템 자격 증명 저장소를 확인하고 다시 시도하세요."</string>
+    <string name="text_b08f0d47115e676e" formatted="false">"전원 요청을 준비하는 중입니다. 컴퓨터의 응답을 기다리고 있습니다…"</string>
+    <string name="text_c6bf1eff5a1c7e10" formatted="false">"컴퓨터가 원격 전원 작업을 지원하지 않습니다."</string>
+    <string name="text_2662c3aab4f3ab11" formatted="false">"다시 연결할 수 없습니다. 호스트를 확인하고 활성 세션을 종료한 후 다시 시도하세요."</string>
 </resources>
