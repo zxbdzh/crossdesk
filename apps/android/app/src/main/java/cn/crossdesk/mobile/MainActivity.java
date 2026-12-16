@@ -556,7 +556,8 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         try{stored=history.password(serverKey(),id);}catch(Exception error){passwordSheet(id,L10n.tr("已保存密码无法读取，请重新输入"),true);return;}
         if(!stored.isEmpty()){rememberPassword=true;begin(id,stored,true);return;}
         boolean remember=history.remembersPassword(serverKey(),id);
-        passwordSheet(id,remember?L10n.tr("已保存的密码未能保留，请重新输入一次"):"",remember);
+        // 新设备默认勾上保存密码；已在记录里又没勾的，尊重用户当时的选择。
+        passwordSheet(id,remember?L10n.tr("已保存的密码未能保留，请重新输入一次"):"",remember||!history.contains(serverKey(),id));
     }
     private void consent(Runnable accepted){
         if(privacyDialog!=null&&privacyDialog.isShowing())return;
@@ -1706,7 +1707,9 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private void navigateBack(){if(backAction==null)return;navigatingBack=true;try{backAction.run();}finally{navigatingBack=false;}}
     private void back() {
         if (session != null && ready) {
-            if (controls != null) controls.dismissPanelOnBack();
+            // 返回先收面板和键盘；没有可收的再问是否断开。画中画窗口里不弹对话框。
+            if (controls != null && controls.dismissPanelOnBack()) return;
+            if (!isInPictureInPictureMode()) confirmDisconnect();
             return;
         }
         pageHost.finish();

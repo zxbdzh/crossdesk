@@ -627,9 +627,10 @@ final class SessionControls extends FrameLayout {
     boolean acceptsRemappedMouseButton() {
         return acceptsTouchpadScroll()&&!keyboard.isOpen()&&!gameModeActive();
     }
-    void dismissPanelOnBack() {
-        if(editing())gamePad.cancelEdit();else if(menuOpen())closeMenu();
-        else closeKeyboard();
+    boolean dismissPanelOnBack() {
+        if(editing()){gamePad.cancelEdit();return true;}
+        if(menuOpen()){closeMenu();return true;}
+        return closeKeyboard();
     }
     void refreshMicrophone() { if (menuPage != null) refreshMenu(menuPage); }
     private void closeMenu(){
