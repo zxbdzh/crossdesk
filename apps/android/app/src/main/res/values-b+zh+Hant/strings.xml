@@ -561,10 +561,7 @@
     <string name="text_623290ddcbfe5641" formatted="false">"電腦未允許遠端電源操作"</string>
     <string name="text_64ceeb74417074dd" formatted="false">"連線未獲授權"</string>
     <string name="text_dcee1d12ace9b297" formatted="false">"電腦拒絕或無法執行電源請求（{0}）"</string>
-    <string name="text_fadb1cd6229d3aee" formatted="false">"修改連線密碼"</string>
-    <string name="text_cf5aed850da24113" formatted="false">"訪問密碼必須為 6 位英文字母或數字，區分大小寫。"</string>
     <string name="text_e1e52edecc120102" formatted="false">"請先連線一次並儲存密碼"</string>
-    <string name="text_aeb20e126961be55" formatted="false">"無法儲存密碼，請檢查系統憑證庫後重試。"</string>
     <string name="text_b08f0d47115e676e" formatted="false">"正在準備電源請求，等待電腦回應…"</string>
     <string name="text_c6bf1eff5a1c7e10" formatted="false">"電腦未開啟遠端電源功能，或目前版本不支援此操作"</string>
     <string name="text_2662c3aab4f3ab11" formatted="false">"無法開始重新連線。請確認主機已就緒，結束使用中的工作階段後再試。"</string>

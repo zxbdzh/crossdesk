@@ -561,10 +561,7 @@
     <string name="text_623290ddcbfe5641" formatted="false">"Удалённое управление питанием отключено на компьютере."</string>
     <string name="text_64ceeb74417074dd" formatted="false">"Подключение не авторизовано."</string>
     <string name="text_dcee1d12ace9b297" formatted="false">"Компьютер отклонил запрос на питание или не смог его выполнить ({0})."</string>
-    <string name="text_fadb1cd6229d3aee" formatted="false">"Изменить пароль подключения"</string>
-    <string name="text_cf5aed850da24113" formatted="false">"Пароль: ровно 6 латинских букв или цифр. Регистр учитывается."</string>
     <string name="text_e1e52edecc120102" formatted="false">"Сначала подключитесь один раз и сохраните пароль."</string>
-    <string name="text_aeb20e126961be55" formatted="false">"Не удалось сохранить пароль. Проверьте системное хранилище учётных данных и повторите попытку."</string>
     <string name="text_b08f0d47115e676e" formatted="false">"Подготовка запроса на управление питанием. Ожидание ответа компьютера…"</string>
     <string name="text_c6bf1eff5a1c7e10" formatted="false">"Компьютер не поддерживает удалённое управление питанием."</string>
     <string name="text_2662c3aab4f3ab11" formatted="false">"Не удалось запустить переподключение. Убедитесь, что хост готов, завершите активные сеансы и повторите попытку."</string>

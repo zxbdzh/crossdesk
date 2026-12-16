@@ -567,10 +567,7 @@ final class LocalizationKeys {
         IDS.put("电脑未允许远程电源操作", R.string.text_623290ddcbfe5641);
         IDS.put("连接未获授权", R.string.text_64ceeb74417074dd);
         IDS.put("电脑拒绝或无法执行电源请求（{0}）", R.string.text_dcee1d12ace9b297);
-        IDS.put("修改连接密码", R.string.text_fadb1cd6229d3aee);
-        IDS.put("访问密码必须为 6 位英文字母或数字，区分大小写。", R.string.text_cf5aed850da24113);
         IDS.put("请先连接一次并保存密码", R.string.text_e1e52edecc120102);
-        IDS.put("无法保存密码，请检查系统凭据库后重试。", R.string.text_aeb20e126961be55);
         IDS.put("正在准备电源请求，等待电脑响应…", R.string.text_b08f0d47115e676e);
         IDS.put("电脑未开启远程电源功能或暂不支持该操作", R.string.text_c6bf1eff5a1c7e10);
         IDS.put("无法开始重连。请确认被控端已就绪并结束活动会话后重试。", R.string.text_2662c3aab4f3ab11);

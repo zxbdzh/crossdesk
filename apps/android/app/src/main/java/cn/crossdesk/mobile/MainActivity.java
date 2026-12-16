@@ -474,7 +474,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private void showRecentActions(String server, JSONObject item) {
         String id = item.optString("id");
         boolean power = powerSupported(item);
-        List<String> actions = new ArrayList<>(Arrays.asList(L10n.tr("连接"), L10n.tr("修改名称"), L10n.tr("修改分组"), L10n.tr("修改连接密码")));
+        List<String> actions = new ArrayList<>(Arrays.asList(L10n.tr("连接"), L10n.tr("修改名称"), L10n.tr("修改分组")));
         int powerIndex = actions.size();
         if (power) { actions.add(L10n.tr("重启")); actions.add(L10n.tr("关机")); }
         actions.add(L10n.tr("删除记录"));
@@ -483,7 +483,6 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             if (index == 0) promptConnection(id);
             else if (index == 1) editRecentDevice(server, item, false);
             else if (index == 2) editRecentDevice(server, item, true);
-            else if (index == 3) editConnectionPassword(server, item);
             else if (index == deleteIndex) { history.delete(server, id); home(""); }
             else if (power && index == powerIndex) confirmRecentPower(id, true);
             else if (power && index == powerIndex + 1) confirmRecentPower(id, false);
@@ -495,38 +494,6 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if (id.contains(":") || !"windows".equals(item.optString("platform"))) return false;
         return recentPresence.isOnline(id, android.os.SystemClock.elapsedRealtime())
                 || (ready && session != null && id.equals(connectedRemote));
-    }
-    private void editConnectionPassword(String server, JSONObject item) {
-        String id = item.optString("id");
-        String pin = history.fingerprint(server, id);
-        // 域名设备必须先连过一次并保存密码，才能确认证书身份后改密码。
-        if (id.contains(":") && pin.isEmpty()) { toast(L10n.tr("请先连接一次并保存密码")); return; }
-        LinearLayout fields = column();
-        fields.setPadding(dp(22), dp(12), dp(22), 0);
-        fields.addView(text(L10n.tr("访问密码必须为 6 位英文字母或数字，区分大小写。"), 13, false));
-        EditText input = field(L10n.tr("访问密码"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setTextSize(17);
-        fields.addView(input, ui.size(-1, 48));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(fields);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(L10n.tr("修改连接密码")).setView(scroll)
-                .setNegativeButton(L10n.tr("取消"), null)
-                .setPositiveButton(L10n.tr("保存"), null).create();
-        // 校验失败不关闭对话框，避免用户重新输入。
-        dialog.setOnShowListener(shown -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String value = input.getText().toString();
-            if (!value.matches("[A-Za-z0-9]{6}")) { input.setError(L10n.tr("访问密码必须为 6 位英文字母或数字，区分大小写。")); return; }
-            try {
-                history.updatePassword(server, id, value, pin);
-            } catch (Exception error) {
-                toast(L10n.tr("无法保存密码，请检查系统凭据库后重试。"));
-                return;
-            }
-            dialog.dismiss();
-            renderRecentConnections();
-            toast(L10n.tr("已保存密码"));
-        }));
-        dialog.show();
     }
     private void editRecentDevice(String server, JSONObject item, boolean editGroups) {
         String id = item.optString("id");

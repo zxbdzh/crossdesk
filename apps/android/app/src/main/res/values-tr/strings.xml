@@ -561,10 +561,7 @@
     <string name="text_623290ddcbfe5641" formatted="false">"Bilgisayarda uzaktan güç işlemleri devre dışı."</string>
     <string name="text_64ceeb74417074dd" formatted="false">"Bağlantı yetkili değil."</string>
     <string name="text_dcee1d12ace9b297" formatted="false">"Bilgisayar güç isteğini reddetti veya gerçekleştiremedi ({0})."</string>
-    <string name="text_fadb1cd6229d3aee" formatted="false">"Bağlantı parolasını düzenle"</string>
-    <string name="text_cf5aed850da24113" formatted="false">"Erişim parolası tam 6 karakter olmalı ve yalnızca A–Z, a–z veya 0–9 içermelidir. Büyük ve küçük harfler farklıdır."</string>
     <string name="text_e1e52edecc120102" formatted="false">"Önce bir kez bağlanıp parolayı kaydedin."</string>
-    <string name="text_aeb20e126961be55" formatted="false">"Parola kaydedilemedi. Sistem kimlik bilgileri deposunu denetleyip yeniden deneyin."</string>
     <string name="text_b08f0d47115e676e" formatted="false">"Güç isteği hazırlanıyor. Bilgisayarın yanıtı bekleniyor…"</string>
     <string name="text_c6bf1eff5a1c7e10" formatted="false">"Bilgisayar uzaktan güç işlemlerini desteklemiyor."</string>
     <string name="text_2662c3aab4f3ab11" formatted="false">"Yeniden bağlantı başlatılamadı. Sunucunun hazır olduğunu doğrulayın, etkin oturumları kapatıp yeniden deneyin."</string>

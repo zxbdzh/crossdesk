@@ -181,31 +181,6 @@ final class RecentConnections {
         } catch (JSONException ignored) { return; }
         preferences.edit().putString(key(server),all.toString()).apply();
     }
-    /**
-     * 改写已保存的连接密码，保留记录里的名称、分组和平台。
-     * 桌面端同样要求域名设备先有指纹；这里由调用方先校验，缺指纹时拒绝写入。
-     */
-    void updatePassword(String server,String id,String password,String pin)throws Exception{
-        JSONArray records=list(server);
-        JSONObject item=find(records,id);
-        if(item==null)throw new IllegalStateException("Unknown recent connection");
-        boolean domain=id.contains(":") && NativeSession.isDomainEndpoint(id);
-        if(domain){
-            if(!pin.matches("[0-9a-f]{64}"))throw new IllegalStateException("Missing peer key");
-            String ref=java.util.UUID.randomUUID().toString(),oldRef=item.optString("credentialRef");
-            secrets.put(boundCredential(server,id,ref),pin+":"+password);
-            item.put("credentialRef",ref).put("spki",pin).put("remember",true);
-            if(!preferences.edit().putString(key(server),records.toString()).commit()){
-                secrets.remove(boundCredential(server,id,ref));
-                throw new IllegalStateException("Cannot save connection password");
-            }
-            if(!oldRef.isEmpty())secrets.remove(boundCredential(server,id,oldRef));
-            return;
-        }
-        secrets.put(credential(server,id),password);
-        item.put("remember",true);
-        preferences.edit().putString(key(server),records.toString()).apply();
-    }
     void delete(String server,String id){
         JSONArray result=new JSONArray(),old=list(server);for(int i=0;i<old.length();i++){JSONObject entry=old.optJSONObject(i);if(entry!=null&&!id.equals(entry.optString("id")))result.put(entry);}
         if(!preferences.edit().putString(key(server),result.toString()).commit())return;
