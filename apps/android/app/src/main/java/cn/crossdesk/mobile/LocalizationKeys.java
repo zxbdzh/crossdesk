@@ -7,6 +7,17 @@ import java.util.Map;
 final class LocalizationKeys {
     static final Map<String, Integer> IDS = new HashMap<>();
     static {
+        IDS.put("远端 Windows 已锁屏", R.string.text_1bf57f669878ccd8);
+        IDS.put("Windows 账号密码", R.string.text_97fc2b6662998620);
+        IDS.put("在 Windows 登录界面使用 PIN", R.string.text_0ac54aad5a72790d);
+        IDS.put("此账号未设置密码", R.string.text_5c1aeb0a14f91cb4);
+        IDS.put("下次直接登录", R.string.text_81246e8192d8257f);
+        IDS.put("解锁", R.string.text_70fba17fffb72f1a);
+        IDS.put("无法提交 Windows 密码。", R.string.text_924b2fb6ad4b55d9);
+        IDS.put("Windows 拒绝了账号密码。请关闭此提示，在远端登录界面重试或选择 PIN。", R.string.text_1ed6f914cf7c7f0d);
+        IDS.put("无法更新本机保存的 Windows 密码。", R.string.text_6093cc0f76fa7643);
+        IDS.put("保存在本机，供解锁此设备上的账号时使用。", R.string.text_b11cda782c2e1622);
+        IDS.put("请在远端登录界面完成解锁。", R.string.text_6da8ff97c7e512b0);
         IDS.put("按键映射", R.string.text_97e6c6efe610a2a8);
         IDS.put("宏", R.string.text_d2ecd2ac93a37757);
         IDS.put("连接时启用按键映射", R.string.text_7027d345e68fabcf);

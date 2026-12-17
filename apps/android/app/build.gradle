@@ -34,6 +34,7 @@ android {
     sourceSets.test.java.srcDirs = ['../test/jvm/java']
     sourceSets.androidTest.java.srcDirs = ['../test/android/java']
     sourceSets.androidTest.assets.srcDirs = ['../test/android/assets']
+    sourceSets.androidTest.jniLibs.srcDirs = [layout.buildDirectory.dir('test-native')]
     flavorDimensions += 'distribution'
     productFlavors {
         official { dimension 'distribution' }
