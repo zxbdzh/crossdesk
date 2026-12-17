@@ -27,3 +27,13 @@ release-fork 流程在构建前自动应用该补丁；本地构建同样需要�
 ```bash
 git -C deps/submodules/minirtc apply ../../patches/nvenc-d3d11-probe.patch
 ```
+
+## minirtc-dtls-session-binding.patch
+
+手机免密解锁 Windows 锁屏需要两端各自从当前这条 DTLS 会话导出同一份绑定字节，用来证明解锁请求属于眼前这次连接，而不是任何一次旧连接。补丁在 DTLS 握手完成时用 `SSL_export_keying_material` 派生一次 32 字节值并缓存，提供 `MiniRtcGetSessionBinding(peer, remote_id, out, size)` 按远端 peer 取值。信令中继与 P2P 直连都落进同一个 managed peer map，因此一个显式 peer 接口覆盖两条路径；查询只读缓存，不在 RTC 线程重调 SSL。
+
+release-fork 与 build-android 流程在构建前自动应用该补丁；本地构建同样需要手动应用：
+
+```bash
+git -C deps/submodules/minirtc apply ../../patches/minirtc-dtls-session-binding.patch
+```
