@@ -582,19 +582,26 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         privacyDialog=dialog;dialog.setOnDismissListener(d->{if(privacyDialog==dialog)privacyDialog=null;});dialog.show();
     }
     private void passwordSheet(String id,String error,boolean rememberDefault){
+        passwordSheet(id, error, rememberDefault, null);
+    }
+    private void passwordSheet(String id,String error,boolean rememberDefault,Boolean reboot){
+        String action = reboot == null ? L10n.tr("连接") : L10n.tr(reboot ? "重启" : "关机");
+        String title = reboot == null ? L10n.tr("连接远程桌面") : L10n.tr(reboot ? "重启被控电脑？" : "关闭被控电脑？");
         Dialog dialog=new Dialog(this);passwordDialog=dialog;LinearLayout sheet=column();sheet.setPadding(dp(22),dp(10),dp(22),dp(22));sheet.setBackground(ui.background(BACKGROUND,24));
         View handle=new View(this);handle.setBackground(ui.background(0xFFC6C6CB,3));LinearLayout.LayoutParams hp=ui.size(36,5);hp.gravity=Gravity.CENTER;sheet.addView(handle,hp);ui.gap(sheet,20);
-        LinearLayout header=row(),titles=column();titles.addView(text(L10n.tr("连接远程桌面"),22,true));ui.gap(titles,5);TextView subtitle=text(id.contains(":") ? id : L10n.format("对端 ID  {0}",id),15,false);subtitle.setTextColor(SECONDARY);titles.addView(subtitle);header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));header.addView(ui.iconButton("close",L10n.tr("关闭"),dialog::dismiss),ui.size(36,36));sheet.addView(header);ui.gap(sheet,18);
+        LinearLayout header=row(),titles=column();titles.addView(text(title,22,true));ui.gap(titles,5);TextView subtitle=text(id.contains(":") ? id : L10n.format("对端 ID  {0}",id),15,false);subtitle.setTextColor(SECONDARY);titles.addView(subtitle);header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));header.addView(ui.iconButton("close",L10n.tr("关闭"),dialog::dismiss),ui.size(36,36));sheet.addView(header);ui.gap(sheet,18);
         if(!error.isEmpty()&&!id.contains(":"))sheet.addView(ui.action(L10n.tr("复制最近故障信息"),BLUE,()->copyDiagnostics(true)));
         LinearLayout passwordRow=row();ui.card(passwordRow,10);EditText password=field(L10n.tr(id.contains(":") ? "IP 直连密码" : "访问密码"),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);password.setBackgroundColor(Color.TRANSPARENT);passwordRow.addView(password,new LinearLayout.LayoutParams(0,dp(50),1));
         View eye=ui.iconButton("eye",L10n.tr("显示密码"),()->{boolean hidden=password.getTransformationMethod()!=null;password.setTransformationMethod(hidden?null:PasswordTransformationMethod.getInstance());password.setSelection(password.length());});passwordRow.addView(eye,ui.size(44,44));sheet.addView(passwordRow);ui.gap(sheet,18);
         LinearLayout save=row(),saveText=column();saveText.addView(text(L10n.tr("保存密码"),15,true));ui.gap(saveText,3);TextView security=text(L10n.tr("密码将加密保存在本机 Android Keystore 中"),11,false);security.setTextColor(SECONDARY);saveText.addView(security);save.addView(saveText,new LinearLayout.LayoutParams(0,-2,1));Switch remember=new Switch(this);remember.setContentDescription(L10n.tr("保存密码"));save.addView(remember);sheet.addView(save);
         remember.setChecked(rememberDefault);
-        ui.gap(sheet,18);TextView connect=ui.primary(L10n.tr("连接"),()->{
+        ui.gap(sheet,18);TextView connect=ui.primary(action,()->{
             if (!dialog.isShowing() || session != null) return;
             String secret=password.getText().toString();if(secret.isEmpty()||secret.length()>128||secret.contains("@")||(id.contains(":")&&!secret.matches("[a-zA-Z0-9]{6}"))){password.setError(L10n.tr("请输入有效访问密码"));return;}
-            rememberPassword=remember.isChecked();password.setText("");dialog.dismiss();begin(id,secret);
-        });connect.setContentDescription(L10n.tr("确认连接"));sheet.addView(connect,ui.size(-1,48));
+            rememberPassword=remember.isChecked();password.setText("");dialog.dismiss();
+            if (reboot == null) begin(id, secret);
+            else beginRecentPower(id, secret, false, reboot);
+        });if(reboot==null)connect.setContentDescription(L10n.tr("确认连接"));sheet.addView(connect,ui.size(-1,48));
         ScrollView scroll=new ScrollView(this);scroll.addView(sheet);
         // This floating dialog uses window-managed IME resizing on all supported APIs.
         @SuppressWarnings("deprecation") int resizeMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
@@ -629,7 +636,8 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         // 连接期间不继续下载/安装，避免更新弹窗或系统安装器覆盖会话。
         pendingForkInstall=false;dismissUpdateDialog();
         session.expectedKey=expectedHostKey;session.savedCredential=saved;
-        showProgress();
+        if (powerRequestId == null) showProgress();
+        else showPowerProgress(powerRequestReboot);
         session.start();
         if(signalState==1)session.connectAs(localIdentity);
     }
@@ -645,14 +653,26 @@ public final class MainActivity extends Activity implements NativeSession.Listen
                 .show();
     }
     private void startRecentPower(String id, boolean reboot) {
+        expectedHostKey = history.fingerprint(serverKey(), id);
         String stored;
-        try { stored = history.password(serverKey(), id); } catch (Exception error) { stored = ""; }
-        if (stored.isEmpty()) { toast(L10n.tr("请先连接一次并保存密码")); return; }
-        powerRequestId = id; powerRequestReboot = reboot;
+        try {
+            stored = history.password(serverKey(), id);
+        } catch (Exception error) {
+            passwordSheet(id, L10n.tr("已保存密码无法读取，请重新输入"), true, reboot);
+            return;
+        }
+        if (stored.isEmpty()) {
+            passwordSheet(id, "", history.remembersPassword(serverKey(), id), reboot);
+            return;
+        }
         rememberPassword = true;
-        begin(id, stored, true);
-        // begin() 会先弹出普通连接进度框，这里换成只说明电源请求的进度框。
-        showPowerProgress(reboot);
+        beginRecentPower(id, stored, true, reboot);
+    }
+    private void beginRecentPower(String id, String secret, boolean saved, boolean reboot) {
+        powerRequestId = id;
+        powerRequestReboot = reboot;
+        begin(id, secret, saved);
+        if (session == null) powerRequestId = null;
     }
     private void showPowerProgress(boolean reboot) {
         if (progressDialog != null) progressDialog.dismiss();
@@ -1508,7 +1528,12 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     @Override public void connected(){
         // Transport readiness can be reported again after ICE changes its selected path.
         // The first success consumes pendingPassword; a duplicate must not save it again.
-        if(session==null||ready)return;ready=true;if(progressDialog!=null){progressDialog.dismiss();progressDialog=null;}
+        if (session == null || ready) return;
+        ready = true;
+        if (powerRequestId == null && progressDialog != null) {
+            progressDialog.dismiss();
+            progressDialog = null;
+        }
         // 电源请求连接：不进入会话界面。能力要等 host_info 到达才知道，这里先只保存记录。
         if(powerRequestId!=null){
             try{history.save(serverKey(),connectedRemote,connectedRemote,hostPlatform,rememberPassword,pendingPassword,session.verifiedKey);}catch(Exception error){toast(L10n.tr("密码保存失败，本次连接仍可使用"));}pendingPassword="";
@@ -1548,12 +1573,10 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     @Override public void passwordRejected(){
         if(session==null)return;
         String id=connectedRemote;boolean remember=rememberPassword;
-        // 电源请求连接不应弹出密码表单：记录里的密码已失效，直接给出原因。
-        boolean power=powerRequestId!=null;
+        Boolean reboot = powerRequestId != null ? powerRequestReboot : null;
         end("");
-        if(power){toast(L10n.tr("访问密码错误，请重新输入"));return;}
-        // Let the user replace an expired credential; never retry it automatically.
-        if(foreground)passwordSheet(id,L10n.tr("访问密码错误，请重新输入"),remember);
+        // 只在用户重新输入并确认后再次发送电源请求。
+        if(foreground)passwordSheet(id,L10n.tr("访问密码错误，请重新输入"),remember,reboot);
     }
     private void cancelVideoSettingsTimeout(){if(videoSettingsTimeout!=null)mainHandler.removeCallbacks(videoSettingsTimeout);videoSettingsTimeout=null;}
     private void showRemoteUpdate(){
@@ -1613,11 +1636,15 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(message.optInt("type",-1)==5){JSONObject service=message.optJSONObject("service_status");remoteServiceAvailable=service!=null&&service.optBoolean("available",false);return;}
         if(message.optInt("type",-1)==12){if(!ready)return;videoSettings.receive(message);if(!videoSettings.pending)cancelVideoSettingsTimeout();if(controls!=null)controls.videoSettings(videoSettings);return;}
         JSONObject info=message.optJSONObject("host_info");
-        // 电源请求连接在能力声明到达后立即发送，并保持进度框直到收到回执或断开。
-        if(powerRequestId!=null&&session!=null&&info!=null&&!session.powerControl.pending()){
-            // 能力协商在 NativeSession 里已切到主线程，这里读到的是本次声明的结果。
-            if(session.powerControl.supported())session.power(powerRequestReboot);
-            else{end("");toast(L10n.tr("电脑未开启远程电源功能或暂不支持该操作"));}
+        if (powerRequestId != null && info != null) {
+            hostPlatform = info.optString("platform", "");
+            history.metadata(serverKey(), connectedRemote, info.optString("host_name"), hostPlatform);
+            if (!session.powerControl.supported()) {
+                end(L10n.tr("电脑未开启远程电源功能或暂不支持该操作"));
+            } else if (!session.powerControl.pending()) {
+                session.power(powerRequestReboot);
+            }
+            return;
         }
         if(info!=null){
             hostPlatform=info.optString("platform","");JSONArray list=info.optJSONArray("displays");if(list!=null)displays=list;history.metadata(serverKey(),connectedRemote,info.optString("host_name"),hostPlatform);
