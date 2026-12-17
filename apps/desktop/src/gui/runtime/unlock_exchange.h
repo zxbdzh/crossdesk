@@ -25,10 +25,12 @@ inline constexpr char kLinuxType[] = "device_trust_linux_unlock";
 using Clock = std::chrono::steady_clock;
 struct Offer {
   std::string nonce, host_key, recipient, account;
-  bool IsLinux() const { return account.starts_with("linux:"); }
+  std::string dtls_binding;  // 会话变更不能改变已保存凭据的账号标识。
+  bool IsLinux() const { return account.compare(0, 6, "linux:") == 0; }
   bool ValidAccount() const;
   const char* MessageType() const { return IsLinux() ? kLinuxType : kWindowsType; }
   std::string Transcript(const std::string& route) const;
+  std::string Receipt(const std::string& outcome) const;
 };
 struct Recipient {
   std::shared_ptr<EVP_PKEY> key;

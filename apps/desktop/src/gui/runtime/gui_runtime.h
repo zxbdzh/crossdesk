@@ -234,6 +234,9 @@ class GuiRuntime : protected gui_detail::GuiState {
                            std::shared_ptr<unlock::Secret> password, bool remember);
 #if defined(_WIN32) || (defined(__linux__) && !defined(__OHOS__))
   void TickSessionUnlock();
+#ifdef _WIN32
+  std::string ControllerUnlockBinding(const std::string& id);
+#endif
 #endif
   std::optional<TrustedDevices::Device> VerifiedController(const std::string& remote_id);
   bool TrustController(const std::string& remote_id, const std::string& expected_key);
@@ -257,6 +260,9 @@ class GuiRuntime : protected gui_detail::GuiState {
 #endif
     bool locked_on_connect = false;
     bool unlock_requested = false;
+#ifdef _WIN32
+    std::string unlock_binding_proof;
+#endif
 #endif
     bool pending = false, invalid = false, closing = false, capable = false;
     bool IsTrusted(const TrustedDevices* devices) const {

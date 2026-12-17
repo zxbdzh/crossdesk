@@ -3,6 +3,7 @@
 #include "signal_server_settings.h"
 #ifdef _WIN32
 #include "platform/windows/unlock/windows_unlock.h"
+#include "runtime/unlock_session_binding.h"
 #elif defined(__linux__) && !defined(__OHOS__)
 #include "platform/linux/linux_unlock.h"
 #endif
@@ -45,6 +46,17 @@ struct unlock::HostExchange {
   std::shared_ptr<host_unlock::HostRequest> request;
 };
 
+#ifdef _WIN32
+std::string GuiRuntime::ControllerUnlockBinding(const std::string& id) {
+  std::string binding;
+  WithController(id, [&](MiniRtcPeerPtr* peer, const std::string& wire) {
+    binding = unlock::SessionBinding(peer, wire);
+    return binding.empty() ? -1 : 0;
+  }, false);
+  return binding;
+}
+#endif
+
 void GuiRuntime::TickSessionUnlock() {
   struct Action {
     std::string id, nonce;
@@ -77,6 +89,10 @@ void GuiRuntime::TickSessionUnlock() {
     if (!guard) continue;
     try {
       auto current = action.exchange;
+#ifdef _WIN32
+      // 不在持有信任表锁时进入传输层。
+      const auto binding = current ? std::string{} : ControllerUnlockBinding(action.id);
+#endif
       json message{{"type", kHostType}, {"nonce", action.nonce}};
       std::unique_lock lock(controller_trust_mutex_);
       auto it = controller_trust_.find(action.id);
@@ -99,9 +115,21 @@ void GuiRuntime::TickSessionUnlock() {
         current = std::make_shared<unlock::HostExchange>();
         current->console = std::move(console);
         current->recipient = unlock::Generate();
-        current->route = Route(*events, *config_center_, client_id_);
+#ifdef _WIN32
+        if (!it->second.unlock_binding_proof.empty()) {
+          const auto& device = it->second.verified;
+          if (!device || binding.empty() || !TrustedDevices::VerifySignature(device->public_key,
+                json::array({"crossdesk.windows-unlock.proof.v3", action.nonce, device->public_key, binding}).dump(),
+                it->second.unlock_binding_proof)) continue;
+          message["version"] = 3;
+        } else
+#endif
+        { current->route = Route(*events, *config_center_, client_id_); }
         current->offer = {action.nonce, trusted_devices_->PublicKey(), current->recipient.encoded,
                           std::move(account)};
+#ifdef _WIN32
+        if (!it->second.unlock_binding_proof.empty()) current->offer.dtls_binding = binding;
+#endif
         const auto& offer = current->offer;
         message.update(
             json{{"op", "offer"},
@@ -165,6 +193,9 @@ void GuiRuntime::HandleSessionUnlockMessage(const std::string& id, PeerEventHand
 #if defined(_WIN32) || (defined(__linux__) && !defined(__OHOS__))
     if (message.at("type") != kHostType) return;
     if (ControllerEvents(id).get() != events || !IsAuthorizedController(id)) return;
+#ifdef _WIN32
+    const auto live_binding = ControllerUnlockBinding(id);
+#endif
     std::lock_guard lock(controller_trust_mutex_);
     auto it = controller_trust_.find(id);
     if (it == controller_trust_.end() || it->second.events != events || it->second.nonce != nonce ||
@@ -172,6 +203,9 @@ void GuiRuntime::HandleSessionUnlockMessage(const std::string& id, PeerEventHand
         (config_center_->IsTrustedDevicesOnly() && !it->second.IsTrusted(trusted_devices_.get())))
       return;
     auto& exchange = *it->second.unlock;
+#ifdef _WIN32
+    if (!exchange.offer.dtls_binding.empty() && exchange.offer.dtls_binding != live_binding) return;
+#endif
     if (Clock::now() >= exchange.deadline || !exchange.recipient.key) return;
     auto recipient =
         std::move(exchange.recipient);  // A submission consumes the ephemeral private key.

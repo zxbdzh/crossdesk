@@ -171,7 +171,10 @@ bool GuiRuntime::HandleDeviceTrustMessage(const std::string& id, PeerEventHandle
       state.supports_rejection_notice = state.verified &&
           message.contains("supports_rejection_notice") && message["supports_rejection_notice"] == true;
 #ifdef _WIN32
-      state.unlock_requested = state.locked_on_connect && state.verified && message.value("windows_unlock_version", 0) == 2;
+      const int version = message.value("windows_unlock_version", 0);
+      if (version == 3) state.unlock_binding_proof = message.value("windows_unlock_proof", std::string{});
+      state.unlock_requested = state.locked_on_connect && state.verified &&
+          (version == 2 || (version == 3 && state.unlock_binding_proof.size() == 128));
 #elif defined(__linux__) && !defined(__OHOS__)
       state.unlock_requested = state.locked_on_connect && state.verified && message.value("linux_unlock_version", 0) == 1;
 #endif

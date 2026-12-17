@@ -41,7 +41,7 @@ std::vector<unsigned char> Decode(const std::string& text, size_t min, size_t ma
 
 bool Offer::ValidAccount() const {
   if (account.size() > 184) return false;
-  if (!IsLinux()) return account.starts_with("S-1-");
+  if (!IsLinux()) return account.compare(0, 4, "S-1-") == 0;
   const auto separator = account.find(':', 6);
   if (separator == std::string::npos || separator == 6 || separator + 1 == account.size() ||
       account.find_first_not_of("0123456789", 6) != separator) return false;
@@ -49,7 +49,16 @@ bool Offer::ValidAccount() const {
   return std::none_of(account.begin(), account.end(), [](unsigned char c) { return c < 32 || c == 127; });
 }
 
+std::string Offer::Receipt(const std::string& outcome) const {
+  const char* domain = IsLinux() ? "crossdesk.linux-unlock.result.v1" : "crossdesk.windows-unlock.result.v2";
+  return nlohmann::json::array({domain, nonce, outcome}).dump();
+}
+
 std::string Offer::Transcript(const std::string& route) const {
+  if (!dtls_binding.empty()) {
+    Require(!IsLinux() && dtls_binding.size() == 64 && dtls_binding.find_first_not_of("0123456789abcdef") == std::string::npos);
+    return nlohmann::json::array({"crossdesk.windows-unlock.v3", nonce, host_key, recipient, account, dtls_binding}).dump();
+  }
   return nlohmann::json::array(
              {IsLinux() ? "crossdesk.linux-unlock.v1" : "crossdesk.windows-unlock.v2", nonce, host_key, recipient, account, route})
       .dump();
@@ -72,6 +81,8 @@ nlohmann::json Seal(const Offer& offer, const std::string& route, std::string_vi
   Require(!password.empty() && password.size() <= 1024 && password.find('\0') == password.npos);
   auto pub = Decode(offer.recipient, 32, 32);
   auto info = offer.Transcript(route);
+  const auto* dtls_aad = offer.dtls_binding.empty() ? nullptr : reinterpret_cast<const unsigned char*>(info.data());
+  const auto dtls_aad_size = offer.dtls_binding.empty() ? 0 : info.size();
   Context ctx(
       OSSL_HPKE_CTX_new(OSSL_HPKE_MODE_BASE, suite, OSSL_HPKE_ROLE_SENDER, nullptr, nullptr),
       OSSL_HPKE_CTX_free);
@@ -81,7 +92,8 @@ nlohmann::json Seal(const Offer& offer, const std::string& route, std::string_vi
   Require(ctx &&
           OSSL_HPKE_encap(ctx.get(), enc.data(), &n, pub.data(), pub.size(),
                           reinterpret_cast<const unsigned char*>(info.data()), info.size()) == 1 &&
-          OSSL_HPKE_seal(ctx.get(), ciphertext.data(), &size, nullptr, 0,
+          OSSL_HPKE_seal(ctx.get(), ciphertext.data(), &size,
+                         dtls_aad, dtls_aad_size,
                          reinterpret_cast<const unsigned char*>(password.data()),
                          password.size()) == 1);
   return {{"enc", Hex(enc.data(), n)}, {"ciphertext", Hex(ciphertext.data(), size)}};
@@ -91,6 +103,8 @@ bool Open(const Recipient& recipient, const Offer& offer, const std::string& rou
   auto enc = Decode(payload.at("enc"), 32, 32);
   auto ct = Decode(payload.at("ciphertext"), 17, 1040);
   auto info = offer.Transcript(route);
+  const auto* dtls_aad = offer.dtls_binding.empty() ? nullptr : reinterpret_cast<const unsigned char*>(info.data());
+  const auto dtls_aad_size = offer.dtls_binding.empty() ? 0 : info.size();
   Context ctx(
       OSSL_HPKE_CTX_new(OSSL_HPKE_MODE_BASE, suite, OSSL_HPKE_ROLE_RECEIVER, nullptr, nullptr),
       OSSL_HPKE_CTX_free);
@@ -99,8 +113,8 @@ bool Open(const Recipient& recipient, const Offer& offer, const std::string& rou
   if (!ctx ||
       OSSL_HPKE_decap(ctx.get(), enc.data(), enc.size(), recipient.key.get(),
                       reinterpret_cast<const unsigned char*>(info.data()), info.size()) != 1 ||
-      OSSL_HPKE_open(ctx.get(), reinterpret_cast<unsigned char*>(result.text.data()), &n, nullptr,
-                     0, ct.data(), ct.size()) != 1)
+      OSSL_HPKE_open(ctx.get(), reinterpret_cast<unsigned char*>(result.text.data()), &n,
+                     dtls_aad, dtls_aad_size, ct.data(), ct.size()) != 1)
     return false;
   result.text.resize(n);
   return n && result.text.find('\0') == std::string::npos;
