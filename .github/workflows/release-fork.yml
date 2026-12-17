@@ -142,8 +142,10 @@ jobs:
         shell: bash
         # 子模块补丁不进入子模块历史，构建前统一应用，与本地构建保持一致。
         run: |
-          git -C deps/submodules/minirtc apply --check "$GITHUB_WORKSPACE/deps/patches/nvenc-d3d11-probe.patch"
-          git -C deps/submodules/minirtc apply "$GITHUB_WORKSPACE/deps/patches/nvenc-d3d11-probe.patch"
+          for patch in nvenc-d3d11-probe minirtc-dtls-session-binding; do
+            git -C deps/submodules/minirtc apply --check "$GITHUB_WORKSPACE/deps/patches/${patch}.patch"
+            git -C deps/submodules/minirtc apply "$GITHUB_WORKSPACE/deps/patches/${patch}.patch"
+          done
 
       - name: Build CrossDesk
         run: |
@@ -207,7 +209,7 @@ jobs:
           CROSSDESK_DOWNLOAD_BASE: https://github.com/${{ github.repository }}/releases/latest/download/
         run: |
           # 更新说明面向使用者，只写可感知的变化。
-          printf 'Windows 自用版 %s。\n\n新增 H.264 软件编码选项：硬件加速不可用时可以关掉它，设备 ID 与局域网连接都按这个设置生效。\n\n修复没有可用 NVIDIA 显卡时客户端可能卡在初始化的问题，现在会跳过 CUDA 并尝试其他硬件编码器。\n' "${VERSION_NUM}" > "$RUNNER_TEMP/release-notes.md"
+          printf 'Windows 自用版 %s。\n\n新增手机免密解锁 Windows 锁屏：在手机粘贴电脑导出的配对信息并核对指纹后，锁屏时重新连接可直接回到桌面，不必再输入 Windows 密码。解锁请求会核对配对公钥与当前这次连接，校验不通过时仍可手动输入。\n\n需要同版本的手机端配合；重启后首次登录仍需手动输入密码。\n' "${VERSION_NUM}" > "$RUNNER_TEMP/release-notes.md"
           python3 .github/scripts/update_version_manifest.py \
             --current current-version.json --output release/version.json --artifacts release \
             --tag "${VERSION_NUM}" --name "Fork ${VERSION_NUM}" \
