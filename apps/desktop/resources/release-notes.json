@@ -1,5 +1,8 @@
 {
   "zh-CN": [
+    "1.7.9-15 更新内容",
+    "新增手机免密解锁 Windows 锁屏：在手机粘贴电脑导出的配对信息并核对指纹后，锁屏时重新连接可直接回到桌面，不必再输入 Windows 密码。",
+    "解锁请求会核对配对公钥与当前这次连接，校验不通过时仍可手动输入。需要同版本的手机端配合；重启后首次登录仍需手动输入密码。",
     "1.7.9-13 更新内容",
     "新增 H.264 软件编码选项。硬件加速不可用时可以关掉它，设备 ID 与局域网连接都会按这个设置生效。",
     "修复没有可用 NVIDIA 显卡时客户端可能卡在初始化的问题，现在会跳过 CUDA 并尝试其他硬件编码器。",
@@ -36,6 +39,9 @@
     "修复部分 Windows 笔记本合盖后采不到画面，以及 Wayland 恢复采集时反复提示授权的问题。减少桌面端和移动端的声音断续。"
   ],
   "en-US": [
+    "What’s New in 1.7.9-15",
+    "Phone unlock for the Windows lock screen: paste the pairing info exported by the PC, confirm the fingerprint, and a reconnect from the phone goes straight to the desktop without typing the Windows password.",
+    "Each unlock request checks the paired public key against that specific connection; if the check fails you can still type the password. Requires the same version on the phone; the first sign-in after a restart still needs the password.",
     "What’s New in 1.7.9-13",
     "Added an H.264 software encoding option. Turn it on when hardware acceleration is unavailable; the setting applies to both device ID and LAN connections.",
     "Fixed the client getting stuck during initialization when no NVIDIA GPU is available. It now skips CUDA and tries other hardware encoders.",
@@ -72,6 +78,9 @@
     "Fixed capture failures on some Windows laptops with the lid closed and repeated permission prompts when restoring Wayland capture. Reduced audio dropouts on desktop and mobile."
   ],
   "zh-Hant": [
+    "1.7.9-15 更新內容",
+    "新增手機免密解鎖 Windows 鎖定畫面：在手機貼上電腦匯出的配對資訊並核對指紋後，鎖定時重新連線可直接回到桌面，不必再輸入 Windows 密碼。",
+    "解鎖請求會核對配對公開金鑰與這次連線，驗證不通過時仍可手動輸入。需要同版本的手機端配合；重新啟動後首次登入仍需手動輸入密碼。",
     "1.7.9-13 更新內容",
     "新增 H.264 軟體編碼選項。硬體加速不可用時可以關掉它，裝置 ID 與區域網路連線都會依這個設定生效。",
     "修正沒有可用 NVIDIA 顯示卡時用戶端可能卡在初始化的問題，現在會略過 CUDA 並嘗試其他硬體編碼器。",
@@ -108,6 +117,9 @@
     "修正部分 Windows 筆電闔蓋後無法擷取畫面，以及 Wayland 恢復擷取時重複要求授權的問題。桌面版與行動版的音訊播放也減少了中斷。"
   ],
   "ru-RU": [
+    "Что нового в 1.7.9-15",
+    "Разблокировка экрана блокировки Windows с телефона: вставьте на телефоне данные сопряжения, экспортированные с компьютера, сверьте отпечаток, и повторное подключение с телефона сразу откроет рабочий стол без ввода пароля Windows.",
+    "Каждый запрос разблокировки сверяет сопряжённый открытый ключ с текущим соединением; при неудаче пароль по-прежнему можно ввести вручную. Нужна та же версия на телефоне; первый вход после перезагрузки всё равно требует пароля.",
     "Что нового в 1.7.9-13",
     "Добавлен режим программного кодирования H.264. Его можно включить, когда аппаратное ускорение недоступно; настройка действует для подключения по ID устройства и по локальной сети.",
     "Исправлено зависание при инициализации, когда нет доступной видеокарты NVIDIA: теперь CUDA пропускается, и клиент пробует другие аппаратные кодировщики.",
@@ -144,6 +156,9 @@
     "Исправлены сбои захвата на некоторых ноутбуках с Windows при закрытой крышке и повторные запросы разрешения при восстановлении захвата в Wayland. Уменьшились перебои со звуком на компьютерах и мобильных устройствах."
   ],
   "ja": [
+    "1.7.9-15 の更新内容",
+    "スマートフォンから Windows のロック画面を解除できるようにしました。パソコンが出力したペアリング情報をスマートフォンに貼り付けて指紋を確認すると、ロック中でも再接続だけでデスクトップに戻れ、Windows のパスワード入力が不要になります。",
+    "解除要求はペアリング済みの公開鍵とその接続を照合します。照合できない場合は従来どおり手入力できます。同じバージョンのスマートフォン側が必要で、再起動後の初回サインインは手入力が必要です。",
     "1.7.9-13 の更新内容",
     "H.264 のソフトウェアエンコードを選べるようにしました。ハードウェアアクセラレーションが使えない場合に切り替えられ、デバイス ID 接続と LAN 接続の両方に適用されます。",
     "利用可能な NVIDIA GPU がない場合に初期化で止まることがある問題を修正しました。CUDA をスキップし、他のハードウェアエンコーダーを試します。",
@@ -180,6 +195,9 @@
     "一部の Windows ノート PC でふたを閉じると画面を取得できない問題と、Wayland で画面共有を再開すると許可を繰り返し求められる問題を修正しました。デスクトップ版とモバイル版で音切れも軽減しました。"
   ],
   "ko": [
+    "1.7.9-15 업데이트 내용",
+    "휴대폰으로 Windows 잠금 화면을 해제할 수 있습니다. PC에서 내보낸 페어링 정보를 휴대폰에 붙여넣고 지문을 확인하면, 잠긴 상태에서 다시 연결할 때 Windows 암호 없이 바탕 화면으로 돌아갑니다.",
+    "해제 요청은 페어링된 공개 키와 해당 연결을 대조합니다. 확인에 실패하면 비밀번호를 직접 입력할 수 있습니다. 같은 버전의 휴대폰 앱이 필요하며, 재시작 후 첫 로그인은 비밀번호를 입력해야 합니다.",
     "1.7.9-13 업데이트 내용",
     "H.264 소프트웨어 인코딩 옵션을 추가했습니다. 하드웨어 가속을 사용할 수 없을 때 선택할 수 있으며, 장치 ID 연결과 LAN 연결 모두에 적용됩니다.",
     "사용 가능한 NVIDIA GPU가 없을 때 초기화에서 멈출 수 있는 문제를 수정했습니다. 이제 CUDA를 건너뛰고 다른 하드웨어 인코더를 시도합니다.",
@@ -216,6 +234,9 @@
     "일부 Windows 노트북에서 덮개를 닫으면 화면을 캡처할 수 없던 문제와 Wayland에서 캡처를 재개할 때 권한을 반복 요청하던 문제를 수정했습니다. 데스크톱과 모바일의 오디오 끊김도 줄였습니다."
   ],
   "de": [
+    "Neuerungen in 1.7.9-15",
+    "Entsperren des Windows-Sperrbildschirms vom Telefon: Die vom PC exportierten Kopplungsdaten am Telefon einfügen, den Fingerabdruck prüfen, und ein erneutes Verbinden führt direkt zum Desktop, ohne das Windows-Kennwort einzugeben.",
+    "Jede Entsperranfrage prüft den gekoppelten öffentlichen Schlüssel gegen genau diese Verbindung; schlägt die Prüfung fehl, lässt sich das Kennwort weiterhin manuell eingeben. Erfordert dieselbe Version auf dem Telefon; die erste Anmeldung nach einem Neustart verlangt weiterhin das Kennwort.",
     "Neuerungen in 1.7.9-13",
     "Option für H.264-Softwarecodierung hinzugefügt. Sie lässt sich wählen, wenn keine Hardwarebeschleunigung verfügbar ist; die Einstellung gilt für Verbindungen per Geräte-ID und im lokalen Netzwerk.",
     "Behoben: Der Client konnte bei der Initialisierung hängen bleiben, wenn keine NVIDIA-Grafikkarte verfügbar war. CUDA wird nun übersprungen und andere Hardware-Encoder werden versucht.",
@@ -252,6 +273,9 @@
     "Probleme bei der Bildschirmaufnahme auf manchen zugeklappten Windows-Notebooks und wiederholte Berechtigungsabfragen beim Fortsetzen der Aufnahme unter Wayland wurden behoben. Tonaussetzer auf Computern und Mobilgeräten wurden reduziert."
   ],
   "fr": [
+    "Nouveautés de la version 1.7.9-15",
+    "Déverrouillage de l’écran de verrouillage Windows depuis le téléphone : collez sur le téléphone les informations d’appairage exportées par le PC, vérifiez l’empreinte, et une reconnexion depuis le téléphone ramène directement au bureau sans saisir le mot de passe Windows.",
+    "Chaque demande de déverrouillage compare la clé publique appairée à cette connexion précise ; en cas d’échec, la saisie du mot de passe reste possible. Nécessite la même version sur le téléphone ; la première ouverture de session après un redémarrage demande encore le mot de passe.",
     "Nouveautés de la version 1.7.9-13",
     "Ajout d’une option d’encodage H.264 logiciel. Elle peut être choisie lorsque l’accélération matérielle est indisponible ; le réglage s’applique aux connexions par ID d’appareil et au réseau local.",
     "Correction d’un blocage à l’initialisation lorsqu’aucune carte NVIDIA n’est disponible : CUDA est désormais ignoré et d’autres encodeurs matériels sont essayés.",
@@ -288,6 +312,9 @@
     "Correction d’échecs de capture sur certains portables Windows lorsque le capot est fermé et de demandes d’autorisation répétées à la reprise de la capture sous Wayland. Les coupures audio sont moins fréquentes sur ordinateur et sur mobile."
   ],
   "es": [
+    "Novedades de la versión 1.7.9-15",
+    "Desbloqueo de la pantalla de bloqueo de Windows desde el teléfono: pega en el teléfono la información de emparejamiento exportada por el equipo, comprueba la huella y, al reconectar desde el teléfono, volverás directamente al escritorio sin escribir la contraseña de Windows.",
+    "Cada solicitud de desbloqueo compara la clave pública emparejada con esa conexión concreta; si falla, aún puedes escribir la contraseña. Requiere la misma versión en el teléfono; el primer inicio de sesión tras reiniciar sigue pidiendo la contraseña.",
     "Novedades de la versión 1.7.9-13",
     "Se añadió la opción de codificación H.264 por software. Puede elegirse cuando la aceleración por hardware no está disponible; el ajuste se aplica a las conexiones por ID de dispositivo y por red local.",
     "Se corrigió un bloqueo durante el inicio cuando no hay una tarjeta NVIDIA disponible: ahora se omite CUDA y se prueban otros codificadores por hardware.",
@@ -324,6 +351,9 @@
     "Se corrigieron los fallos de captura en algunos portátiles Windows con la tapa cerrada y las solicitudes repetidas de permiso al reanudar la captura en Wayland. Se redujeron los cortes de audio en el escritorio y en el móvil."
   ],
   "pt-BR": [
+    "Novidades da versão 1.7.9-15",
+    "Desbloqueio da tela de bloqueio do Windows pelo celular: cole no celular as informações de pareamento exportadas pelo computador, confira a impressão digital e, ao reconectar pelo celular, você volta direto para a área de trabalho sem digitar a senha do Windows.",
+    "Cada pedido de desbloqueio compara a chave pública pareada com essa conexão específica; se a verificação falhar, ainda é possível digitar a senha. Requer a mesma versão no celular; o primeiro login após reiniciar ainda pede a senha.",
     "Novidades da versão 1.7.9-13",
     "Adicionada a opção de codificação H.264 por software. Pode ser escolhida quando a aceleração de hardware não estiver disponível; a configuração vale para conexões por ID de dispositivo e por rede local.",
     "Corrigido um travamento na inicialização quando não há placa NVIDIA disponível: agora o CUDA é ignorado e outros codificadores de hardware são testados.",
@@ -360,6 +390,9 @@
     "Foram corrigidas falhas de captura em alguns notebooks Windows com a tampa fechada e solicitações repetidas de permissão ao retomar a captura no Wayland. As interrupções de áudio também foram reduzidas no computador e no celular."
   ],
   "tr": [
+    "1.7.9-15 sürümündeki yenilikler",
+    "Windows kilit ekranını telefondan açma: bilgisayarın dışa aktardığı eşleştirme bilgisini telefona yapıştırıp parmak izini doğruladıktan sonra, kilitliyken yeniden bağlanmak Windows parolası girmeden doğrudan masaüstüne döner.",
+    "Her açma isteği eşleştirilmiş ortak anahtarı o bağlantıyla karşılaştırır; doğrulama başarısız olursa parola yine elle girilebilir. Telefonda aynı sürüm gerekir; yeniden başlatmadan sonraki ilk oturum açma hâlâ parola ister.",
     "1.7.9-13 sürümündeki yenilikler",
     "H.264 yazılım kodlama seçeneği eklendi. Donanım hızlandırma kullanılamadığında seçilebilir; ayar hem cihaz kimliği hem de yerel ağ bağlantıları için geçerlidir.",
     "Kullanılabilir NVIDIA ekran kartı yokken istemcinin başlatmada takılması düzeltildi. Artık CUDA atlanıyor ve diğer donanım kodlayıcıları deneniyor.",
@@ -396,6 +429,9 @@
     "Bazı Windows dizüstü bilgisayarlarda kapak kapalıyken ekran yakalamanın çalışmaması ve Wayland’da yakalama sürdürülürken tekrar tekrar izin istenmesi giderildi. Masaüstü ve mobil istemcilerde ses kesintileri azaltıldı."
   ],
   "he": [
+    "מה חדש בגרסה 1.7.9-15",
+    "שחרור מסך הנעילה של Windows מהטלפון: הדביקו בטלפון את פרטי הצימוד שיוצאו מהמחשב, אמתו את טביעת האצבע, וחיבור מחדש מהטלפון מחזיר ישירות לשולחן העבודה בלי להקליד את סיסמת Windows.",
+    "כל בקשת שחרור משווה את המפתח הציבורי המצומד לחיבור הנוכחי; אם הבדיקה נכשלת אפשר עדיין להקליד סיסמה. נדרשת אותה גרסה בטלפון; הכניסה הראשונה אחרי הפעלה מחדש עדיין דורשת סיסמה.",
     "מה חדש בגרסה 1.7.9-13",
     "נוספה אפשרות קידוד H.264 בתוכנה. ניתן לבחור אותה כאשר אין האצת חומרה; ההגדרה חלה על חיבורים לפי מזהה מכשיר ועל רשת מקומית.",
     "תוקנה תקיעה באתחול כשאין כרטיס NVIDIA זמין: כעת CUDA מדולג ומנסים מקודדי חומרה אחרים.",
